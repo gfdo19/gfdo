@@ -14,7 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        bengali: ['"Noto Sans Bengali"', 'sans-serif'],
+        bengali: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
+        sans: ['"Inter"', '"Hind Siliguri"', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
