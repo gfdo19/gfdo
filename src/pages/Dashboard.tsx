@@ -133,7 +133,7 @@ const Dashboard = () => {
     const unpaidMonthly = totalMonthlyCount - paidMonthlyCount;
 
     return (
-      <div className="min-h-screen bg-background pb-8">
+      <div className="min-h-screen bg-background pb-24">
         <PageHeader
           title={`স্বাগতম, ${user?.name || "সদস্য"}`}
           subtitle="আপনার সমিতি হিসাব"
@@ -244,29 +244,8 @@ const Dashboard = () => {
             </div>
           )}
 
-          {/* Profile Edit & Logout */}
-          <div className="flex gap-3 animate-fade-in mb-3">
-            <Button
-              onClick={() => navigate(`/members/${user?.id}/edit`)}
-              variant="outline"
-              className="flex-1"
-            >
-              <Edit2 className="h-4 w-4 mr-2" />
-              প্রোফাইল সম্পাদনা
-            </Button>
-            <Button
-              onClick={() => {
-                clearAuth();
-                navigate("/");
-              }}
-              variant="destructive"
-              className="flex-1"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              লগআউট
-            </Button>
-          </div>
         </div>
+        <BottomNav />
       </div>
     );
   }

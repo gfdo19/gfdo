@@ -10,18 +10,22 @@ const adminNavItems = [
   { path: "/profile", icon: User, label: "প্রোফাইল" },
 ];
 
+const memberNavItems = [
+  { path: "/dashboard", icon: Home, label: "হোম" },
+  { path: "/profile", icon: User, label: "প্রোফাইল" },
+];
+
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const admin = isAdmin();
 
-  // Members don't see bottom nav
-  if (!admin) return null;
+  const navItems = admin ? adminNavItems : memberNavItems;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-lg safe-area-bottom">
       <div className="mx-auto flex max-w-lg items-center justify-around px-2 py-1">
-        {adminNavItems.map((item) => {
+        {navItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <button
