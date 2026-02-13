@@ -96,6 +96,25 @@ export const addSpecialDue = (due: Omit<SpecialDue, "id">): Promise<SpecialDue> 
 export const updateSpecialDue = (id: string, due: Partial<SpecialDue>): Promise<SpecialDue> =>
   apiCall<SpecialDue>("updateSpecialDue", { id, due });
 
+export const addSpecialDuePayment = (dueId: string, payment: {
+  amount: number;
+  paidDate: string;
+  receiver: string;
+  receiptNumber: string;
+  receiptUrl: string;
+}): Promise<SpecialDue> =>
+  apiCall<SpecialDue>("addSpecialDuePayment", { dueId, payment });
+
+// ===== Special Due Definitions =====
+export const getSpecialDueDefinitions = (): Promise<import("./types").SpecialDueDefinition[]> =>
+  apiCall<import("./types").SpecialDueDefinition[]>("getSpecialDueDefinitions");
+
+export const addSpecialDueDefinition = (def: { title: string; amount: number; description: string }): Promise<import("./types").SpecialDueDefinition> =>
+  apiCall<import("./types").SpecialDueDefinition>("addSpecialDueDefinition", { definition: def });
+
+export const deleteSpecialDueDefinition = (id: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deleteSpecialDueDefinition", { id });
+
 // ===== Expenses =====
 export const getExpenses = (): Promise<Expense[]> =>
   apiCall<Expense[]>("getExpenses");
