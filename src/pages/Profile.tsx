@@ -12,6 +12,7 @@ import StatCard from "@/components/StatCard";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
+import PaymentRequestForm from "@/components/PaymentRequestForm";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -349,6 +350,13 @@ const Profile = () => {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Payment Request Button for Members */}
+        {user.role === "member" && (
+          <div className="mt-4">
+            <PaymentRequestForm />
           </div>
         )}
 
