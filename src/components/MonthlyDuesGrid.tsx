@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { CreditCard, CheckCircle2, XCircle, Clock } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { MonthlyDue, Group } from "@/lib/types";
 
 const BANGLA_MONTHS_SHORT = ["জান", "ফেব", "মার", "এপ্রি", "মে", "জুন", "জুল", "আগস", "সেপ", "অক্টো", "নভে", "ডিসে"];
@@ -84,8 +84,8 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, onCellTap 
         </p>
       </div>
 
-      <ScrollArea className="w-full">
-        <div className="min-w-[680px]">
+      <ScrollArea className="w-full" type="always">
+        <div className="min-w-[820px]">
           {/* Header Row */}
           <div className="grid grid-cols-[60px_repeat(12,1fr)] text-center border-b border-border/50 bg-secondary/40">
             <div className="px-1 py-2 text-[10px] font-bold text-foreground border-r border-border/30">সাল</div>
@@ -123,6 +123,7 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, onCellTap 
             </div>
           ))}
         </div>
+        <ScrollBar orientation="horizontal" />
       </ScrollArea>
 
       {/* Legend */}
