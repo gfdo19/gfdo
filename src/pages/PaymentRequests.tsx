@@ -12,7 +12,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getPaymentRequests, approvePaymentRequest, rejectPaymentRequest,
   getMembers, isConfigured, addMonthlyDue, addAnnualDue, addAnnualDuePayment,
-  getAnnualDues, addPaymentRecord, getGroups,
+  getAnnualDues, addPaymentRecord, getGroups, sendNotification,
 } from "@/lib/googleSheets";
 import type { PaymentRequest } from "@/lib/types";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
@@ -204,21 +204,34 @@ const PaymentRequests = () => {
         paidDate: today,
       });
 
-      // 4. Update request status
-      await approvePaymentRequest(reviewRequest.id, {
-        monthlyAmount: finalMonthly,
-        perMonthAmount: finalPerMonth,
-        annualAmount: finalAnnual,
-        grandTotal: finalGrandTotal,
-        adminNote,
-        reviewedBy: user?.name || "",
-      });
+       // 4. Update request status
+       await approvePaymentRequest(reviewRequest.id, {
+         monthlyAmount: finalMonthly,
+         perMonthAmount: finalPerMonth,
+         annualAmount: finalAnnual,
+         grandTotal: finalGrandTotal,
+         adminNote,
+         reviewedBy: user?.name || "",
+       });
 
-      queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
-      queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
-      queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
-      queryClient.invalidateQueries({ queryKey: ["annualDues"] });
-      toast({ title: "অনুমোদিত!", description: "পেমেন্ট রিকোয়েস্ট অনুমোদন ও রেকর্ড সম্পন্ন হয়েছে।" });
+       // 5. নোটিফিকেশন পাঠান সদস্যকে
+       try {
+         await sendNotification({
+           title: "পেমেন্ট রিকোয়েস্ট অনুমোদিত",
+           message: `আপনার পেমেন্ট রিকোয়েস্ট অনুমোদন করা হয়েছে। মোট: ৳${finalGrandTotal.toLocaleString("bn-BD")}`,
+           target: reviewRequest.memberId,
+           createdBy: user?.id || "",
+           createdByName: user?.name || "অ্যাডমিন",
+         });
+       } catch (notifErr) {
+         console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
+       }
+
+       queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
+       queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
+       queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
+       queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+       toast({ title: "অনুমোদিত!", description: "পেমেন্ট রিকোয়েস্ট অনুমোদন ও রেকর্ড সম্পন্ন হয়েছে।" });
       setReviewRequest(null);
     } catch (err) {
       toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "অনুমোদন করা যায়নি।", variant: "destructive" });
@@ -227,24 +240,38 @@ const PaymentRequests = () => {
     }
   };
 
-  const handleReject = async () => {
-    if (!rejectConfirm) return;
-    setIsProcessing(true);
-    try {
-      await rejectPaymentRequest(rejectConfirm.id, {
-        adminNote,
-        reviewedBy: user?.name || "",
-      });
-      queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
-      toast({ title: "প্রত্যাখ্যাত", description: "রিকোয়েস্ট প্রত্যাখ্যান করা হয়েছে।" });
-      setRejectConfirm(null);
-      setReviewRequest(null);
-    } catch (err) {
-      toast({ title: "ত্রুটি", description: "প্রত্যাখ্যান করা যায়নি।", variant: "destructive" });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+   const handleReject = async () => {
+     if (!rejectConfirm) return;
+     setIsProcessing(true);
+     try {
+       await rejectPaymentRequest(rejectConfirm.id, {
+         adminNote,
+         reviewedBy: user?.name || "",
+       });
+
+       // নোটিফিকেশন পাঠান সদস্যকে
+       try {
+         await sendNotification({
+           title: "পেমেন্ট রিকোয়েস্ট প্রত্যাখ্যাত",
+           message: `আপনার পেমেন্ট রিকোয়েস্ট প্রত্যাখ্যান করা হয়েছে।${adminNote ? ` কারণ: ${adminNote}` : ""}`,
+           target: rejectConfirm.memberId,
+           createdBy: user?.id || "",
+           createdByName: user?.name || "অ্যাডমিন",
+         });
+       } catch (notifErr) {
+         console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
+       }
+
+       queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
+       toast({ title: "প্রত্যাখ্যাত", description: "রিকোয়েস্ট প্রত্যাখ্যান করা হয়েছে।" });
+       setRejectConfirm(null);
+       setReviewRequest(null);
+     } catch (err) {
+       toast({ title: "ত্রুটি", description: "প্রত্যাখ্যান করা যায়নি।", variant: "destructive" });
+     } finally {
+       setIsProcessing(false);
+     }
+   };
 
   if (!admin) {
     navigate("/profile");
