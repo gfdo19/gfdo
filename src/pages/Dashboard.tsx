@@ -2,7 +2,10 @@ import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCirc
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
+import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
+import AnnualDuesCard from "@/components/AnnualDuesCard";
+import SpecialDuesCard from "@/components/SpecialDuesCard";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
@@ -74,6 +77,18 @@ const Dashboard = () => {
   const { data: specialDues = [] } = useQuery({
     queryKey: ["mySpecialDues", user?.id],
     queryFn: () => getSpecialDues(user!.id),
+    enabled: configured && !!user && !isAdminUser,
+  });
+
+  const { data: groups2 = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured && !!user && !isAdminUser,
+  });
+
+  const { data: specialDefs = [] } = useQuery({
+    queryKey: ["specialDueDefinitions"],
+    queryFn: getSpecialDueDefinitions,
     enabled: configured && !!user && !isAdminUser,
   });
 
@@ -165,89 +180,35 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Monthly Dues */}
-          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
-            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-primary" />
-              মাসিক চাঁদা
-            </h3>
-            {monthlyDues.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
-            ) : (
-              <div className="space-y-2">
-                {monthlyDues.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
-                    <div>
-                      <p className="text-xs font-medium text-foreground">
-                        {d.month && d.month.includes("T")
-                          ? (() => {
-                              const date = new Date(d.month);
-                              return `${banglaMonths[date.getMonth()]} ${date.getFullYear()}`;
-                            })()
-                          : d.month}
-                      </p>
-                      {d.paidDate && <p className="text-[10px] text-muted-foreground">{d.paidDate}</p>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold">৳{d.amount}</span>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
-                        {statusLabels[d.status] || d.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          {/* Monthly Dues Grid */}
+          <div className="animate-fade-in mb-3">
+            <MonthlyDuesGrid
+              monthlyDues={monthlyDues}
+              memberGroup={user?.group || ""}
+              groups={groups2}
+              isAdmin={false}
+            />
           </div>
 
           {/* Annual Dues */}
-          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
-            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-              <Wallet className="h-4 w-4 text-info" />
-              বাৎসরিক এককালীন চাঁদা
-            </h3>
-            {annualDues.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
-            ) : (
-              <div className="space-y-2">
-                {annualDues.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
-                    <p className="text-xs font-medium">{d.year}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold">৳{d.amount}</span>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
-                        {statusLabels[d.status] || d.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="animate-fade-in mb-3">
+            <AnnualDuesCard
+              annualDues={annualDues}
+              memberGroup={user?.group || ""}
+              groups={groups2}
+              isAdmin={false}
+              memberId={user?.id || ""}
+            />
           </div>
 
           {/* Special Dues */}
-          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
-            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-accent" />
-              বিশেষ এককালীন চাঁদা
-            </h3>
-            {specialDues.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
-            ) : (
-              <div className="space-y-2">
-                {specialDues.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
-                    <p className="text-xs font-medium">{d.title}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold">৳{d.amount}</span>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
-                        {statusLabels[d.status] || d.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="animate-fade-in mb-3">
+            <SpecialDuesCard
+              specialDues={specialDues}
+              definitions={specialDefs}
+              isAdmin={false}
+              memberId={user?.id || ""}
+            />
           </div>
 
           {/* Group Info */}
