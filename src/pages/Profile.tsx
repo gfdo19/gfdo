@@ -3,11 +3,18 @@ import { useNavigate } from "react-router-dom";
 import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords } from "@/lib/googleSheets";
+import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin } from "@/lib/auth";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import StatCard from "@/components/StatCard";
+import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
+import AnnualDuesCard from "@/components/AnnualDuesCard";
+import SpecialDuesCard from "@/components/SpecialDuesCard";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 
 const statusMap = {
   paid: { icon: CheckCircle2, label: "পরিশোধিত", color: "text-success" },
@@ -21,6 +28,8 @@ const Profile = () => {
   const configured = isConfigured();
   const adminOnly = isAdmin() && user?.role === "admin";
   const [activeTab, setActiveTab] = useState<"monthly" | "annual" | "special">("monthly");
+  const [viewImageUrl, setViewImageUrl] = useState<string | null>(null);
+  const [viewImageTitle, setViewImageTitle] = useState("");
 
   // Member data
   const { data: allMembers = [] } = useQuery({
@@ -44,6 +53,34 @@ const Profile = () => {
     queryKey: ["memberMonthlyDues", user?.id],
     queryFn: () => getMonthlyDues(user!.id),
     enabled: configured && !!user?.id,
+  });
+
+  // Annual dues for current user
+  const { data: annualDues = [] } = useQuery({
+    queryKey: ["memberAnnualDues", user?.id],
+    queryFn: () => getAnnualDues(user!.id),
+    enabled: configured && !!user?.id,
+  });
+
+  // Special dues for current user
+  const { data: specialDues = [] } = useQuery({
+    queryKey: ["memberSpecialDues", user?.id],
+    queryFn: () => getSpecialDues(user!.id),
+    enabled: configured && !!user?.id,
+  });
+
+  // Special due definitions
+  const { data: specialDueDefinitions = [] } = useQuery({
+    queryKey: ["specialDueDefinitions"],
+    queryFn: getSpecialDueDefinitions,
+    enabled: configured,
+  });
+
+  // Groups
+  const { data: groups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured,
   });
 
   // Payment records for admin's members
@@ -70,6 +107,11 @@ const Profile = () => {
   const handleLogout = () => {
     clearAuth();
     navigate("/");
+  };
+
+  const handleImageView = (url: string, title: string) => {
+    setViewImageUrl(getDriveImageUrl(url));
+    setViewImageTitle(title);
   };
 
   if (!user) {
@@ -133,45 +175,85 @@ const Profile = () => {
           ))}
         </div>
 
-        {/* Payment History */}
-        <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
-          <h3 className="mb-3 text-sm font-semibold text-foreground">চাঁদার ইতিহাস</h3>
+        {/* Tab Content */}
+        {activeTab === "monthly" && (
+          <div className="space-y-4 animate-fade-in">
+            {/* Monthly Dues Grid (read-only) */}
+            {user.group && groups.length > 0 && (
+              <MonthlyDuesGrid
+                monthlyDues={monthlyDues}
+                memberGroup={user.group}
+                groups={groups}
+                isAdmin={false}
+              />
+            )}
 
-          {isLoading && (
-            <div className="flex items-center justify-center py-6">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            </div>
-          )}
+            {/* Payment History List */}
+            <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
+              <h3 className="mb-3 text-sm font-semibold text-foreground">চাঁদার ইতিহাস</h3>
 
-          {!isLoading && (
-            <div className="space-y-2.5">
-              {monthlyDues.map((p) => {
-                const s = statusMap[p.status as keyof typeof statusMap] || statusMap.unpaid;
-                const Icon = s.icon;
-                return (
-                  <div key={p.id} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <Icon className={`h-4 w-4 ${s.color}`} />
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{p.month}</p>
-                        {p.paidDate && <p className="text-[11px] text-muted-foreground">{p.paidDate}</p>}
+              {isLoading && (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                </div>
+              )}
+
+              {!isLoading && (
+                <div className="space-y-2.5">
+                  {monthlyDues.map((p) => {
+                    const s = statusMap[p.status as keyof typeof statusMap] || statusMap.unpaid;
+                    const Icon = s.icon;
+                    return (
+                      <div key={p.id} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <Icon className={`h-4 w-4 ${s.color}`} />
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{p.month}</p>
+                            {p.paidDate && <p className="text-[11px] text-muted-foreground">{p.paidDate}</p>}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-semibold text-foreground">৳{p.amount}</p>
+                          <p className={`text-[10px] font-medium ${s.color}`}>{s.label}</p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold text-foreground">৳{p.amount}</p>
-                      <p className={`text-[10px] font-medium ${s.color}`}>{s.label}</p>
-                    </div>
-                  </div>
-                );
-              })}
-              {monthlyDues.length === 0 && (
-                <p className="text-center text-sm text-muted-foreground py-4">
-                  {configured ? "কোনো রেকর্ড নেই" : "Google Sheets সংযুক্ত করুন"}
-                </p>
+                    );
+                  })}
+                  {monthlyDues.length === 0 && (
+                    <p className="text-center text-sm text-muted-foreground py-4">
+                      {configured ? "কোনো রেকর্ড নেই" : "Google Sheets সংযুক্ত করুন"}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {activeTab === "annual" && (
+          <div className="animate-fade-in">
+            <AnnualDuesCard
+              annualDues={annualDues}
+              memberGroup={user.group || ""}
+              groups={groups}
+              isAdmin={false}
+              memberId={user.id}
+              onImageView={handleImageView}
+            />
+          </div>
+        )}
+
+        {activeTab === "special" && (
+          <div className="animate-fade-in">
+            <SpecialDuesCard
+              specialDues={specialDues}
+              definitions={specialDueDefinitions}
+              isAdmin={false}
+              memberId={user.id}
+              onImageView={handleImageView}
+            />
+          </div>
+        )}
 
         {/* Admin Dashboard Section */}
         {adminOnly && (
@@ -256,6 +338,20 @@ const Profile = () => {
           লগআউট
         </button>
       </div>
+
+      {/* Image View Dialog */}
+      {viewImageUrl && (
+        <Dialog open={!!viewImageUrl} onOpenChange={() => setViewImageUrl(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{viewImageTitle || "রিসিপ্ট"}</DialogTitle>
+            </DialogHeader>
+            <div className="rounded-lg overflow-hidden border border-border">
+              <img src={viewImageUrl} alt={viewImageTitle} className="w-full object-contain max-h-[60vh]" />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <BottomNav />
     </div>
