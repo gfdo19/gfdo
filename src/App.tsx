@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Members from "./pages/Members";
 import MemberProfile from "./pages/MemberProfile";
+import MemberProfileEdit from "./pages/MemberProfileEdit";
 import AdminManagement from "./pages/AdminManagement";
 import Payments from "./pages/Payments";
 import Finances from "./pages/Finances";
@@ -27,6 +28,7 @@ const App = () => (
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/members" element={<Members />} />
           <Route path="/members/:id" element={<MemberProfile />} />
+          <Route path="/members/:id/edit" element={<MemberProfileEdit />} />
           <Route path="/admin-management" element={<AdminManagement />} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/finances" element={<Finances />} />

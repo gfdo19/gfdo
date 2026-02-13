@@ -1,0 +1,323 @@
+import { useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft, Loader2, Save, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getMember, updateMember, isConfigured } from "@/lib/googleSheets";
+import { useToast } from "@/hooks/use-toast";
+import type { Member } from "@/lib/types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const MemberProfileEdit = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const configured = isConfigured();
+
+  // Mock member data for demo
+  const mockMember: Member = {
+    id: id || "1",
+    memberId: "0001",
+    name: "রহিম উদ্দিন",
+    phone: "০১৭১১-১২৩৪৫৬",
+    email: "rahim@example.com",
+    photo: "",
+    nidCard: "",
+    dateOfBirth: "1990-05-15",
+    group: "দল-১",
+    assignedAdmin: "2",
+    nominee: {
+      name: "ফাতেমা বেগম",
+      phone: "০১৮১২-৩৪৫৬৭৮",
+      nidCard: "",
+      relationship: "স্ত্রী",
+    },
+    username: "rahim",
+    password: "",
+    role: "member",
+    avatar: "র",
+    joinDate: "2024-01-01",
+    active: true,
+    agreementPaper: "",
+  };
+
+  const { data: member = mockMember, isLoading } = useQuery({
+    queryKey: ["member", id],
+    queryFn: () => getMember(id!),
+    enabled: configured && !!id,
+  });
+
+  const [formData, setFormData] = useState<Partial<Member>>({});
+
+  // Initialize form data when member loads
+  const [isInitialized, setIsInitialized] = useState(false);
+  if (member && !isInitialized) {
+    setFormData({
+      name: member.name,
+      phone: member.phone,
+      email: member.email,
+      dateOfBirth: member.dateOfBirth,
+      group: member.group,
+      nominee: member.nominee,
+    });
+    setIsInitialized(true);
+  }
+
+  const updateMutation = useMutation({
+    mutationFn: (data: Partial<Member>) =>
+      updateMember(id!, data),
+    onSuccess: () => {
+      toast({
+        title: "সফল",
+        description: "প্রোফাইল আপডেট হয়েছে।",
+      });
+      queryClient.invalidateQueries({ queryKey: ["member", id] });
+      navigate(`/members/${id}`);
+    },
+    onError: (error) => {
+      toast({
+        title: "ত্রুটি",
+        description:
+          error instanceof Error ? error.message : "প্রোফাইল আপডেট ব্যর্থ হয়েছে।",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleInputChange = (
+    field: string,
+    value: string,
+    nested?: string
+  ) => {
+    if (nested) {
+      setFormData((prev) => ({
+        ...prev,
+        [nested]: {
+          ...((prev[nested as keyof typeof prev] as any) || {}),
+          [field]: value,
+        },
+      }));
+    } else {
+      setFormData((prev) => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleSave = () => {
+    if (!formData.name || !formData.phone) {
+      toast({
+        title: "ত্রুটি",
+        description: "নাম এবং ফোন নম্বর আবশ্যক।",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateMutation.mutate(formData);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      {/* Header */}
+      <div className="gradient-hero px-4 pt-12 pb-16">
+        <div className="mx-auto max-w-lg flex items-center gap-3">
+          <button
+            onClick={() => navigate(-1)}
+            className="text-primary-foreground/80 hover:text-primary-foreground"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h1 className="text-lg font-bold text-primary-foreground">
+            প্রোফাইল সম্পাদনা
+          </h1>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-lg px-4 -mt-10">
+        {/* Alert */}
+        {!configured && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              Google Apps Script সংযোগ স্থাপন করা হয়নি।
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Form */}
+        <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in">
+          <Tabs defaultValue="personal" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="personal">ব্যক্তিগত</TabsTrigger>
+              <TabsTrigger value="nominee">নমিনি</TabsTrigger>
+            </TabsList>
+
+            {/* Personal Info Tab */}
+            <TabsContent value="personal" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label htmlFor="name" className="text-sm font-medium">
+                  পূর্ণ নাম *
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name || ""}
+                  onChange={(e) => handleInputChange("name", e.target.value)}
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="phone" className="text-sm font-medium">
+                  মোবাইল নম্বর *
+                </Label>
+                <Input
+                  id="phone"
+                  value={formData.phone || ""}
+                  onChange={(e) => handleInputChange("phone", e.target.value)}
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-sm font-medium">
+                  ইমেইল
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email || ""}
+                  onChange={(e) => handleInputChange("email", e.target.value)}
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="dob" className="text-sm font-medium">
+                  জন্ম তারিখ
+                </Label>
+                <Input
+                  id="dob"
+                  type="date"
+                  value={formData.dateOfBirth || ""}
+                  onChange={(e) =>
+                    handleInputChange("dateOfBirth", e.target.value)
+                  }
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="group" className="text-sm font-medium">
+                  দল/গ্রুপ
+                </Label>
+                <Input
+                  id="group"
+                  value={formData.group || ""}
+                  onChange={(e) => handleInputChange("group", e.target.value)}
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+            </TabsContent>
+
+            {/* Nominee Info Tab */}
+            <TabsContent value="nominee" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label htmlFor="nomineeName" className="text-sm font-medium">
+                  নমিনির নাম
+                </Label>
+                <Input
+                  id="nomineeName"
+                  value={formData.nominee?.name || ""}
+                  onChange={(e) =>
+                    handleInputChange("name", e.target.value, "nominee")
+                  }
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="nomineePhone" className="text-sm font-medium">
+                  নমিনির ফোন
+                </Label>
+                <Input
+                  id="nomineePhone"
+                  value={formData.nominee?.phone || ""}
+                  onChange={(e) =>
+                    handleInputChange("phone", e.target.value, "nominee")
+                  }
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label
+                  htmlFor="nomineeRelationship"
+                  className="text-sm font-medium"
+                >
+                  সম্পর্ক
+                </Label>
+                <Input
+                  id="nomineeRelationship"
+                  value={formData.nominee?.relationship || ""}
+                  onChange={(e) =>
+                    handleInputChange("relationship", e.target.value, "nominee")
+                  }
+                  className="rounded-lg"
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          {/* Action Buttons */}
+          <div className="flex gap-2 mt-6">
+            <Button
+              onClick={() => navigate(-1)}
+              variant="outline"
+              className="flex-1"
+              disabled={updateMutation.isPending}
+            >
+              বাতিল
+            </Button>
+            <Button
+              onClick={handleSave}
+              className="flex-1"
+              disabled={updateMutation.isPending}
+            >
+              {updateMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  সংরক্ষণ করছে...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4 mr-2" />
+                  সংরক্ষণ করুন
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default MemberProfileEdit;
