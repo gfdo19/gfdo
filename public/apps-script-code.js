@@ -118,6 +118,7 @@ function doPost(e) {
       case "getMember": result = sheetToArray("members").find(function(m) { return m.id === body.id; }); break;
       case "addMember": result = handleAddMember(body.member); break;
       case "updateMember": result = handleUpdateMember(body.id, body.member); break;
+      case "uploadFile": result = handleUploadFile(body.base64Data, body.fileName, body.mimeType, body.memberId, body.fileType); break;
       case "getMonthlyDues": result = filterByMember("monthly_dues", body.memberId); break;
       case "addMonthlyDue": result = handleAddRow("monthly_dues", body.due); break;
       case "updateMonthlyDue": result = handleUpdateRow("monthly_dues", body.id, body.due); break;
@@ -332,4 +333,29 @@ function handleFinanceSummary() {
     totalReturn: totalReturn,
     recentTransactions: []
   };
+}
+
+// ===== ফাইল আপলোড - Google Drive এ সংরক্ষণ =====
+function handleUploadFile(base64Data, fileName, mimeType, memberId, fileType) {
+  // মূল ফোল্ডার খুঁজুন বা তৈরি করুন
+  var rootFolderName = "সমিতি ম্যানেজার ফাইল";
+  var folders = DriveApp.getFoldersByName(rootFolderName);
+  var rootFolder = folders.hasNext() ? folders.next() : DriveApp.createFolder(rootFolderName);
+  
+  // সদস্য ফোল্ডার
+  var memberFolderName = "সদস্য-" + memberId;
+  var memberFolders = rootFolder.getFoldersByName(memberFolderName);
+  var memberFolder = memberFolders.hasNext() ? memberFolders.next() : rootFolder.createFolder(memberFolderName);
+  
+  // ফাইল তৈরি করুন
+  var blob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, fileName);
+  var file = memberFolder.createFile(blob);
+  
+  // পাবলিক অ্যাক্সেস দিন
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  
+  var fileId = file.getId();
+  var url = "https://drive.google.com/uc?id=" + fileId;
+  
+  return { url: url, fileId: fileId };
 }

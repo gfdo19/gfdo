@@ -104,6 +104,22 @@ export const addInvestment = (investment: Omit<Investment, "id">): Promise<Inves
 export const updateInvestment = (id: string, investment: Partial<Investment>): Promise<Investment> =>
   apiCall<Investment>("updateInvestment", { id, investment });
 
+// ===== File Upload =====
+export const uploadFile = (
+  base64Data: string,
+  fileName: string,
+  mimeType: string,
+  memberId: string,
+  fileType: string
+): Promise<{ url: string }> =>
+  apiCall<{ url: string }>("uploadFile", {
+    base64Data,
+    fileName,
+    mimeType,
+    memberId,
+    fileType,
+  });
+
 // ===== Settings =====
 export const getSettings = (): Promise<AppSettings> =>
   apiCall<AppSettings>("getSettings");
