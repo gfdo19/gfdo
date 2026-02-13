@@ -6,6 +6,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Members from "./pages/Members";
+import MemberProfile from "./pages/MemberProfile";
+import AdminManagement from "./pages/AdminManagement";
 import Payments from "./pages/Payments";
 import Finances from "./pages/Finances";
 import Profile from "./pages/Profile";
@@ -24,6 +26,8 @@ const App = () => (
           <Route path="/" element={<Login />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/members" element={<Members />} />
+          <Route path="/members/:id" element={<MemberProfile />} />
+          <Route path="/admin-management" element={<AdminManagement />} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/finances" element={<Finances />} />
           <Route path="/profile" element={<Profile />} />
