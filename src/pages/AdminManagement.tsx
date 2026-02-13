@@ -114,36 +114,36 @@ const AdminManagement = () => {
   });
 
   const handleAddAdmin = () => {
-    if (!form.name || !form.phone || !form.username || !form.password) {
-      toast({ title: "ত্রুটি", description: "নাম, ফোন, ইউজারনেম ও পাসওয়ার্ড আবশ্যক", variant: "destructive" });
-      return;
-    }
-    if (selectedGroups.length === 0) {
-      toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন আবশ্যক", variant: "destructive" });
-      return;
-    }
-    const newMemberId = generateMemberId(allMembers.length > 0 ? allMembers : mockAdmins);
-    addMutation.mutate({
-      memberId: newMemberId, name: form.name, phone: form.phone, email: form.email,
-      photo: "", nidCard: "", dateOfBirth: form.dateOfBirth,
-      group: selectedGroups.join(", "), assignedAdmin: "",
-      nominee: { name: form.nomineeName, phone: form.nomineePhone, nidCard: form.nomineeNid, relationship: form.nomineeRelationship },
-      username: form.username, password: form.password,
-      role: "admin", avatar: form.name.charAt(0),
-      joinDate: new Date().toISOString().split("T")[0], active: true, agreementPaper: "",
-    });
-  };
+     if (!form.name || !form.phone || !form.username || !form.password) {
+       toast({ title: "ত্রুটি", description: "নাম, ফোন, ইউজারনেম ও পাসওয়ার্ড আবশ্যক", variant: "destructive" });
+       return;
+     }
+     if (selectedGroups.length === 0) {
+       toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন আবশ্যক", variant: "destructive" });
+       return;
+     }
+     const newMemberId = generateMemberId(allMembers.length > 0 ? allMembers : mockAdmins);
+     addMutation.mutate({
+       memberId: newMemberId, name: form.name, phone: form.phone, email: form.email,
+       photo: "", nidCard: "", dateOfBirth: form.dateOfBirth,
+       group: selectedGroups.join(", "), assignedAdmin: newMemberId,
+       nominee: { name: form.nomineeName, phone: form.nomineePhone, nidCard: form.nomineeNid, relationship: form.nomineeRelationship },
+       username: form.username, password: form.password,
+       role: "admin", avatar: form.name.charAt(0),
+       joinDate: new Date().toISOString().split("T")[0], active: true, agreementPaper: "",
+     });
+   };
 
   const handlePromoteMember = (member: Member) => {
-    if (selectedGroups.length === 0) {
-      toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন করুন", variant: "destructive" });
-      return;
-    }
-    updateMutation.mutate(
-      { id: member.id, data: { role: "admin", group: selectedGroups.join(", "), assignedAdmin: "" } },
-      { onSuccess: () => { toast({ title: "সফল!", description: `${member.name} কে অ্যাডমিন পদে উন্নীত করা হয়েছে` }); setShowPromote(false); resetForm(); } }
-    );
-  };
+     if (selectedGroups.length === 0) {
+       toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন করুন", variant: "destructive" });
+       return;
+     }
+     updateMutation.mutate(
+       { id: member.id, data: { role: "admin", group: selectedGroups.join(", "), assignedAdmin: member.id } },
+       { onSuccess: () => { toast({ title: "সফল!", description: `${member.name} কে অ্যাডমিন পদে উন্নীত করা হয়েছে` }); setShowPromote(false); resetForm(); } }
+     );
+   };
 
   const handleDemoteAdmin = (admin: Member) => {
     if (!confirm(`${admin.name} কে সাধারণ সদস্যে পরিবর্তন করতে চান?`)) return;
