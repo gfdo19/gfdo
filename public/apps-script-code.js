@@ -52,7 +52,7 @@ function initSheets() {
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
-  getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "createdAt"]);
+  getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "createdAt"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -99,6 +99,7 @@ function initSheets() {
   // annual_dues ও special_dues এ payments ও totalAmount কলাম মাইগ্রেশন
   migrateAddMissingColumns("annual_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
+  migrateAddMissingColumns("bank_transactions", ["adminId"]);
 }
 
 // বিদ্যমান শিটে অনুপস্থিত কলাম যোগ করা
@@ -953,7 +954,7 @@ function handleDashboardSummary() {
 
 // ===== ব্যাংক লেনদেন =====
 function handleAddBankTransaction(txn) {
-  var sheet = getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "createdAt"]);
+  var sheet = getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "createdAt"]);
   var id = generateId();
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var data = {
@@ -966,6 +967,7 @@ function handleAddBankTransaction(txn) {
     bankName: txn.bankName || "",
     accountInfo: txn.accountInfo || "",
     recordedBy: txn.recordedBy || "",
+    adminId: txn.adminId || "",
     createdAt: new Date().toISOString()
   };
   var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });

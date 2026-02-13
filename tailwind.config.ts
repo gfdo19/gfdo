@@ -18,7 +18,7 @@ export default {
       },
       fontFamily: {
         bengali: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
-        sans: ['"Inter"', '"Hind Siliguri"', 'sans-serif'],
+        sans: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
