@@ -10,7 +10,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getGroups, addPaymentRequest, isConfigured, uploadFile } from "@/lib/googleSheets";
+import { getGroups, addPaymentRequest, isConfigured, uploadFile, sendNotification } from "@/lib/googleSheets";
 import { getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Group, MonthlyRate, PaymentMethod } from "@/lib/types";
@@ -66,7 +66,8 @@ const PaymentRequestForm = () => {
     enabled: configured,
   });
 
-  const userGroup = groups.find(g => g.name === user?.group);
+   const userGroup = groups.find(g => g.name === user?.group);
+   const assignedAdminId = user?.assignedAdmin || user?.id;
 
   // Generate month options from group start date
   const monthOptions: MonthOption[] = useMemo(() => {
@@ -151,23 +152,36 @@ const PaymentRequestForm = () => {
 
     setIsSubmitting(true);
     try {
-      await addPaymentRequest({
-        memberId: user.id,
-        memberName: user.name,
-        assignedAdmin: user.assignedAdmin || "",
-        monthFrom: monthFrom || "",
-        monthTo: monthTo || "",
-        monthCount: selectedMonthCount,
-        monthlyAmount: calculatedMonthlyAmount,
-        perMonthAmount: selectedMonthCount > 0 ? Math.round(calculatedMonthlyAmount / selectedMonthCount) : 0,
-        annualAmount: Number(annualAmount) || 0,
-        grandTotal: totalAmount,
-        paymentMethod: paymentMethod as PaymentMethod,
-        paymentProofUrl: proofUrl,
-      });
+       await addPaymentRequest({
+         memberId: user.id,
+         memberName: user.name,
+         assignedAdmin: user.assignedAdmin || "",
+         monthFrom: monthFrom || "",
+         monthTo: monthTo || "",
+         monthCount: selectedMonthCount,
+         monthlyAmount: calculatedMonthlyAmount,
+         perMonthAmount: selectedMonthCount > 0 ? Math.round(calculatedMonthlyAmount / selectedMonthCount) : 0,
+         annualAmount: Number(annualAmount) || 0,
+         grandTotal: totalAmount,
+         paymentMethod: paymentMethod as PaymentMethod,
+         paymentProofUrl: proofUrl,
+       });
 
-      queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
-      toast({ title: "সফল!", description: "পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে। অ্যাডমিনের অনুমোদনের অপেক্ষায়।" });
+       // নোটিফিকেশন পাঠান অ্যাডমিনকে
+       try {
+         await sendNotification({
+           title: "নতুন পেমেন্ট রিকোয়েস্ট",
+           message: `${user.name} পেমেন্ট রিকোয়েস্ট পাঠিয়েছেন (৳${totalAmount.toLocaleString("bn-BD")})`,
+           target: assignedAdminId,
+           createdBy: user.id,
+           createdByName: user.name,
+         });
+       } catch (notifErr) {
+         console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
+       }
+
+       queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
+       toast({ title: "সফল!", description: "পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে। অ্যাডমিনের অনুমোদনের অপেক্ষায়।" });
       setOpen(false);
       resetForm();
     } catch (err) {
