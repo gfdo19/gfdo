@@ -17,6 +17,7 @@ import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
+import AnnualDuesCard from "@/components/AnnualDuesCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -345,24 +346,11 @@ const MemberProfile = () => {
 
             {/* Annual & Special Dues */}
             <div className="mt-3 space-y-3">
-              <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
-                <h3 className="text-sm font-semibold text-foreground mb-2">বাৎসরিক চাঁদা</h3>
-                {annualDues.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {annualDues.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2">
-                        <span className="text-xs font-medium">{d.year}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold">৳{d.amount}</span>
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${statusColors[d.status]}`}>{d.status === "paid" ? "পরিশোধিত" : d.status === "pending" ? "অপেক্ষমাণ" : "বাকি"}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <AnnualDuesCard
+                annualDues={annualDues}
+                memberGroup={member.group}
+                groups={groups}
+              />
 
               <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
                 <h3 className="text-sm font-semibold text-foreground mb-2">বিশেষ চাঁদা</h3>
