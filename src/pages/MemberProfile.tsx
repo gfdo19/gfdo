@@ -205,55 +205,68 @@ const MemberProfile = () => {
           </div>
 
           {/* Quick stats - calculated from actual data */}
-          {(() => {
-            // Calculate annual total from actual annualDues data
-            const totalAnnualPaid = annualDues.reduce((sum, d) => {
-              if (d.payments && d.payments.length > 0) {
-                return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-              }
-              return sum + (d.amount || 0);
-            }, 0);
-            // Calculate special total from actual specialDues data
-            const totalSpecialPaid = specialDues.reduce((sum, d) => {
-              if (d.payments && d.payments.length > 0) {
-                return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-              }
-              return sum + (d.amount || 0);
-            }, 0);
-            // Monthly total
-            const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-            const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
+           {(() => {
+             // Get member's group and its startDate for calculating remaining months
+             const memberGroup = groups.find(g => g.name === member.group);
+             const groupStartDate = memberGroup ? new Date(memberGroup.startDate) : new Date();
+             const now = new Date();
+             
+             // Calculate total possible months from group startDate to now
+             const totalPossibleMonths = Math.max(0, 
+               (now.getFullYear() - groupStartDate.getFullYear()) * 12 + 
+               (now.getMonth() - groupStartDate.getMonth()) + 1
+             );
+             
+             // Calculate annual total from actual annualDues data
+             const totalAnnualPaid = annualDues.reduce((sum, d) => {
+               if (d.payments && d.payments.length > 0) {
+                 return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+               }
+               return sum + (d.amount || 0);
+             }, 0);
+             // Calculate special total from actual specialDues data
+             const totalSpecialPaid = specialDues.reduce((sum, d) => {
+               if (d.payments && d.payments.length > 0) {
+                 return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+               }
+               return sum + (d.amount || 0);
+             }, 0);
+             // Monthly total
+             const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+             const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
+             const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
+             const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
 
-            return (
-              <>
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl bg-success/10 p-2.5 text-center">
-                    <p className="text-base font-bold text-success">{summary?.paidMonthly ?? "—"}</p>
-                    <p className="text-[9px] text-muted-foreground">মাস পরিশোধিত</p>
-                  </div>
-                  <div className="rounded-xl bg-destructive/10 p-2.5 text-center">
-                    <p className="text-base font-bold text-destructive">{summary ? summary.totalMonthly - summary.paidMonthly : "—"}</p>
-                    <p className="text-[9px] text-muted-foreground">মাস বাকি</p>
-                  </div>
-                  <div className="rounded-xl bg-primary/10 p-2.5 text-center">
-                    <p className="text-base font-bold text-primary">৳{grandTotalCalc.toLocaleString("bn-BD")}</p>
-                    <p className="text-[9px] text-muted-foreground">মোট জমা</p>
-                  </div>
-                </div>
-                {/* Annual & Special summary */}
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-info/10 p-2 text-center">
-                    <p className="text-sm font-bold text-info">৳{totalAnnualPaid.toLocaleString("bn-BD")}</p>
-                    <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
-                  </div>
-                  <div className="rounded-xl bg-accent/10 p-2 text-center">
-                    <p className="text-sm font-bold text-accent">৳{totalSpecialPaid.toLocaleString("bn-BD")}</p>
-                    <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
-                  </div>
-                </div>
-              </>
-            );
-          })()}
+             return (
+               <>
+                 <div className="mt-4 grid grid-cols-3 gap-2">
+                   <div className="rounded-xl bg-success/10 p-2.5 text-center">
+                     <p className="text-base font-bold text-success">{paidMonths}</p>
+                     <p className="text-[9px] text-muted-foreground">মাস পরিশোধিত</p>
+                   </div>
+                   <div className="rounded-xl bg-destructive/10 p-2.5 text-center">
+                     <p className="text-base font-bold text-destructive">{remainingMonths}</p>
+                     <p className="text-[9px] text-muted-foreground">মাস বাকি</p>
+                   </div>
+                   <div className="rounded-xl bg-primary/10 p-2.5 text-center">
+                     <p className="text-base font-bold text-primary">৳{grandTotalCalc.toLocaleString("bn-BD")}</p>
+                     <p className="text-[9px] text-muted-foreground">মোট জমা</p>
+                   </div>
+                 </div>
+                 {/* Annual & Special summary */}
+                 <div className="mt-2 grid grid-cols-2 gap-2">
+                   <div className="rounded-xl bg-info/10 p-2 text-center">
+                     <p className="text-sm font-bold text-info">৳{totalAnnualPaid.toLocaleString("bn-BD")}</p>
+                     <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
+                   </div>
+                   <div className="rounded-xl bg-accent/10 p-2 text-center">
+                     <p className="text-sm font-bold text-accent">৳{totalSpecialPaid.toLocaleString("bn-BD")}</p>
+                     <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
+                   </div>
+                 </div>
+               </>
+             );
+           })()}
         </div>
 
         {/* Tab Navigation */}
