@@ -15,7 +15,7 @@ const Settings = () => {
 
   const handleCopyCode = async () => {
     try {
-      const res = await fetch("/apps-script-code.js");
+      const res = await fetch("/apps-script-code.js?v=" + Date.now());
       const code = await res.text();
       await navigator.clipboard.writeText(code);
       setCopied(true);
