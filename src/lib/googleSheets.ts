@@ -213,3 +213,13 @@ export const dismissNotification = (notificationId: string, memberId: string): P
 
 export const deleteNotification = (notificationId: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("deleteNotification", { notificationId });
+
+// ===== Payment Records =====
+export const getPaymentRecords = (memberId?: string): Promise<import("./types").PaymentRecord[]> =>
+  apiCall<import("./types").PaymentRecord[]>("getPaymentRecords", { memberId });
+
+export const addPaymentRecord = (record: Omit<import("./types").PaymentRecord, "id" | "createdAt">): Promise<import("./types").PaymentRecord> =>
+  apiCall<import("./types").PaymentRecord>("addPaymentRecord", { record });
+
+export const deletePaymentRecord = (id: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deletePaymentRecord", { id });
