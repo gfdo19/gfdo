@@ -51,6 +51,7 @@ function initSheets() {
   getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
+  getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -410,6 +411,9 @@ function doPost(e) {
       case "markNotificationRead": result = handleMarkNotificationRead(body.notificationId, body.memberId); break;
       case "dismissNotification": result = handleDismissNotification(body.notificationId, body.memberId); break;
       case "deleteNotification": result = handleDeleteRow("notifications", body.notificationId); break;
+      case "getPaymentRecords": result = handleGetPaymentRecords(body.memberId); break;
+      case "addPaymentRecord": result = handleAddPaymentRecord(body.record); break;
+      case "deletePaymentRecord": result = handleDeletePaymentRecord(body.id); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -1037,4 +1041,57 @@ function handleDismissNotification(notificationId, memberId) {
     }
   }
   throw new Error("নোটিফিকেশন পাওয়া যায়নি");
+}
+
+// ===== পেমেন্ট রেকর্ড - সমন্বিত পেমেন্ট হিস্ট্রি =====
+function handleGetPaymentRecords(memberId) {
+  var records = sheetToArray("payment_records");
+  if (memberId) {
+    records = records.filter(function(r) { return String(r.memberId) === String(memberId); });
+  }
+  // specialAmounts JSON পার্স
+  records.forEach(function(r) {
+    if (r.specialAmounts) {
+      try { r.specialAmounts = JSON.parse(String(r.specialAmounts)); } catch(e) { r.specialAmounts = {}; }
+    } else { r.specialAmounts = {}; }
+  });
+  // সর্বশেষ আগে
+  records.sort(function(a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+  return records;
+}
+
+function handleAddPaymentRecord(record) {
+  var sheet = getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  var data = {
+    id: id,
+    memberId: record.memberId || "",
+    memberName: record.memberName || "",
+    monthFrom: record.monthFrom || "",
+    monthTo: record.monthTo || "",
+    monthCount: Number(record.monthCount) || 0,
+    monthlyAmount: Number(record.monthlyAmount) || 0,
+    perMonthAmount: Number(record.perMonthAmount) || 0,
+    annualAmount: Number(record.annualAmount) || 0,
+    specialAmounts: record.specialAmounts ? JSON.stringify(record.specialAmounts) : "{}",
+    grandTotal: Number(record.grandTotal) || 0,
+    receiptNumber: record.receiptNumber || "",
+    receiptUrl: record.receiptUrl || "",
+    receiver: record.receiver || "",
+    paidDate: record.paidDate || new Date().toISOString().split("T")[0],
+    createdAt: new Date().toISOString()
+  };
+  
+  var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
+  sheet.appendRow(row);
+  
+  // JSON পার্স করে রিটার্ন
+  data.specialAmounts = record.specialAmounts || {};
+  return data;
+}
+
+function handleDeletePaymentRecord(id) {
+  return handleDeleteRow("payment_records", id);
 }

@@ -143,6 +143,25 @@ export interface Notification {
   dismissedBy: string; // comma-separated member IDs who dismissed/deleted it
 }
 
+export interface PaymentRecord {
+  id: string;
+  memberId: string;
+  memberName: string;
+  monthFrom: string;
+  monthTo: string;
+  monthCount: number;
+  monthlyAmount: number;
+  perMonthAmount: number;
+  annualAmount: number;
+  specialAmounts: Record<string, number>;
+  grandTotal: number;
+  receiptNumber: string;
+  receiptUrl: string;
+  receiver: string;
+  paidDate: string;
+  createdAt: string;
+}
+
 export interface LoginResult {
   success: boolean;
   member?: Member;

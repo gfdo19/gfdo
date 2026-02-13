@@ -1,17 +1,20 @@
 import { useState, useMemo } from "react";
-import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt } from "lucide-react";
+import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getMonthlyDues, getAnnualDues, getSpecialDues,
-  addMonthlyDue, updateMonthlyDue, getMembers, isConfigured,
+  addMonthlyDue, getMembers, isConfigured,
   getGroups, getSettings, addAnnualDuePayment, addSpecialDuePayment,
   getSpecialDueDefinitions, addAnnualDue, addSpecialDue,
+  getPaymentRecords, addPaymentRecord, deletePaymentRecord,
 } from "@/lib/googleSheets";
+import type { PaymentRecord } from "@/lib/types";
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import FileUpload from "@/components/FileUpload";
@@ -21,16 +24,12 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const BANGLA_MONTHS_FULL = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
-
-type PaymentStatus = "paid" | "unpaid" | "pending";
-
-const statusConfig: Record<PaymentStatus, { icon: typeof CheckCircle2; color: string; label: string }> = {
-  paid: { icon: CheckCircle2, color: "text-success", label: "পরিশোধিত" },
-  pending: { icon: Clock, color: "text-accent", label: "অপেক্ষমাণ" },
-  unpaid: { icon: XCircle, color: "text-destructive", label: "বাকি" },
-};
 
 interface MonthOption {
   label: string;
@@ -39,7 +38,6 @@ interface MonthOption {
 }
 
 const Payments = () => {
-  const [activeTab, setActiveTab] = useState<"monthly" | "annual" | "special">("monthly");
   const [showAdd, setShowAdd] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [monthFrom, setMonthFrom] = useState("");
@@ -50,6 +48,8 @@ const Payments = () => {
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -81,30 +81,23 @@ const Payments = () => {
     enabled: configured,
   });
 
-  const { data: monthlyDues = [], isLoading: loadingMonthly } = useQuery({
-    queryKey: ["monthlyDues"],
-    queryFn: () => getMonthlyDues(),
-    enabled: configured,
-  });
-
-  const { data: annualDues = [], isLoading: loadingAnnual } = useQuery({
+  const { data: annualDues = [] } = useQuery({
     queryKey: ["annualDues"],
     queryFn: () => getAnnualDues(),
     enabled: configured,
   });
 
-  const { data: specialDues = [], isLoading: loadingSpecial } = useQuery({
+  const { data: specialDues = [] } = useQuery({
     queryKey: ["specialDues"],
     queryFn: () => getSpecialDues(),
     enabled: configured,
   });
 
-  const approveMutation = useMutation({
-    mutationFn: (id: string) => updateMonthlyDue(id, { status: "paid", paidDate: new Date().toISOString().split("T")[0], receiver: user?.name || "" }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
-      toast({ title: "অনুমোদিত!" });
-    },
+  // Payment Records - unified history
+  const { data: paymentRecords = [], isLoading } = useQuery({
+    queryKey: ["paymentRecords", admin ? undefined : user?.id],
+    queryFn: () => getPaymentRecords(admin ? undefined : user?.id),
+    enabled: configured,
   });
 
   // Generate month options for selected member
@@ -133,14 +126,12 @@ const Payments = () => {
     return options;
   }, [selectedMemberId, members, groups]);
 
-  // Filter "to" months to be >= "from" month
   const monthToOptions = useMemo(() => {
     if (!monthFrom) return monthOptions;
     const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
     return fromIdx >= 0 ? monthOptions.slice(fromIdx) : monthOptions;
   }, [monthFrom, monthOptions]);
 
-  // Calculate how many months are selected
   const selectedMonthCount = useMemo(() => {
     if (!monthFrom || !monthTo) return 0;
     const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
@@ -187,6 +178,7 @@ const Payments = () => {
     setIsSubmitting(true);
     const today = new Date().toISOString().split("T")[0];
     const receiverName = user?.name || "অ্যাডমিন";
+    const member = members.find(m => m.id === selectedMemberId);
 
     try {
       // 1. Monthly dues - distribute amount across months
@@ -209,12 +201,9 @@ const Payments = () => {
 
       // 2. Annual due payment
       if (hasAnnual) {
-        const member = members.find(m => m.id === selectedMemberId);
         const group = groups.find(g => g.name === member?.group);
-        // Find or create the annual due record for this member
         const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
         if (memberAnnualDues.length > 0) {
-          // Add payment to first unpaid/partial annual due
           const targetDue = memberAnnualDues.find(d => d.status !== "paid") || memberAnnualDues[0];
           await addAnnualDuePayment(targetDue.id, {
             amount: Number(annualAmount),
@@ -224,7 +213,6 @@ const Payments = () => {
             receiptUrl: receiptUrl,
           });
         } else if (group) {
-          // Create new annual due record then add payment
           const newDue = await addAnnualDue({
             memberId: selectedMemberId,
             year: String(new Date().getFullYear()),
@@ -246,10 +234,13 @@ const Payments = () => {
       }
 
       // 3. Special dues payment
+      const specialAmountsForRecord: Record<string, number> = {};
       for (const [defId, amount] of Object.entries(specialAmounts)) {
         if (!amount || Number(amount) <= 0) continue;
         const def = specialDefs.find(d => d.id === defId);
         if (!def) continue;
+
+        specialAmountsForRecord[def.title] = Number(amount);
 
         const memberSpecialDues = specialDues.filter(d => d.memberId === selectedMemberId && d.title === def.title);
         if (memberSpecialDues.length > 0) {
@@ -282,9 +273,32 @@ const Payments = () => {
         }
       }
 
+      // 4. Save unified payment record
+      const totalMonthlyVal = hasMonthly ? Number(monthlyAmount) : 0;
+      const totalAnnualVal = hasAnnual ? Number(annualAmount) : 0;
+      const totalSpecialVal = Object.values(specialAmountsForRecord).reduce((s, v) => s + v, 0);
+
+      await addPaymentRecord({
+        memberId: selectedMemberId,
+        memberName: member?.name || "",
+        monthFrom: monthFrom || "",
+        monthTo: monthTo || "",
+        monthCount: selectedMonthCount,
+        monthlyAmount: totalMonthlyVal,
+        perMonthAmount: perMonthAmount,
+        annualAmount: totalAnnualVal,
+        specialAmounts: specialAmountsForRecord,
+        grandTotal: totalMonthlyVal + totalAnnualVal + totalSpecialVal,
+        receiptNumber: receiptNumber,
+        receiptUrl: receiptUrl,
+        receiver: receiverName,
+        paidDate: today,
+      });
+
       queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
       queryClient.invalidateQueries({ queryKey: ["annualDues"] });
       queryClient.invalidateQueries({ queryKey: ["specialDues"] });
+      queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
       toast({ title: "সফল!", description: "পেমেন্ট সফলভাবে রেকর্ড হয়েছে।" });
       setShowAdd(false);
       resetForm();
@@ -295,16 +309,19 @@ const Payments = () => {
     }
   };
 
-  const isLoading = activeTab === "monthly" ? loadingMonthly : activeTab === "annual" ? loadingAnnual : loadingSpecial;
-
-  const getMemberName = (memberId: string) => {
-    return members.find((m) => m.id === memberId)?.name || memberId;
+  const handleDeleteRecord = async (id: string) => {
+    try {
+      await deletePaymentRecord(id);
+      queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
+      toast({ title: "সফল!", description: "পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে।" });
+    } catch (err) {
+      toast({ title: "ত্রুটি", description: "মুছে ফেলা যায়নি।", variant: "destructive" });
+    } finally {
+      setDeleteConfirm(null);
+    }
   };
 
-  const currentDues = activeTab === "monthly" ? monthlyDues : activeTab === "annual" ? annualDues : specialDues;
-  const pendingCount = monthlyDues.filter((d) => d.status === "pending").length;
-
-  // Total amounts for display
+  // Total amounts for form display
   const totalMonthly = monthlyAmount ? Number(monthlyAmount) : 0;
   const totalAnnual = annualAmount ? Number(annualAmount) : 0;
   const totalSpecial = Object.values(specialAmounts).reduce((s, v) => s + (Number(v) || 0), 0);
@@ -312,44 +329,19 @@ const Payments = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <PageHeader title="চাঁদা ব্যবস্থাপনা" subtitle="সকল পেমেন্ট ও রিকোয়েস্ট" />
+      <PageHeader title="চাঁদা ব্যবস্থাপনা" subtitle="সকল পেমেন্ট রেকর্ড ও হিস্ট্রি" />
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
-        {/* Tabs */}
-        <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-hide">
-          {([
-            { key: "monthly" as const, label: "মাসিক" },
-            { key: "annual" as const, label: "বাৎসরিক" },
-            { key: "special" as const, label: "বিশেষ" },
-          ]).map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                activeTab === tab.key
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary text-secondary-foreground"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Pending Summary + Add button */}
+        {/* Header with Add button */}
         <div className="mb-4 flex items-center justify-between">
-          {pendingCount > 0 && (
-            <div className="flex items-center gap-2 rounded-xl bg-accent/10 px-3 py-2 border border-accent/20">
-              <Clock className="h-4 w-4 text-accent" />
-              <span className="text-sm font-medium text-foreground">
-                অপেক্ষমাণ: <span className="font-bold text-accent">{pendingCount}টি</span>
-              </span>
-            </div>
-          )}
+          <h3 className="text-sm font-semibold text-foreground">
+            পেমেন্ট হিস্ট্রি
+            <span className="ml-1.5 text-xs text-muted-foreground font-normal">({paymentRecords.length}টি)</span>
+          </h3>
           {admin && (
             <Dialog open={showAdd} onOpenChange={(open) => { setShowAdd(open); if (!open) resetForm(); }}>
               <DialogTrigger asChild>
-                <Button size="sm" className="ml-auto">
+                <Button size="sm">
                   <Plus className="h-4 w-4 mr-1" /> পেমেন্ট রেকর্ড
                 </Button>
               </DialogTrigger>
@@ -490,7 +482,7 @@ const Payments = () => {
                           currentUrl={receiptUrl}
                           onUploadComplete={setReceiptUrl}
                           memberId={selectedMemberId}
-                          fileType="agreement"
+                          fileType="receipt"
                         />
                         {!receiptUrl && (
                           <p className="text-[11px] text-destructive">রিসিপ্ট ছাড়া পেমেন্ট রেকর্ড করা যাবে না।</p>
@@ -555,56 +547,205 @@ const Payments = () => {
           </div>
         )}
 
-        {/* Payment List */}
+        {/* Payment Records List */}
         {!isLoading && (
           <div className="space-y-3">
-            {currentDues.map((due) => {
-              const status = due.status as PaymentStatus;
-              const Status = statusConfig[status] || statusConfig.unpaid;
-              const StatusIcon = Status.icon;
-              return (
-                <div
-                  key={due.id}
-                  className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in"
-                >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-foreground">{getMemberName(due.memberId)}</span>
-                    <div className={`flex items-center gap-1 ${Status.color}`}>
-                      <StatusIcon className="h-3.5 w-3.5" />
-                      <span className="text-xs font-medium">{Status.label}</span>
-                    </div>
-                  </div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-lg font-bold text-foreground">৳{due.amount}</span>
-                    {"month" in due && <span className="text-xs text-muted-foreground">{(due as any).month}</span>}
-                    {"year" in due && <span className="text-xs text-muted-foreground">{(due as any).year}</span>}
-                    {"title" in due && <span className="text-xs text-muted-foreground">{(due as any).title}</span>}
-                  </div>
-                  {due.paidDate && (
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            {paymentRecords.map((record) => (
+              <div
+                key={record.id}
+                className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in"
+              >
+                <div className="flex items-start justify-between mb-2">
+                  <div>
+                    <span className="text-sm font-semibold text-foreground">{record.memberName}</span>
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                       <CalendarDays className="h-3 w-3" />
-                      <span>{due.paidDate}</span>
-                      {due.receiver && <span>• {due.receiver}</span>}
+                      <span>{record.paidDate}</span>
+                      {record.receiver && <span>• {record.receiver}</span>}
                     </div>
+                  </div>
+                  <span className="text-lg font-bold text-primary">৳{record.grandTotal}</span>
+                </div>
+
+                {/* Summary badges */}
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {Number(record.monthlyAmount) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[10px] font-medium">
+                      মাসিক ৳{record.monthlyAmount}
+                      {record.monthCount > 0 && <span className="text-muted-foreground">({record.monthCount} মাস)</span>}
+                    </span>
                   )}
-                  {admin && status === "pending" && (
-                    <div className="mt-3 flex gap-2">
-                      <Button size="sm" className="h-7 flex-1 text-xs" onClick={() => approveMutation.mutate(due.id)} disabled={approveMutation.isPending}>
-                        <CheckCircle2 className="mr-1 h-3 w-3" /> অনুমোদন
-                      </Button>
-                    </div>
+                  {Number(record.annualAmount) > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-accent/10 text-accent px-2 py-0.5 text-[10px] font-medium">
+                      বাৎসরিক ৳{record.annualAmount}
+                    </span>
+                  )}
+                  {record.specialAmounts && Object.keys(record.specialAmounts).length > 0 && Object.values(record.specialAmounts).some(v => Number(v) > 0) && (
+                    <span className="inline-flex items-center rounded-full bg-warning/10 text-warning px-2 py-0.5 text-[10px] font-medium">
+                      বিশেষ ৳{Object.values(record.specialAmounts).reduce((s, v) => s + Number(v), 0)}
+                    </span>
                   )}
                 </div>
-              );
-            })}
-            {currentDues.length === 0 && !isLoading && (
-              <p className="text-center text-sm text-muted-foreground py-8">
-                {configured ? "কোনো রেকর্ড পাওয়া যায়নি" : "Google Sheets সংযুক্ত করুন"}
-              </p>
+
+                {/* Actions */}
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 h-8 text-xs"
+                    onClick={() => setViewRecord(record)}
+                  >
+                    <Eye className="h-3.5 w-3.5 mr-1" /> বিস্তারিত
+                  </Button>
+                  {admin && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                      onClick={() => setDeleteConfirm(record.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {paymentRecords.length === 0 && !isLoading && (
+              <div className="text-center py-12">
+                <Receipt className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">
+                  {configured ? "কোনো পেমেন্ট রেকর্ড পাওয়া যায়নি" : "Google Sheets সংযুক্ত করুন"}
+                </p>
+              </div>
             )}
           </div>
         )}
       </div>
+
+      {/* View Record Detail Dialog */}
+      <Dialog open={!!viewRecord} onOpenChange={(open) => { if (!open) setViewRecord(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Receipt className="h-5 w-5 text-primary" />
+              পেমেন্ট বিবরণ
+            </DialogTitle>
+          </DialogHeader>
+          {viewRecord && (
+            <div className="space-y-4 pt-2">
+              {/* Member info */}
+              <div className="rounded-lg bg-secondary/30 p-3 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-muted-foreground">সদস্যের নাম</span>
+                  <span className="text-sm font-semibold">{viewRecord.memberName}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-muted-foreground">তারিখ</span>
+                  <span className="text-sm">{viewRecord.paidDate}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-muted-foreground">গ্রহণকারী</span>
+                  <span className="text-sm">{viewRecord.receiver}</span>
+                </div>
+                {viewRecord.receiptNumber && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs text-muted-foreground">রিসিপ্ট নম্বর</span>
+                    <span className="text-sm font-mono">{viewRecord.receiptNumber}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Payment breakdown */}
+              <div className="rounded-lg border border-border/60 p-3 space-y-2">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">পেমেন্ট বিভাজন</h4>
+
+                {Number(viewRecord.monthlyAmount) > 0 && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-foreground">মাসিক চাঁদা</span>
+                      <span className="font-semibold">৳{viewRecord.monthlyAmount}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {viewRecord.monthFrom} — {viewRecord.monthTo} ({viewRecord.monthCount} মাস × ৳{viewRecord.perMonthAmount})
+                    </p>
+                  </div>
+                )}
+
+                {Number(viewRecord.annualAmount) > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-foreground">বাৎসরিক এককালীন</span>
+                    <span className="font-semibold">৳{viewRecord.annualAmount}</span>
+                  </div>
+                )}
+
+                {viewRecord.specialAmounts && Object.entries(viewRecord.specialAmounts).map(([title, amount]) => (
+                  Number(amount) > 0 && (
+                    <div key={title} className="flex justify-between text-sm">
+                      <span className="text-foreground">{title}</span>
+                      <span className="font-semibold">৳{amount}</span>
+                    </div>
+                  )
+                ))}
+
+                <div className="flex justify-between border-t border-border/60 pt-2 mt-2">
+                  <span className="font-bold text-foreground">সর্বমোট</span>
+                  <span className="font-bold text-primary text-lg">৳{viewRecord.grandTotal}</span>
+                </div>
+              </div>
+
+              {/* Receipt Image */}
+              {viewRecord.receiptUrl && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <Image className="h-3.5 w-3.5" />
+                    রিসিপ্ট
+                  </h4>
+                  <div className="rounded-lg border border-border/60 overflow-hidden bg-secondary/20">
+                    <img
+                      src={getDriveImageUrl(viewRecord.receiptUrl)}
+                      alt="রিসিপ্ট"
+                      className="w-full max-h-[400px] object-contain"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                      }}
+                    />
+                    <a
+                      href={viewRecord.receiptUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-center text-xs text-primary py-2 hover:underline"
+                    >
+                      রিসিপ্ট খুলুন ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) setDeleteConfirm(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>পেমেন্ট রেকর্ড মুছবেন?</AlertDialogTitle>
+            <AlertDialogDescription>
+              এই রেকর্ডটি মুছে ফেলা হবে। তবে সংশ্লিষ্ট মাসিক/বাৎসরিক/বিশেষ চাঁদার রেকর্ড আলাদাভাবে আপডেট করতে হবে।
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleteConfirm && handleDeleteRecord(deleteConfirm)}
+            >
+              মুছে ফেলুন
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <BottomNav />
     </div>
