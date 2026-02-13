@@ -13,6 +13,9 @@ export default {
       },
     },
     extend: {
+      gridTemplateColumns: {
+        '13': 'repeat(13, minmax(0, 1fr))',
+      },
       fontFamily: {
         bengali: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
         sans: ['"Inter"', '"Hind Siliguri"', 'sans-serif'],

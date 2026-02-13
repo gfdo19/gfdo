@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Search, Plus, Phone, ChevronRight, Loader2, User, Shield, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ const generateMemberId = (members: Member[]): string => {
 };
 
 const Members = () => {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [activeGroup, setActiveGroup] = useState("সব");
   const [showAdd, setShowAdd] = useState(false);
@@ -310,7 +312,8 @@ const Members = () => {
           {filtered.map((member) => (
             <div
               key={member.id}
-              className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-sm border border-border/50 animate-fade-in"
+              onClick={() => navigate(`/members/${member.id}`)}
+              className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-sm border border-border/50 animate-fade-in cursor-pointer hover:border-primary/30 transition-colors"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-primary text-sm font-bold text-primary-foreground">
                 {member.avatar || member.name.charAt(0)}

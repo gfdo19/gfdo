@@ -1,4 +1,4 @@
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2 } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator } from "@/lib/auth";
@@ -97,7 +97,7 @@ const Dashboard = () => {
 
         {/* Admin Tools */}
         {isAdministrator && (
-          <div className="mb-5 grid grid-cols-2 gap-3 animate-fade-in">
+          <div className="mb-5 grid grid-cols-3 gap-3 animate-fade-in">
             <button
               onClick={() => navigate("/members")}
               className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
@@ -127,6 +127,16 @@ const Dashboard = () => {
               </div>
               <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
               <p className="text-[10px] text-muted-foreground mt-0.5">সমিতির অর্থ দেখুন</p>
+            </button>
+            <button
+              onClick={() => navigate("/admin-management")}
+              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
+                <Shield className="h-5 w-5 text-warning" />
+              </div>
+              <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
             </button>
             <button
               onClick={() => navigate("/settings")}
