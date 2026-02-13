@@ -81,8 +81,8 @@ const GroupManagement = () => {
       return;
     }
     const rates: MonthlyRate[] = monthlyRates
-      .filter(r => r.fromMonth && r.toMonth && Number(r.amount) > 0)
-      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth, amount: Number(r.amount) }));
+      .filter(r => r.fromMonth && Number(r.amount) > 0)
+      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth || "", amount: Number(r.amount) }));
     addMutation.mutate({ ...form, annualDueAmount: Number(form.annualDueAmount) || 0, monthlyRates: rates });
   };
 
@@ -131,8 +131,8 @@ const GroupManagement = () => {
   const handleSaveRates = () => {
     if (!editRatesGroupId) return;
     const rates: MonthlyRate[] = editRates
-      .filter(r => r.fromMonth && r.toMonth && Number(r.amount) > 0)
-      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth, amount: Number(r.amount) }));
+      .filter(r => r.fromMonth && Number(r.amount) > 0)
+      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth || "", amount: Number(r.amount) }));
     updateMutation.mutate({ id: editRatesGroupId, data: { monthlyRates: rates } });
   };
 
@@ -264,13 +264,13 @@ const GroupManagement = () => {
                           </select>
                         </div>
                         <div className="flex-1 space-y-1">
-                          <Label className="text-[10px]">পর্যন্ত</Label>
+                          <Label className="text-[10px]">পর্যন্ত {idx === monthlyRates.length - 1 && <span className="text-muted-foreground">(খালি = চলমান)</span>}</Label>
                           <select
                             className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
                             value={rate.toMonth}
                             onChange={(e) => updateRateRow(idx, "toMonth", e.target.value)}
                           >
-                            <option value="">নির্বাচন</option>
+                            <option value="">{idx === monthlyRates.length - 1 ? "চলমান" : "নির্বাচন"}</option>
                             {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
                           </select>
                         </div>
@@ -342,7 +342,7 @@ const GroupManagement = () => {
                     <div className="mt-1.5 space-y-0.5">
                       {group.monthlyRates.map((r, i) => (
                         <Badge key={i} variant="secondary" className="text-[9px] mr-1">
-                          {r.fromMonth} → {r.toMonth}: ৳{r.amount}
+                          {r.fromMonth} → {r.toMonth || "চলমান"}: ৳{r.amount}
                         </Badge>
                       ))}
                     </div>
@@ -431,13 +431,13 @@ const GroupManagement = () => {
                       </select>
                     </div>
                     <div className="flex-1 space-y-1">
-                      <Label className="text-[10px]">পর্যন্ত</Label>
+                      <Label className="text-[10px]">পর্যন্ত {idx === editRates.length - 1 && <span className="text-muted-foreground">(খালি = চলমান)</span>}</Label>
                       <select
                         className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
                         value={rate.toMonth}
                         onChange={(e) => setEditRates(prev => prev.map((r, i) => i === idx ? { ...r, toMonth: e.target.value } : r))}
                       >
-                        <option value="">নির্বাচন</option>
+                        <option value="">{idx === editRates.length - 1 ? "চলমান" : "নির্বাচন"}</option>
                         {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
                       </select>
                     </div>

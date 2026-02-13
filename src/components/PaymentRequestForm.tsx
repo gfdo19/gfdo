@@ -36,10 +36,17 @@ const getMonthlyRateForMonth = (monthLabel: string, rates?: MonthlyRate[]): numb
   if (!rates || rates.length === 0) return 0;
   // Find which rate range this month falls into
   for (const rate of rates) {
-    // Simple comparison - if the month is between fromMonth and toMonth
-    // We rely on the ordering of rates
-    if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) {
-      return rate.amount;
+    const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
+    if (hasToMonth) {
+      // Bounded range
+      if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) {
+        return rate.amount;
+      }
+    } else {
+      // Open-ended range (চলমান) - applies from fromMonth onwards
+      if (monthLabel >= rate.fromMonth) {
+        return rate.amount;
+      }
     }
   }
   // If no range matches, use the last rate
