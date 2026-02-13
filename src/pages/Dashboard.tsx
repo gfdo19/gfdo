@@ -38,7 +38,7 @@ const Dashboard = () => {
     <div className="min-h-screen bg-background pb-24">
       <PageHeader
         title="সমিতি ড্যাশবোর্ড"
-        subtitle="আল-আমানাহ সমিতি"
+        subtitle="Gudighata Friends Development Organization (GFDO)"
         showNotification
         notificationCount={3}
       />
