@@ -1,13 +1,14 @@
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary } from "@/lib/googleSheets";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from "recharts";
 
 const banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
@@ -40,6 +41,12 @@ const Dashboard = () => {
   const { data: finance } = useQuery({
     queryKey: ["financeSummary"],
     queryFn: getFinanceSummary,
+    enabled: configured && isAdministrator,
+  });
+
+  const { data: dashSummary } = useQuery({
+    queryKey: ["dashboardSummary"],
+    queryFn: getDashboardSummary,
     enabled: configured && isAdministrator,
   });
 
@@ -413,11 +420,69 @@ const Dashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
-          <StatCard icon={Users} label="মোট সদস্য" value={configured ? `${members.length}` : "—"} variant="primary" />
-          <StatCard icon={Wallet} label="মোট জমা" value={finance ? `৳${finance.totalIncome.toLocaleString("bn-BD")}` : "—"} variant="accent" />
-          <StatCard icon={TrendingUp} label="ব্যাংক ব্যালেন্স" value={finance ? `৳${finance.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
-          <StatCard icon={TrendingDown} label="মোট খরচ" value={finance ? `৳${finance.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
+          <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
+          <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${dashSummary.totalCollected.toLocaleString("bn-BD")}` : "—"} variant="accent" />
+          <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
+          <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
+          <StatCard icon={AlertCircle} label="মোট বকেয়া" value={dashSummary ? `৳${dashSummary.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
+          <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
         </div>
+
+        {/* Payment Status Chart */}
+        {dashSummary && (dashSummary.membersFullyPaid > 0 || dashSummary.membersPartialPaid > 0 || dashSummary.membersUnpaid > 0) && (
+          <div className="mb-5 rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
+            <h3 className="mb-3 text-sm font-semibold text-foreground">সদস্যদের পেমেন্ট অবস্থা</h3>
+            <div className="flex items-center gap-4">
+              <div className="w-40 h-40">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={[
+                        { name: "সম্পূর্ণ পরিশোধিত", value: dashSummary.membersFullyPaid },
+                        { name: "আংশিক পরিশোধিত", value: dashSummary.membersPartialPaid },
+                        { name: "বকেয়া আছে", value: dashSummary.membersUnpaid },
+                      ].filter(d => d.value > 0)}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={30}
+                      outerRadius={60}
+                      paddingAngle={3}
+                      dataKey="value"
+                    >
+                      <Cell fill="hsl(var(--success))" />
+                      <Cell fill="hsl(var(--accent))" />
+                      <Cell fill="hsl(var(--destructive))" />
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-success" />
+                  <span className="text-xs text-muted-foreground">সম্পূর্ণ পরিশোধিত</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersFullyPaid} জন</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-accent" />
+                  <span className="text-xs text-muted-foreground">আংশিক পরিশোধিত</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersPartialPaid} জন</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-destructive" />
+                  <span className="text-xs text-muted-foreground">বকেয়া আছে</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersUnpaid} জন</span>
+                </div>
+                {dashSummary.totalMembers > 0 && (
+                  <div className="pt-1 border-t border-border/50">
+                    <p className="text-[10px] text-muted-foreground">
+                      পরিশোধের হার: <span className="font-bold text-success">{Math.round((dashSummary.membersFullyPaid / dashSummary.totalMembers) * 100)}%</span>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Groups */}
         {groups.length > 0 && (
