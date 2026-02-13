@@ -203,7 +203,7 @@ const Members = () => {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {admin && (
+          {administrator && (
             <Dialog open={showAdd} onOpenChange={setShowAdd}>
               <DialogTrigger asChild>
                 <Button size="icon" className="h-10 w-10 shrink-0">
