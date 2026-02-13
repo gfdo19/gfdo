@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { login, isConfigured } from "@/lib/googleSheets";
-import { saveAuth } from "@/lib/auth";
+import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
@@ -28,32 +28,20 @@ const Login = () => {
     // If Google Sheets not configured, use demo mode
     if (!isConfigured()) {
       if (username === "admin") {
-        saveAuth({
+        saveAuth(createDefaultMember({
           id: "demo-admin",
-          name: "অ্যাডমিন",
-          phone: "",
-          group: "",
+          name: "অ্যাডমিনিস্ট্রেটর",
           username: "admin",
-          password: "",
-          role: "admin",
-          avatar: "",
-          joinDate: "",
-          active: true,
-        });
+          role: "administrator",
+        }));
         navigate("/dashboard");
       } else {
-        saveAuth({
+        saveAuth(createDefaultMember({
           id: "demo-member",
           name: "ডেমো সদস্য",
-          phone: "",
-          group: "",
           username,
-          password: "",
           role: "member",
-          avatar: "",
-          joinDate: "",
-          active: true,
-        });
+        }));
         navigate("/profile");
       }
       return;
@@ -66,7 +54,7 @@ const Login = () => {
       if (result.success && result.member) {
         saveAuth(result.member);
         toast({ title: "সফল!", description: `স্বাগতম, ${result.member.name}` });
-        navigate(result.member.role === "admin" ? "/dashboard" : "/profile");
+        navigate(result.member.role === "member" ? "/profile" : "/dashboard");
       } else {
         toast({ title: "ত্রুটি", description: result.error || "ভুল ইউজারনেম বা পাসওয়ার্ড", variant: "destructive" });
       }
