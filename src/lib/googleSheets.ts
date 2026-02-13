@@ -223,3 +223,33 @@ export const addPaymentRecord = (record: Omit<import("./types").PaymentRecord, "
 
 export const deletePaymentRecord = (id: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("deletePaymentRecord", { id });
+
+// ===== Bank Transactions =====
+export const getBankTransactions = (): Promise<Array<{
+  id: string; type: string; amount: number; date: string;
+  description: string; receiptUrl: string; bankName: string;
+  accountInfo: string; recordedBy: string; createdAt: string;
+}>> => apiCall("getBankTransactions");
+
+export const addBankTransaction = (transaction: {
+  type: string; amount: number; date: string;
+  description: string; receiptUrl: string; bankName: string;
+  accountInfo: string; recordedBy: string;
+}): Promise<any> => apiCall("addBankTransaction", { transaction });
+
+export const deleteBankTransaction = (id: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deleteBankTransaction", { id });
+
+// ===== Dashboard Summary =====
+export const getDashboardSummary = (): Promise<{
+  totalMembers: number;
+  totalCollected: number;
+  totalExpense: number;
+  bankBalance: number;
+  totalDue: number;
+  adminCash: number;
+  totalInvestment: number;
+  membersFullyPaid: number;
+  membersPartialPaid: number;
+  membersUnpaid: number;
+}> => apiCall("getDashboardSummary");

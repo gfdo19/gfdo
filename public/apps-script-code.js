@@ -52,6 +52,7 @@ function initSheets() {
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
+  getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "createdAt"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -438,6 +439,10 @@ function doPost(e) {
       case "getPaymentRecords": result = handleGetPaymentRecords(body.memberId); break;
       case "addPaymentRecord": result = handleAddPaymentRecord(body.record); break;
       case "deletePaymentRecord": result = handleDeletePaymentRecord(body.id); break;
+      case "getBankTransactions": result = sheetToArray("bank_transactions"); break;
+      case "addBankTransaction": result = handleAddBankTransaction(body.transaction); break;
+      case "deleteBankTransaction": result = handleDeleteRow("bank_transactions", body.id); break;
+      case "getDashboardSummary": result = handleDashboardSummary(); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -797,39 +802,175 @@ function handleMemberSummary(memberId) {
 
 // ===== আর্থিক সামারি =====
 function handleFinanceSummary() {
-  var monthly = getMonthlyDuesColumnBased().filter(function(m) { return m.status === "paid"; });
-  var annual = sheetToArray("annual_dues").filter(function(a) { return a.status === "paid"; });
-  var special = sheetToArray("special_dues").filter(function(s) { return s.status === "paid"; });
+  var members = sheetToArray("members");
+  var monthly = getMonthlyDuesColumnBased();
+  var annual = sheetToArray("annual_dues");
+  var special = sheetToArray("special_dues");
   var expenses = sheetToArray("expenses");
   var investments = sheetToArray("investments");
+  var bankTxns = sheetToArray("bank_transactions");
   
+  // মোট আয় (paid শুধু)
   var totalIncome = 0;
-  monthly.forEach(function(m) { totalIncome += Number(m.amount); });
-  annual.forEach(function(a) { totalIncome += Number(a.amount); });
-  special.forEach(function(s) { totalIncome += Number(s.amount); });
+  monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { totalIncome += Number(m.amount) || 0; });
+  annual.forEach(function(a) { totalIncome += Number(a.amount) || 0; });
+  special.forEach(function(s) { totalIncome += Number(s.amount) || 0; });
   
   var totalExpense = 0;
-  expenses.forEach(function(e) { totalExpense += Number(e.amount); });
+  expenses.forEach(function(e) { totalExpense += Number(e.amount) || 0; });
   
   var totalInvestment = 0;
   var totalReturn = 0;
   investments.forEach(function(inv) { 
-    totalInvestment += Number(inv.amount); 
+    totalInvestment += Number(inv.amount) || 0; 
     totalReturn += Number(inv.returnAmount || 0);
   });
   
+  // ব্যাংক ব্যালেন্স (জমা - উত্তোলন)
+  var bankBalance = 0;
+  bankTxns.forEach(function(t) {
+    if (t.type === "deposit") bankBalance += Number(t.amount) || 0;
+    else if (t.type === "withdrawal") bankBalance -= Number(t.amount) || 0;
+  });
+  
   var netBalance = totalIncome - totalExpense - totalInvestment + totalReturn;
+  var cashInHand = netBalance - bankBalance;
+  if (cashInHand < 0) cashInHand = 0;
   
   return {
     totalBalance: netBalance,
-    cashInHand: Math.round(netBalance * 0.3),
-    bankBalance: Math.round(netBalance * 0.7),
+    cashInHand: cashInHand,
+    bankBalance: bankBalance,
     totalIncome: totalIncome,
     totalExpense: totalExpense,
     totalInvestment: totalInvestment,
     totalReturn: totalReturn,
     recentTransactions: []
   };
+}
+
+// ===== ড্যাশবোর্ড সামারি (অ্যাডমিনিস্ট্রেটরের জন্য) =====
+function handleDashboardSummary() {
+  var members = sheetToArray("members");
+  var settings = handleGetSettings();
+  var groups = sheetToArray("groups");
+  var monthlyAmount = Number(settings.monthlyAmount) || 500;
+  
+  // অ্যাডমিনিস্ট্রেটর বাদে শুধু সদস্য ও অ্যাডমিন
+  var activeMembers = members.filter(function(m) { 
+    return m.role !== "administrator" && String(m.active) !== "false"; 
+  });
+  var totalMembers = activeMembers.length;
+  
+  var monthly = getMonthlyDuesColumnBased();
+  var annual = sheetToArray("annual_dues");
+  var special = sheetToArray("special_dues");
+  var expenses = sheetToArray("expenses");
+  var investments = sheetToArray("investments");
+  var bankTxns = sheetToArray("bank_transactions");
+  var specialDefs = sheetToArray("special_due_definitions");
+  
+  // মোট জমা (সকল সদস্যের পেমেন্ট)
+  var totalCollected = 0;
+  monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { totalCollected += Number(m.amount) || 0; });
+  annual.forEach(function(a) { totalCollected += Number(a.amount) || 0; });
+  special.forEach(function(s) { totalCollected += Number(s.amount) || 0; });
+  
+  // মোট খরচ
+  var totalExpense = 0;
+  expenses.forEach(function(e) { totalExpense += Number(e.amount) || 0; });
+  
+  // ব্যাংক ব্যালেন্স
+  var bankBalance = 0;
+  bankTxns.forEach(function(t) {
+    if (t.type === "deposit") bankBalance += Number(t.amount) || 0;
+    else if (t.type === "withdrawal") bankBalance -= Number(t.amount) || 0;
+  });
+  
+  // মোট ইনভেস্টমেন্ট
+  var totalInvestment = 0;
+  investments.forEach(function(inv) { totalInvestment += Number(inv.amount) || 0; });
+  
+  // বকেয়া হিসাব - প্রতিটি সদস্যের জন্য
+  var totalDue = 0;
+  var membersFullyPaid = 0;
+  var membersPartialPaid = 0;
+  var membersUnpaid = 0;
+  
+  activeMembers.forEach(function(member) {
+    var memberDue = 0;
+    
+    // মাসিক বকেয়া
+    var memberMonthly = monthly.filter(function(m) { return m.memberId === member.id || m.memberId === member.memberId; });
+    var unpaidMonths = memberMonthly.filter(function(m) { return m.status === "unpaid"; });
+    memberDue += unpaidMonths.length * monthlyAmount;
+    
+    // বাৎসরিক বকেয়া
+    var memberAnnual = annual.filter(function(a) { return a.memberId === member.id || a.memberId === member.memberId; });
+    memberAnnual.forEach(function(a) {
+      var total = Number(a.totalAmount) || 0;
+      var paid = Number(a.amount) || 0;
+      if (total > paid) memberDue += (total - paid);
+    });
+    
+    // বিশেষ চাঁদা বকেয়া
+    var memberSpecial = special.filter(function(s) { return s.memberId === member.id || s.memberId === member.memberId; });
+    memberSpecial.forEach(function(s) {
+      var total = Number(s.totalAmount) || 0;
+      var paid = Number(s.amount) || 0;
+      if (total > paid) memberDue += (total - paid);
+    });
+    
+    totalDue += memberDue;
+    
+    if (memberDue === 0 && (memberMonthly.length > 0 || memberAnnual.length > 0)) {
+      membersFullyPaid++;
+    } else if (memberDue > 0 && (memberMonthly.some(function(m) { return m.status === "paid"; }) || memberAnnual.some(function(a) { return Number(a.amount) > 0; }))) {
+      membersPartialPaid++;
+    } else {
+      membersUnpaid++;
+    }
+  });
+  
+  // অ্যাডমিনদের হাতে নগদ
+  var netBalance = totalCollected - totalExpense - totalInvestment;
+  var adminCash = netBalance - bankBalance;
+  if (adminCash < 0) adminCash = 0;
+  
+  return {
+    totalMembers: totalMembers,
+    totalCollected: totalCollected,
+    totalExpense: totalExpense,
+    bankBalance: bankBalance,
+    totalDue: totalDue,
+    adminCash: adminCash,
+    totalInvestment: totalInvestment,
+    membersFullyPaid: membersFullyPaid,
+    membersPartialPaid: membersPartialPaid,
+    membersUnpaid: membersUnpaid
+  };
+}
+
+// ===== ব্যাংক লেনদেন =====
+function handleAddBankTransaction(txn) {
+  var sheet = getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "createdAt"]);
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = {
+    id: id,
+    type: txn.type || "deposit",
+    amount: Number(txn.amount) || 0,
+    date: txn.date || new Date().toISOString().split("T")[0],
+    description: txn.description || "",
+    receiptUrl: txn.receiptUrl || "",
+    bankName: txn.bankName || "",
+    accountInfo: txn.accountInfo || "",
+    recordedBy: txn.recordedBy || "",
+    createdAt: new Date().toISOString()
+  };
+  var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
+  sheet.appendRow(row);
+  return data;
 }
 
 // ===== ফাইল আপলোড - Google Drive এ সংরক্ষণ =====
