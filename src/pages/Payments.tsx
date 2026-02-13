@@ -150,15 +150,30 @@ const Payments = () => {
     return options;
   }, [selectedMemberId, members, groups]);
 
+  // Helper: convert Bangla month label to numeric value for comparison
+  const monthLabelToNumeric = (label: string): number => {
+    for (let mi = 0; mi < BANGLA_MONTHS_FULL.length; mi++) {
+      if (label.startsWith(BANGLA_MONTHS_FULL[mi])) {
+        const yearStr = label.replace(BANGLA_MONTHS_FULL[mi], "").trim();
+        const year = parseInt(yearStr, 10) || 0;
+        return year * 12 + mi;
+      }
+    }
+    return 0;
+  };
+
   // Helper: get monthly rate for a specific month based on group rates
   const getMonthlyRateForMonth = (monthLabel: string, rates?: { fromMonth: string; toMonth: string; amount: number }[]): number => {
     if (!rates || rates.length === 0) return 0;
+    const monthNum = monthLabelToNumeric(monthLabel);
     for (const rate of rates) {
+      const fromNum = monthLabelToNumeric(rate.fromMonth);
       const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
       if (hasToMonth) {
-        if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) return rate.amount;
+        const toNum = monthLabelToNumeric(rate.toMonth);
+        if (monthNum >= fromNum && monthNum <= toNum) return rate.amount;
       } else {
-        if (monthLabel >= rate.fromMonth) return rate.amount;
+        if (monthNum >= fromNum) return rate.amount;
       }
     }
     return rates[rates.length - 1]?.amount || 0;
