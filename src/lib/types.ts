@@ -84,6 +84,14 @@ export interface Investment {
   approvedBy: string;
 }
 
+export interface Group {
+  id: string;
+  name: string;
+  startDate: string;
+  description: string;
+  createdAt: string;
+}
+
 export interface AppSettings {
   monthlyAmount: number;
   orgName: string;

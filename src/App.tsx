@@ -9,6 +9,7 @@ import Members from "./pages/Members";
 import MemberProfile from "./pages/MemberProfile";
 import MemberProfileEdit from "./pages/MemberProfileEdit";
 import AdminManagement from "./pages/AdminManagement";
+import GroupManagement from "./pages/GroupManagement";
 import Payments from "./pages/Payments";
 import Finances from "./pages/Finances";
 import Profile from "./pages/Profile";
@@ -30,6 +31,7 @@ const App = () => (
           <Route path="/members/:id" element={<MemberProfile />} />
           <Route path="/members/:id/edit" element={<MemberProfileEdit />} />
           <Route path="/admin-management" element={<AdminManagement />} />
+          <Route path="/group-management" element={<GroupManagement />} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/finances" element={<Finances />} />
           <Route path="/profile" element={<Profile />} />
