@@ -95,6 +95,13 @@ const Payments = () => {
     enabled: configured,
   });
 
+  // Monthly dues for all members (for dues summary)
+  const { data: allMonthlyDues = [] } = useQuery({
+    queryKey: ["monthlyDues"],
+    queryFn: () => getMonthlyDues(),
+    enabled: configured,
+  });
+
   // Payment Records - unified history
   // Admin sees only their members' records; administrator sees all
   const { data: allPaymentRecords = [], isLoading } = useQuery({
@@ -142,6 +149,59 @@ const Payments = () => {
     }
     return options;
   }, [selectedMemberId, members, groups]);
+
+  // Calculate selected member's total dues summary
+  const memberDuesSummary = useMemo(() => {
+    if (!selectedMemberId) return null;
+    const member = members.find(m => m.id === selectedMemberId);
+    if (!member) return null;
+    const group = groups.find(g => g.name === member.group);
+
+    const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === selectedMemberId);
+    const paidMonths = new Set(memberMonthlyDues.filter(d => d.status === "paid").map(d => d.month));
+    
+    let monthlyDue = 0;
+    let unpaidMonthCount = 0;
+    for (const mo of monthOptions) {
+      if (!paidMonths.has(mo.label)) {
+        unpaidMonthCount++;
+        if (group?.monthlyRates && group.monthlyRates.length > 0) {
+          monthlyDue += getMonthlyRateForMonth(mo.label, group.monthlyRates);
+        } else {
+          monthlyDue += settings?.monthlyAmount ? Number(settings.monthlyAmount) : 0;
+        }
+      }
+    }
+
+    const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
+    let annualDue = 0;
+    for (const ad of memberAnnualDues) {
+      const totalPaid = ad.payments 
+        ? (Array.isArray(ad.payments) ? ad.payments : JSON.parse(ad.payments as any || "[]")).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
+        : Number(ad.amount || 0);
+      const remaining = Number(ad.totalAmount || 0) - totalPaid;
+      if (remaining > 0) annualDue += remaining;
+    }
+
+    const memberSpecialDues = specialDues.filter(d => d.memberId === selectedMemberId);
+    let specialDue = 0;
+    for (const sd of memberSpecialDues) {
+      const totalPaid = sd.payments
+        ? (Array.isArray(sd.payments) ? sd.payments : JSON.parse(sd.payments as any || "[]")).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
+        : Number(sd.amount || 0);
+      const remaining = Number(sd.totalAmount || 0) - totalPaid;
+      if (remaining > 0) specialDue += remaining;
+    }
+
+    return {
+      monthlyDue,
+      unpaidMonthCount,
+      annualDue,
+      specialDue,
+      totalDue: monthlyDue + annualDue + specialDue,
+      groupName: member.group,
+    };
+  }, [selectedMemberId, members, groups, allMonthlyDues, monthOptions, annualDues, specialDues, settings]);
 
   const monthToOptions = useMemo(() => {
     if (!monthFrom) return monthOptions;
@@ -428,6 +488,39 @@ const Payments = () => {
 
                   {selectedMemberId && (
                     <>
+                      {/* Member Dues Summary */}
+                      {memberDuesSummary && memberDuesSummary.totalDue > 0 && (
+                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                          <h4 className="text-sm font-semibold text-destructive flex items-center gap-1.5">
+                            <XCircle className="h-4 w-4" />
+                            বকেয়া সারসংক্ষেপ — {memberDuesSummary.groupName}
+                          </h4>
+                          <div className="space-y-1 text-xs">
+                            {memberDuesSummary.monthlyDue > 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">মাসিক বকেয়া ({memberDuesSummary.unpaidMonthCount} মাস):</span>
+                                <span className="font-semibold text-destructive">৳{memberDuesSummary.monthlyDue.toLocaleString("bn-BD")}</span>
+                              </div>
+                            )}
+                            {memberDuesSummary.annualDue > 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">বাৎসরিক বকেয়া:</span>
+                                <span className="font-semibold text-destructive">৳{memberDuesSummary.annualDue.toLocaleString("bn-BD")}</span>
+                              </div>
+                            )}
+                            {memberDuesSummary.specialDue > 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">বিশেষ চাঁদা বকেয়া:</span>
+                                <span className="font-semibold text-destructive">৳{memberDuesSummary.specialDue.toLocaleString("bn-BD")}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between border-t border-destructive/20 pt-1 mt-1">
+                              <span className="font-semibold text-foreground">মোট বকেয়া:</span>
+                              <span className="font-bold text-destructive">৳{memberDuesSummary.totalDue.toLocaleString("bn-BD")}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                       {/* Section 1: Monthly Dues */}
                       <div className="rounded-lg border border-border/60 p-3 space-y-3 bg-secondary/20">
                         <h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
