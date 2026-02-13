@@ -18,6 +18,7 @@ import Settings from "./pages/Settings";
 import SpecialDuesManagement from "./pages/SpecialDuesManagement";
 import Notifications from "./pages/Notifications";
 import PaymentRequests from "./pages/PaymentRequests";
+import Install from "./pages/Install";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -48,6 +49,7 @@ const App = () => (
           <Route path="/special-dues-management" element={<AdministratorRoute><SpecialDuesManagement /></AdministratorRoute>} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/payment-requests" element={<PaymentRequests />} />
+          <Route path="/install" element={<Install />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
