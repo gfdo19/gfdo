@@ -355,8 +355,8 @@ function sheetToArray(sheetName) {
       delete obj.nomineeNid;
       delete obj.nomineeRelationship;
     }
-    // annual_dues এর payments JSON পার্স
-    if (sheetName === "annual_dues" && obj.payments) {
+    // annual_dues এবং special_dues এর payments JSON পার্স
+    if ((sheetName === "annual_dues" || sheetName === "special_dues") && obj.payments) {
       try {
         obj.payments = JSON.parse(String(obj.payments));
       } catch(e) { obj.payments = []; }
