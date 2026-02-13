@@ -102,14 +102,47 @@ const Settings = () => {
             </li>
             <li className="flex gap-2">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span>
-              <span>নিচের কোড কপি করে Apps Script এ পেস্ট করুন</span>
+              <span>নিচের কোড কপি করে Apps Script এর Code.gs ফাইলে পেস্ট করুন</span>
             </li>
             <li className="flex gap-2">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span>
-              <span>Deploy → New deployment → Web app → Anyone can access → Deploy</span>
+              <span>Project Settings (⚙️) → "Show appsscript.json manifest file" চেক করুন</span>
             </li>
             <li className="flex gap-2">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span>
+              <span>appsscript.json ফাইলে নিচের কোড পেস্ট করুন (সম্পূর্ণ বদলে দিন):</span>
+            </li>
+          </ol>
+
+          <pre className="mt-2 rounded-lg bg-muted/50 p-3 text-[10px] text-muted-foreground overflow-x-auto border border-border/50 leading-relaxed">
+{`{
+  "timeZone": "Asia/Dhaka",
+  "dependencies": {},
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "webapp": {
+    "executeAs": "USER_DEPLOYING",
+    "access": "ANYONE_ANONYMOUS"
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/script.external_request"
+  ]
+}`}
+          </pre>
+
+          <ol start={6} className="mt-3 space-y-2 text-xs text-muted-foreground leading-relaxed">
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span>
+              <span>Deploy → <strong>New deployment</strong> → Web app → Anyone can access → Deploy</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span>
+              <span>Authorize access এ ক্লিক করে পারমিশন দিন</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৮</span>
               <span>Web App URL কপি করে উপরে পেস্ট করুন</span>
             </li>
           </ol>
