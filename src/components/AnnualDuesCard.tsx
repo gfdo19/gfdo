@@ -46,8 +46,16 @@ const AnnualDuesCard = ({
   // Get all payments across all annual dues, sorted by date
   const allPayments: (AnnualDuePayment & { year?: string })[] = [];
   annualDues.forEach(d => {
-    if (d.payments && d.payments.length > 0) {
-      d.payments.forEach(p => allPayments.push({ ...p, year: d.year }));
+    // payments string হলে parse করা
+    let payments: AnnualDuePayment[] = [];
+    if (Array.isArray(d.payments)) {
+      payments = d.payments;
+    } else if (typeof d.payments === 'string' && d.payments) {
+      try { payments = JSON.parse(d.payments); } catch { payments = []; }
+    }
+    
+    if (payments.length > 0) {
+      payments.forEach(p => allPayments.push({ ...p, year: d.year }));
     } else if (d.amount > 0) {
       allPayments.push({
         id: d.id,
