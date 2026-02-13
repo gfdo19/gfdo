@@ -35,7 +35,7 @@ function initSheets() {
   ]);
   
   // groups শিট
-  getOrCreateSheet("groups", ["id", "name", "startDate", "description", "annualDueAmount", "createdAt"]);
+  getOrCreateSheet("groups", ["id", "name", "startDate", "description", "annualDueAmount", "monthlyRates", "createdAt"]);
   
   // monthly_dues - কলাম ভিত্তিক স্ট্রাকচার (হেডার ছাড়া)
   var ss = getSpreadsheet();
@@ -100,6 +100,7 @@ function initSheets() {
   migrateAddMissingColumns("annual_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
+  migrateAddMissingColumns("groups", ["monthlyRates"]);
 }
 
 // বিদ্যমান শিটে অনুপস্থিত কলাম যোগ করা
@@ -387,6 +388,12 @@ function sheetToArray(sheetName) {
         obj.payments = JSON.parse(String(obj.payments));
       } catch(e) { obj.payments = []; }
     }
+    // groups এর monthlyRates JSON পার্স
+    if (sheetName === "groups" && obj.monthlyRates) {
+      try {
+        obj.monthlyRates = JSON.parse(String(obj.monthlyRates));
+      } catch(e) { obj.monthlyRates = []; }
+    }
     return obj;
   });
 }
@@ -669,7 +676,7 @@ function handleUpdateRow(sheetName, id, updates) {
         var colIdx = headers.indexOf(h);
         if (colIdx !== -1 && h !== "id") {
           var val = updates[h];
-          if (h === "payments" && typeof val === "object") val = JSON.stringify(val);
+          if ((h === "payments" || h === "monthlyRates") && typeof val === "object") val = JSON.stringify(val);
           sheet.getRange(i + 2, colIdx + 1).setValue(val);
         }
       }
@@ -1015,6 +1022,7 @@ function handleAddGroup(groupData) {
     startDate: groupData.startDate || "",
     description: groupData.description || "",
     annualDueAmount: Number(groupData.annualDueAmount) || 0,
+    monthlyRates: groupData.monthlyRates ? JSON.stringify(groupData.monthlyRates) : "[]",
     createdAt: new Date().toISOString().split("T")[0]
   };
   
