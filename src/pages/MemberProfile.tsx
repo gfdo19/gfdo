@@ -65,9 +65,10 @@ const MemberProfile = () => {
   const [editing, setEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<"info" | "dues" | "receipts">("info");
   const [showImageDialog, setShowImageDialog] = useState<{ url: string; title: string } | null>(null);
-  const [dueEditCell, setDueEditCell] = useState<{ year: string; month: string } | null>(null);
+  const [dueEditCell, setDueEditCell] = useState<{ year: string; month: string; dueId?: string } | null>(null);
   const [dueEditStatus, setDueEditStatus] = useState("unpaid");
   const [dueEditAmount, setDueEditAmount] = useState("");
+  const [dueSaving, setDueSaving] = useState(false);
 
   // Mock member data for demo
   const mockMember: Member = {
@@ -109,10 +110,19 @@ const MemberProfile = () => {
 
   // Build the dues grid: year → month → status
   const years = generateYears(2024);
-  const getDueStatus = (year: string, monthIndex: number): { status: string; amount: number } => {
+  const getDueStatus = (year: string, monthIndex: number): { status: string; amount: number; dueId?: string } => {
     const monthName = `${banglaMonths[monthIndex]} ${year}`;
-    const due = monthlyDues.find(d => d.month === monthName);
-    return due ? { status: due.status, amount: due.amount } : { status: "unpaid", amount: 0 };
+    // Try matching both Bangla month format and ISO date
+    const due = monthlyDues.find(d => {
+      if (d.month === monthName) return true;
+      // Parse ISO date
+      if (d.month && d.month.includes("T")) {
+        const date = new Date(d.month);
+        return date.getFullYear() === Number(year) && date.getMonth() === monthIndex;
+      }
+      return false;
+    });
+    return due ? { status: due.status, amount: due.amount, dueId: due.id } : { status: "unpaid", amount: 0 };
   };
 
   const allReceipts = [
@@ -339,13 +349,13 @@ const MemberProfile = () => {
                         {year}
                       </div>
                       {banglaMonths.map((_, monthIdx) => {
-                        const { status, amount } = getDueStatus(year, monthIdx);
+                        const { status, amount, dueId } = getDueStatus(year, monthIdx);
                         return (
                           <button
                             key={monthIdx}
                             onClick={() => {
                               if (admin) {
-                                setDueEditCell({ year, month: banglaMonths[monthIdx] });
+                                setDueEditCell({ year, month: banglaMonths[monthIdx], dueId });
                                 setDueEditStatus(status);
                                 setDueEditAmount(String(amount || ""));
                               }
@@ -490,12 +500,42 @@ const MemberProfile = () => {
                 <Label className="text-xs">পরিমাণ (৳)</Label>
                 <Input type="number" value={dueEditAmount} onChange={(e) => setDueEditAmount(e.target.value)} placeholder="টাকার পরিমাণ" />
               </div>
-              <Button className="w-full" onClick={() => {
-                toast({ title: "সংরক্ষিত!", description: `${dueEditCell.month} ${dueEditCell.year} আপডেট হয়েছে` });
-                setDueEditCell(null);
+              <Button className="w-full" disabled={dueSaving} onClick={async () => {
+                setDueSaving(true);
+                try {
+                  const monthName = `${dueEditCell.month} ${dueEditCell.year}`;
+                  if (dueEditCell.dueId) {
+                    // Update existing due
+                    await updateMonthlyDue(dueEditCell.dueId, {
+                      status: dueEditStatus as "paid" | "unpaid" | "pending",
+                      amount: Number(dueEditAmount),
+                      paidDate: dueEditStatus === "paid" ? new Date().toISOString().split("T")[0] : "",
+                      receiver: dueEditStatus === "paid" ? (currentUser?.name || "অ্যাডমিন") : "",
+                    });
+                  } else {
+                    // Add new due
+                    await addMonthlyDue({
+                      memberId: id!,
+                      month: monthName,
+                      amount: Number(dueEditAmount) || 500,
+                      status: dueEditStatus as "paid" | "unpaid" | "pending",
+                      paidDate: dueEditStatus === "paid" ? new Date().toISOString().split("T")[0] : "",
+                      receiver: dueEditStatus === "paid" ? (currentUser?.name || "অ্যাডমিন") : "",
+                      receiptUrl: "",
+                    });
+                  }
+                  queryClient.invalidateQueries({ queryKey: ["memberMonthlyDues", id] });
+                  queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  toast({ title: "সংরক্ষিত!", description: `${dueEditCell.month} ${dueEditCell.year} আপডেট হয়েছে` });
+                  setDueEditCell(null);
+                } catch (err) {
+                  toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "সেভ করা যায়নি", variant: "destructive" });
+                } finally {
+                  setDueSaving(false);
+                }
               }}>
-                <Save className="h-4 w-4 mr-2" />
-                সংরক্ষণ করুন
+                {dueSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                {dueSaving ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
               </Button>
             </div>
           </DialogContent>

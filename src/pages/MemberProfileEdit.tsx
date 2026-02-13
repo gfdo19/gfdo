@@ -63,6 +63,9 @@ const MemberProfileEdit = () => {
       email: member.email,
       dateOfBirth: member.dateOfBirth,
       group: member.group,
+      photo: member.photo,
+      nidCard: member.nidCard,
+      agreementPaper: member.agreementPaper,
       nominee: member.nominee,
     });
     setIsInitialized(true);
