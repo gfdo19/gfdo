@@ -80,10 +80,10 @@ const Login = () => {
             <h2 className="mb-5 text-center text-lg font-semibold text-foreground">লগইন করুন</h2>
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="username">ইউজারনেম / মোবাইল নম্বর</Label>
+                <Label htmlFor="username">ইউজারনেম / মোবাইল নম্বর / সদস্য আইডি</Label>
                 <Input
                   id="username"
-                  placeholder="আপনার ইউজারনেম দিন"
+                  placeholder="ইউজারনেম, মোবাইল বা সদস্য আইডি"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="h-11"

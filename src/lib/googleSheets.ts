@@ -1,4 +1,4 @@
-import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, AppSettings, LoginResult } from "./types";
+import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult } from "./types";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || "";
@@ -94,6 +94,16 @@ export const getExpenses = (): Promise<Expense[]> =>
 export const addExpense = (expense: Omit<Expense, "id">): Promise<Expense> =>
   apiCall<Expense>("addExpense", { expense });
 
+// ===== Investments =====
+export const getInvestments = (): Promise<Investment[]> =>
+  apiCall<Investment[]>("getInvestments");
+
+export const addInvestment = (investment: Omit<Investment, "id">): Promise<Investment> =>
+  apiCall<Investment>("addInvestment", { investment });
+
+export const updateInvestment = (id: string, investment: Partial<Investment>): Promise<Investment> =>
+  apiCall<Investment>("updateInvestment", { id, investment });
+
 // ===== Settings =====
 export const getSettings = (): Promise<AppSettings> =>
   apiCall<AppSettings>("getSettings");
@@ -114,11 +124,13 @@ export const getFinanceSummary = (): Promise<{
   bankBalance: number;
   totalIncome: number;
   totalExpense: number;
+  totalInvestment: number;
+  totalReturn: number;
   recentTransactions: Array<{
     id: string;
     desc: string;
     amount: string;
     date: string;
-    type: "income" | "expense" | "transfer";
+    type: "income" | "expense" | "transfer" | "investment";
   }>;
 }> => apiCall("getFinanceSummary");
