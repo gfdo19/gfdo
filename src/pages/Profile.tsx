@@ -128,9 +128,13 @@ const Profile = () => {
         {/* Profile Card */}
         <div className="mb-4 rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full gradient-primary text-xl font-bold text-primary-foreground">
-              {user.avatar || user.name.charAt(0)}
-            </div>
+            {user.photo ? (
+              <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
+            ) : (
+              <div className="flex h-16 w-16 items-center justify-center rounded-full gradient-primary text-xl font-bold text-primary-foreground">
+                {user.avatar || user.name.charAt(0)}
+              </div>
+            )}
             <div>
               <h2 className="text-lg font-bold text-foreground">{user.name}</h2>
               <p className="text-sm text-muted-foreground">{user.phone}</p>

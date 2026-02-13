@@ -42,7 +42,7 @@ const Login = () => {
           username,
           role: "member",
         }));
-        navigate("/profile");
+        navigate("/dashboard");
       }
       return;
     }
@@ -54,7 +54,7 @@ const Login = () => {
       if (result.success && result.member) {
         saveAuth(result.member);
         toast({ title: "সফল!", description: `স্বাগতম, ${result.member.name}` });
-        navigate(result.member.role === "member" ? "/profile" : "/dashboard");
+        navigate("/dashboard");
       } else {
         toast({ title: "ত্রুটি", description: result.error || "ভুল ইউজারনেম বা পাসওয়ার্ড", variant: "destructive" });
       }
@@ -71,7 +71,7 @@ const Login = () => {
          <div className="mb-8 flex flex-col items-center animate-fade-in">
            <img src={gfdoLogo} alt="GFDO Logo" className="mb-4 h-24 w-24 rounded-full shadow-lg" />
            <h1 className="text-2xl font-bold text-primary-foreground">GFDO</h1>
-           <p className="mt-0.5 text-sm text-primary-foreground/90">Gujarati Friends Development Organization</p>
+           <p className="mt-0.5 text-sm text-primary-foreground/90">Gudighata Friends Development Organization</p>
            <p className="mt-2 text-xs text-primary-foreground/70">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
          </div>
 
