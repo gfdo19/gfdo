@@ -1,4 +1,4 @@
-import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult } from "./types";
+import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group } from "./types";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || "";
@@ -123,6 +123,19 @@ export const uploadFile = (
 // ===== Settings =====
 export const getSettings = (): Promise<AppSettings> =>
   apiCall<AppSettings>("getSettings");
+
+// ===== Groups =====
+export const getGroups = (): Promise<Group[]> =>
+  apiCall<Group[]>("getGroups");
+
+export const addGroup = (group: Omit<Group, "id" | "createdAt">): Promise<Group> =>
+  apiCall<Group>("addGroup", { group });
+
+export const updateGroup = (id: string, group: Partial<Group>): Promise<Group> =>
+  apiCall<Group>("updateGroup", { id, group });
+
+export const deleteGroup = (id: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deleteGroup", { id });
 
 // ===== Summary =====
 export const getMemberSummary = (memberId: string): Promise<{

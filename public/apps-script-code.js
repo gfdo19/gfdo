@@ -34,12 +34,14 @@ function initSheets() {
     "username", "password", "role", "avatar", "joinDate", "active", "agreementPaper"
   ]);
   
+  // groups শিট
+  getOrCreateSheet("groups", ["id", "name", "startDate", "description", "createdAt"]);
+  
   // monthly_dues - কলাম ভিত্তিক স্ট্রাকচার (হেডার ছাড়া)
   var ss = getSpreadsheet();
   var monthlySheet = ss.getSheetByName("monthly_dues");
   if (!monthlySheet) {
     monthlySheet = ss.insertSheet("monthly_dues");
-    // Column A তে ফিল্ড লেবেল বা মেম্বার ব্লক থাকবে, কোনো হেডার রো নেই
   }
   
   getOrCreateSheet("annual_dues", ["id", "memberId", "year", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
@@ -61,7 +63,7 @@ function initSheets() {
       photo: "",
       nidCard: "",
       dateOfBirth: "",
-      group: "দল-১",
+      group: "",
       assignedAdmin: "",
       nomineeName: "",
       nomineePhone: "",
@@ -386,6 +388,10 @@ function doPost(e) {
       case "getSettings": result = handleGetSettings(); break;
       case "getMemberSummary": result = handleMemberSummary(body.memberId); break;
       case "getFinanceSummary": result = handleFinanceSummary(); break;
+      case "getGroups": result = sheetToArray("groups"); break;
+      case "addGroup": result = handleAddGroup(body.group); break;
+      case "updateGroup": result = handleUpdateRow("groups", body.id, body.group); break;
+      case "deleteGroup": result = handleDeleteRow("groups", body.id); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -604,4 +610,90 @@ function handleUploadFile(base64Data, fileName, mimeType, memberId, fileType) {
   var url = "https://drive.google.com/uc?id=" + fileId;
   
   return { url: url, fileId: fileId };
+}
+
+// ===== দল/গ্রুপ যোগ =====
+function handleAddGroup(groupData) {
+  var sheet = getSpreadsheet().getSheetByName("groups");
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  var data = {
+    id: id,
+    name: groupData.name || "",
+    startDate: groupData.startDate || "",
+    description: groupData.description || "",
+    createdAt: new Date().toISOString().split("T")[0]
+  };
+  
+  var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
+  sheet.appendRow(row);
+  
+  // গ্রুপের জন্য monthly_dues শিটে সদস্যদের মাস জেনারেট
+  generateMonthlyColumnsForGroup(data);
+  
+  return data;
+}
+
+// ===== গ্রুপের start date থেকে বর্তমান মাস পর্যন্ত কলাম জেনারেট =====
+function generateMonthlyColumnsForGroup(group) {
+  if (!group.startDate) return;
+  
+  var members = sheetToArray("members").filter(function(m) {
+    return String(m.group) === String(group.name);
+  });
+  
+  if (members.length === 0) return;
+  
+  var startDate = new Date(group.startDate);
+  var now = new Date();
+  var months = [];
+  
+  var current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+  while (current <= now) {
+    var banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+    months.push(banglaMonths[current.getMonth()] + " " + current.getFullYear());
+    current.setMonth(current.getMonth() + 1);
+  }
+  
+  // সেটিংস থেকে মাসিক অ্যামাউন্ট
+  var settings = handleGetSettings();
+  var monthlyAmount = Number(settings.monthlyAmount) || 500;
+  
+  // প্রতিটি সদস্যের জন্য মাসগুলো যোগ করুন (যেগুলো আগে নেই)
+  for (var i = 0; i < members.length; i++) {
+    var memberId = members[i].memberId || members[i].id;
+    var existingDues = getMonthlyDuesColumnBased(memberId);
+    var existingMonths = existingDues.map(function(d) { return String(d.month); });
+    
+    for (var j = 0; j < months.length; j++) {
+      if (existingMonths.indexOf(months[j]) === -1) {
+        addMonthlyDueColumnBased({
+          memberId: memberId,
+          month: months[j],
+          amount: monthlyAmount,
+          status: "unpaid",
+          paidDate: "",
+          receiver: "",
+          receiptUrl: ""
+        });
+      }
+    }
+  }
+}
+
+// ===== জেনেরিক রো ডিলিট =====
+function handleDeleteRow(sheetName, id) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (data[i][idCol] === id) {
+      sheet.deleteRow(i + 2);
+      return { success: true };
+    }
+  }
+  throw new Error("ডাটা পাওয়া যায়নি");
 }
