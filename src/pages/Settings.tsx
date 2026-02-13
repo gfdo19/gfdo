@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft } from "lucide-react";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,20 @@ const Settings = () => {
   const navigate = useNavigate();
   const [url, setUrl] = useState(getScriptUrl());
   const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    try {
+      const res = await fetch("/apps-script-code.js");
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      toast.success("কোড কপি হয়েছে! Apps Script এ পেস্ট করুন।");
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      toast.error("কপি করতে সমস্যা হয়েছে। ম্যানুয়ালি কপি করুন।");
+    }
+  };
 
   const handleSave = () => {
     if (!url.trim()) {
@@ -99,6 +113,18 @@ const Settings = () => {
               <span>Web App URL কপি করে উপরে পেস্ট করুন</span>
             </li>
           </ol>
+
+          <Button
+            onClick={handleCopyCode}
+            variant="outline"
+            className="w-full mt-4 h-10 text-sm font-semibold"
+          >
+            {copied ? (
+              <><Check className="h-4 w-4 mr-2" /> কোড কপি হয়েছে!</>
+            ) : (
+              <><Copy className="h-4 w-4 mr-2" /> Apps Script কোড কপি করুন</>
+            )}
+          </Button>
         </div>
       </div>
     </div>
