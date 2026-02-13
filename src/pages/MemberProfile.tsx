@@ -13,6 +13,7 @@ import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSumm
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -157,7 +158,7 @@ const MemberProfile = () => {
           <div className="flex items-start gap-4">
             <div className="relative">
               {member.photo ? (
-                <img src={member.photo} alt={member.name} className="h-20 w-20 rounded-2xl object-cover border-2 border-primary/20 cursor-pointer" onClick={() => setShowImageDialog({ url: member.photo, title: "প্রোফাইল ছবি" })} />
+                <img src={getDriveImageUrl(member.photo)} alt={member.name} className="h-20 w-20 rounded-2xl object-cover border-2 border-primary/20 cursor-pointer" onClick={() => setShowImageDialog({ url: member.photo, title: "প্রোফাইল ছবি" })} />
               ) : (
                 <div className="flex h-20 w-20 items-center justify-center rounded-2xl gradient-primary text-2xl font-bold text-primary-foreground">
                   {member.avatar || member.name.charAt(0)}
@@ -472,7 +473,7 @@ const MemberProfile = () => {
             <DialogHeader>
               <DialogTitle>{showImageDialog.title}</DialogTitle>
             </DialogHeader>
-            <img src={showImageDialog.url} alt={showImageDialog.title} className="w-full rounded-lg" />
+            <img src={getDriveImageUrl(showImageDialog.url)} alt={showImageDialog.title} className="w-full rounded-lg" />
           </DialogContent>
         </Dialog>
       )}
