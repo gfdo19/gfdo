@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction } from "@/lib/googleSheets";
+import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords } from "@/lib/googleSheets";
 import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
@@ -48,7 +48,7 @@ const Finances = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [expenseForm, setExpenseForm] = useState({ description: "", amount: "", category: "সাধারণ", date: new Date().toISOString().split("T")[0] });
   const [investmentForm, setInvestmentForm] = useState({ description: "", amount: "", type: "ব্যবসা", date: new Date().toISOString().split("T")[0] });
-  const [bankForm, setBankForm] = useState({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "" });
+  const [bankForm, setBankForm] = useState({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "", adminId: "" });
 
   const { data: finance, isLoading } = useQuery({
     queryKey: ["financeSummary"],
@@ -73,6 +73,21 @@ const Finances = () => {
     queryFn: getBankTransactions,
     enabled: configured,
   });
+
+  const { data: members = [] } = useQuery({
+    queryKey: ["members"],
+    queryFn: getMembers,
+    enabled: configured,
+  });
+
+  const { data: paymentRecords = [] } = useQuery({
+    queryKey: ["paymentRecords"],
+    queryFn: () => getPaymentRecords(),
+    enabled: configured && canManage,
+  });
+
+  // অ্যাডমিন তালিকা (administrator + admin)
+  const adminMembers = members.filter(m => m.role === "admin" || m.role === "administrator");
 
   const addExpenseMutation = useMutation({
     mutationFn: () => addExpense({
@@ -122,7 +137,8 @@ const Finances = () => {
       receiptUrl: bankForm.receiptUrl,
       bankName: bankForm.bankName,
       accountInfo: bankForm.accountInfo,
-      recordedBy: user?.name || "",
+      recordedBy: bankForm.adminId ? (members.find(m => m.id === bankForm.adminId)?.name || user?.name || "") : (user?.name || ""),
+      adminId: bankForm.adminId,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bankTransactions"] });
@@ -130,7 +146,7 @@ const Finances = () => {
       queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
       toast({ title: "সফল!", description: "ব্যাংক লেনদেন রেকর্ড করা হয়েছে" });
       setShowBankForm(false);
-      setBankForm({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "" });
+      setBankForm({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "", adminId: "" });
     },
     onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "ব্যাংক লেনদেন যোগ করা যায়নি", variant: "destructive" }),
   });
@@ -263,7 +279,66 @@ const Finances = () => {
                   </div>
                 </div>
 
-                {/* Add Bank Transaction */}
+                {/* অ্যাডমিন ভিত্তিক ক্যাশ ব্রেকডাউন */}
+                {adminMembers.filter(m => m.role === "admin").length > 0 && (
+                  <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
+                    <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                      <Wallet className="h-4 w-4 text-accent" />
+                      অ্যাডমিনদের হাতে নগদ
+                    </h3>
+                    <div className="space-y-2">
+                      {adminMembers.filter(m => m.role === "admin").map((adm) => {
+                        // এই অ্যাডমিনের আন্ডারে সদস্যরা
+                        const adminUnderMembers = members.filter(m => m.assignedAdmin === adm.id || m.assignedAdmin === adm.memberId);
+                        
+                        // এই অ্যাডমিন যত টাকা আদায় করেছে (receiver হিসেবে)
+                        const adminCollected = paymentRecords
+                          .filter(pr => pr.receiver === adm.name || pr.receiver === adm.memberId)
+                          .reduce((s, pr) => s + (Number(pr.grandTotal) || 0), 0);
+                        
+                        // এই অ্যাডমিন ব্যাংকে যত জমা দিয়েছে
+                        const adminBankDeposit = bankTransactions
+                          .filter(t => t.type === "deposit" && (t.adminId === adm.id || t.recordedBy === adm.name))
+                          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                        
+                        const cashInHand = adminCollected - adminBankDeposit;
+                        
+                        return (
+                          <div key={adm.id} className="rounded-lg bg-secondary/30 px-3 py-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-xs font-bold text-accent">
+                                  {adm.avatar || adm.name?.charAt(0)}
+                                </div>
+                                <div>
+                                  <p className="text-sm font-semibold text-foreground">{adm.name}</p>
+                                  <p className="text-[10px] text-muted-foreground">{adminUnderMembers.length} জন সদস্য</p>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <p className={`text-sm font-bold ${cashInHand > 0 ? "text-accent" : "text-muted-foreground"}`}>
+                                  {formatTaka(Math.max(0, cashInHand))}
+                                </p>
+                                <p className="text-[9px] text-muted-foreground">হাতে নগদ</p>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-center">
+                              <div className="rounded bg-success/10 px-2 py-1.5">
+                                <p className="text-xs font-bold text-success">{formatTaka(adminCollected)}</p>
+                                <p className="text-[9px] text-muted-foreground">মোট আদায়</p>
+                              </div>
+                              <div className="rounded bg-info/10 px-2 py-1.5">
+                                <p className="text-xs font-bold text-info">{formatTaka(adminBankDeposit)}</p>
+                                <p className="text-[9px] text-muted-foreground">ব্যাংকে জমা</p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {canManage && (
                   <Dialog open={showBankForm} onOpenChange={setShowBankForm}>
                     <DialogTrigger asChild>
@@ -283,6 +358,20 @@ const Finances = () => {
                             <SelectContent>
                               <SelectItem value="deposit">ব্যাংকে জমা</SelectItem>
                               <SelectItem value="withdrawal">ব্যাংক থেকে উত্তোলন</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {/* অ্যাডমিন সিলেক্ট */}
+                        <div className="space-y-1.5">
+                          <Label>কোন অ্যাডমিন জমা দিচ্ছেন? *</Label>
+                          <Select value={bankForm.adminId} onValueChange={(v) => setBankForm({ ...bankForm, adminId: v })}>
+                            <SelectTrigger><SelectValue placeholder="অ্যাডমিন বাছাই করুন" /></SelectTrigger>
+                            <SelectContent>
+                              {adminMembers.map((m) => (
+                                <SelectItem key={m.id} value={m.id}>
+                                  {m.name} ({m.memberId})
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
@@ -319,7 +408,7 @@ const Finances = () => {
                         <Button 
                           onClick={() => addBankMutation.mutate()} 
                           className="w-full h-11" 
-                          disabled={addBankMutation.isPending || !bankForm.amount || !bankForm.bankName}
+                          disabled={addBankMutation.isPending || !bankForm.amount || !bankForm.bankName || !bankForm.adminId}
                         >
                           {addBankMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</> : "ব্যাংক লেনদেন সেভ করুন"}
                         </Button>

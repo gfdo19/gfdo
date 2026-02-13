@@ -228,13 +228,13 @@ export const deletePaymentRecord = (id: string): Promise<{ success: boolean }> =
 export const getBankTransactions = (): Promise<Array<{
   id: string; type: string; amount: number; date: string;
   description: string; receiptUrl: string; bankName: string;
-  accountInfo: string; recordedBy: string; createdAt: string;
+  accountInfo: string; recordedBy: string; adminId: string; createdAt: string;
 }>> => apiCall("getBankTransactions");
 
 export const addBankTransaction = (transaction: {
   type: string; amount: number; date: string;
   description: string; receiptUrl: string; bankName: string;
-  accountInfo: string; recordedBy: string;
+  accountInfo: string; recordedBy: string; adminId?: string;
 }): Promise<any> => apiCall("addBankTransaction", { transaction });
 
 export const deleteBankTransaction = (id: string): Promise<{ success: boolean }> =>
