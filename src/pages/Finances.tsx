@@ -36,6 +36,7 @@ const Finances = () => {
   const configured = isConfigured();
   const admin = isAdmin();
   const isAdministrator = checkAdministrator();
+  const isAdminOnly = admin && !isAdministrator;
   const canManage = admin || isAdministrator;
   const user = getAuth();
   const { toast } = useToast();
@@ -165,13 +166,21 @@ const Finances = () => {
 
   const f = finance || { totalBalance: 0, cashInHand: 0, bankBalance: 0, totalIncome: 0, totalExpense: 0, totalInvestment: 0, totalReturn: 0, recentTransactions: [] };
 
-  // ব্যাংক লেনদেন থেকে মোট জমা ও উত্তোলন
-  const bankDeposits = bankTransactions.filter(t => t.type === "deposit").reduce((s, t) => s + (Number(t.amount) || 0), 0);
-  const bankWithdrawals = bankTransactions.filter(t => t.type === "withdrawal").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  // ব্যাংক লেনদেন থেকে মোট জমা ও উত্তোলন (filtered for admin-only)
+  const filteredBankTransactions = isAdminOnly
+    ? bankTransactions.filter(t => t.adminId === user?.id || t.recordedBy === user?.name)
+    : bankTransactions;
+  const filteredExpenses = isAdminOnly
+    ? expenses.filter(e => e.approvedBy === user?.name)
+    : expenses;
+  const filteredInvestments = isAdminOnly ? [] : investments; // Admin can't see investments
+
+  const bankDeposits = filteredBankTransactions.filter(t => t.type === "deposit").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const bankWithdrawals = filteredBankTransactions.filter(t => t.type === "withdrawal").reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <PageHeader title="আর্থিক হিসাব" subtitle="আয়-ব্যয় ও ইনভেস্টমেন্ট" />
+      <PageHeader title="আর্থিক হিসাব" subtitle={isAdminOnly ? "আমার আর্থিক হিসাব" : "আয়-ব্যয় ও ইনভেস্টমেন্ট"} />
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
         {isLoading && (
@@ -188,7 +197,7 @@ const Finances = () => {
                 { key: "overview" as const, label: "সারসংক্ষেপ" },
                 { key: "bank" as const, label: "ব্যাংক" },
                 { key: "expenses" as const, label: "খরচ" },
-                { key: "investments" as const, label: "ইনভেস্টমেন্ট" },
+                ...(!isAdminOnly ? [{ key: "investments" as const, label: "ইনভেস্টমেন্ট" }] : []),
               ]).map((tab) => (
                 <button
                   key={tab.key}
@@ -279,15 +288,18 @@ const Finances = () => {
                   </div>
                 </div>
 
-                {/* অ্যাডমিন ভিত্তিক ক্যাশ ব্রেকডাউন */}
-                {adminMembers.filter(m => m.role === "admin").length > 0 && (
+                {/* অ্যাডমিন ভিত্তিক ক্যাশ ব্রেকডাউন - Administrator sees all, Admin sees only their own */}
+                {(isAdminOnly ? true : adminMembers.filter(m => m.role === "admin").length > 0) && (
                   <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
                     <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
                       <Wallet className="h-4 w-4 text-accent" />
-                      অ্যাডমিনদের হাতে নগদ
+                      {isAdminOnly ? "আমার হাতে নগদ" : "অ্যাডমিনদের হাতে নগদ"}
                     </h3>
                     <div className="space-y-2">
-                      {adminMembers.filter(m => m.role === "admin").map((adm) => {
+                      {(isAdminOnly 
+                        ? adminMembers.filter(m => m.id === user?.id) 
+                        : adminMembers.filter(m => m.role === "admin")
+                      ).map((adm) => {
                         // এই অ্যাডমিনের আন্ডারে সদস্যরা
                         const adminUnderMembers = members.filter(m => m.assignedAdmin === adm.id || m.assignedAdmin === adm.memberId);
                         
@@ -425,11 +437,11 @@ const Finances = () => {
                       ব্যাংক লেনদেনের তালিকা
                     </h3>
                   </div>
-                  {bankTransactions.length === 0 ? (
+                  {filteredBankTransactions.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-8">কোনো ব্যাংক লেনদেন নেই</p>
                   ) : (
                     <div className="divide-y divide-border/30">
-                      {[...bankTransactions].sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()).map((txn) => (
+                      {[...filteredBankTransactions].sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()).map((txn) => (
                         <div key={txn.id} className="px-4 py-3">
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
@@ -537,11 +549,11 @@ const Finances = () => {
                       খরচের তালিকা
                     </h3>
                   </div>
-                  {expenses.length === 0 ? (
+                  {filteredExpenses.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-8">কোনো খরচ রেকর্ড নেই</p>
                   ) : (
                     <div className="divide-y divide-border/30">
-                      {expenses.map((exp) => (
+                      {filteredExpenses.map((exp) => (
                         <div key={exp.id} className="flex items-center justify-between px-4 py-3">
                           <div>
                             <p className="text-sm font-medium text-foreground">{exp.description}</p>

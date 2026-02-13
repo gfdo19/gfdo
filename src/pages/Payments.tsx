@@ -12,7 +12,7 @@ import {
   getPaymentRecords, addPaymentRecord, deletePaymentRecord,
 } from "@/lib/googleSheets";
 import type { PaymentRecord } from "@/lib/types";
-import { isAdmin, getAuth } from "@/lib/auth";
+import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
@@ -55,6 +55,8 @@ const Payments = () => {
   const queryClient = useQueryClient();
   const configured = isConfigured();
   const admin = isAdmin();
+  const administrator = isAdministrator();
+  const isAdminOnly = admin && !administrator;
   const user = getAuth();
 
   const { data: members = [] } = useQuery({
@@ -94,11 +96,26 @@ const Payments = () => {
   });
 
   // Payment Records - unified history
-  const { data: paymentRecords = [], isLoading } = useQuery({
+  // Admin sees only their members' records; administrator sees all
+  const { data: allPaymentRecords = [], isLoading } = useQuery({
     queryKey: ["paymentRecords", admin ? undefined : user?.id],
     queryFn: () => getPaymentRecords(admin ? undefined : user?.id),
     enabled: configured,
   });
+
+  // Filter for admin-only role
+  const myMemberIds = isAdminOnly
+    ? members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId).map(m => m.id)
+    : null;
+  
+  const paymentRecords = isAdminOnly
+    ? allPaymentRecords.filter(r => myMemberIds?.includes(r.memberId))
+    : allPaymentRecords;
+  
+  // Members available for payment form
+  const payableMembers = isAdminOnly
+    ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId))
+    : members.filter(m => m.active !== false && m.role !== "administrator");
 
   // Generate month options for selected member
   const monthOptions: MonthOption[] = useMemo(() => {
@@ -359,7 +376,7 @@ const Payments = () => {
                     <Select value={selectedMemberId} onValueChange={(v) => { setSelectedMemberId(v); setMonthFrom(""); setMonthTo(""); }}>
                       <SelectTrigger><SelectValue placeholder="সদস্য বাছাই করুন" /></SelectTrigger>
                       <SelectContent>
-                        {members.filter(m => m.active !== false && m.role !== "administrator").map((m) => (
+                        {payableMembers.map((m) => (
                           <SelectItem key={m.id} value={m.id}>
                             {m.name} ({m.memberId})
                           </SelectItem>
