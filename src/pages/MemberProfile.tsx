@@ -206,6 +206,17 @@ const MemberProfile = () => {
               <p className="text-[9px] text-muted-foreground">মোট জমা</p>
             </div>
           </div>
+          {/* Annual & Special summary */}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-info/10 p-2 text-center">
+              <p className="text-sm font-bold text-info">৳{summary?.totalAnnual?.toLocaleString("bn-BD") ?? "—"}</p>
+              <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
+            </div>
+            <div className="rounded-xl bg-accent/10 p-2 text-center">
+              <p className="text-sm font-bold text-accent">৳{summary?.totalSpecial?.toLocaleString("bn-BD") ?? "—"}</p>
+              <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
+            </div>
+          </div>
         </div>
 
         {/* Tab Navigation */}
@@ -352,16 +363,25 @@ const MemberProfile = () => {
                 groups={groups}
                 isAdmin={admin}
                 memberId={id || ""}
-                onAddPayment={async (year, payment) => {
-                  const due = annualDues.find(d => String(d.year) === year);
-                  if (due) {
-                    const { addAnnualDuePayment } = await import("@/lib/googleSheets");
-                    await addAnnualDuePayment(due.id, payment);
+                onAddPayment={async (payment) => {
+                  const { addAnnualDuePayment } = await import("@/lib/googleSheets");
+                  // Find the latest non-fully-paid year or create new
+                  const groupData = groups.find(g => g.name === member.group);
+                  const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
+                  const startMonth = startDate.getMonth();
+                  const startYear = startDate.getFullYear();
+                  const firstFullYear = startMonth === 0 ? startYear : startYear + 1;
+                  const currentYear = new Date().getFullYear();
+                  
+                  // Find or create the appropriate annual due record
+                  let targetDue = annualDues.find(d => d.id);
+                  if (targetDue) {
+                    await addAnnualDuePayment(targetDue.id, payment);
                   } else {
                     const { addAnnualDue } = await import("@/lib/googleSheets");
                     await addAnnualDue({
                       memberId: id!,
-                      year,
+                      year: String(firstFullYear),
                       totalAmount: payment.amount,
                       amount: payment.amount,
                       status: "partial",
@@ -380,7 +400,7 @@ const MemberProfile = () => {
                   }
                   queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
-                  toast({ title: "সংরক্ষিত!", description: `${year} বাৎসরিক চাঁদা আপডেট হয়েছে` });
+                  toast({ title: "সংরক্ষিত!", description: "এককালীন চাঁদা জমা হয়েছে" });
                 }}
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
               />
