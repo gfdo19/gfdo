@@ -1,12 +1,27 @@
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, isConfigured } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, isConfigured } from "@/lib/googleSheets";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+const banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+
+const statusColors: Record<string, string> = {
+  paid: "bg-success/20 text-success",
+  pending: "bg-accent/20 text-accent",
+  unpaid: "bg-destructive/20 text-destructive",
+};
+
+const statusLabels: Record<string, string> = {
+  paid: "পরিশোধিত",
+  pending: "অপেক্ষমাণ",
+  unpaid: "বাকি",
+};
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -15,6 +30,7 @@ const Dashboard = () => {
   const hasScriptUrl = !!getScriptUrl();
   const configured = isConfigured();
 
+  // Admin data
   const { data: members = [] } = useQuery({
     queryKey: ["members"],
     queryFn: getMembers,
@@ -24,14 +40,219 @@ const Dashboard = () => {
   const { data: finance } = useQuery({
     queryKey: ["financeSummary"],
     queryFn: getFinanceSummary,
-    enabled: configured,
+    enabled: configured && isAdministrator,
+  });
+
+  // Member data
+  const { data: summary } = useQuery({
+    queryKey: ["memberSummary", user?.id],
+    queryFn: () => getMemberSummary(user!.id),
+    enabled: configured && !!user && !isAdministrator,
+  });
+
+  const { data: monthlyDues = [] } = useQuery({
+    queryKey: ["myMonthlyDues", user?.id],
+    queryFn: () => getMonthlyDues(user!.id),
+    enabled: configured && !!user && !isAdministrator,
+  });
+
+  const { data: annualDues = [] } = useQuery({
+    queryKey: ["myAnnualDues", user?.id],
+    queryFn: () => getAnnualDues(user!.id),
+    enabled: configured && !!user && !isAdministrator,
+  });
+
+  const { data: specialDues = [] } = useQuery({
+    queryKey: ["mySpecialDues", user?.id],
+    queryFn: () => getSpecialDues(user!.id),
+    enabled: configured && !!user && !isAdministrator,
   });
 
   const handleOpenSettings = () => navigate("/settings");
-
   const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
   const groups = [...new Set(members.map((m) => m.group).filter(Boolean))];
 
+  // Find assigned admin for the member
+  const assignedAdmin = !isAdministrator && user?.assignedAdmin
+    ? members.find(m => m.id === user.assignedAdmin || m.memberId === user.assignedAdmin)
+    : null;
+
+  // ====== MEMBER DASHBOARD ======
+  if (!isAdministrator) {
+    const totalPaid = summary?.grandTotal ?? 0;
+    const paidMonthlyCount = summary?.paidMonthly ?? 0;
+    const totalMonthlyCount = summary?.totalMonthly ?? 0;
+    const unpaidMonthly = totalMonthlyCount - paidMonthlyCount;
+
+    return (
+      <div className="min-h-screen bg-background pb-8">
+        <PageHeader
+          title={`স্বাগতম, ${user?.name || "সদস্য"}`}
+          subtitle="আপনার সমিতি হিসাব"
+        />
+
+        <div className="mx-auto max-w-lg px-4 -mt-3">
+          {/* Profile Card */}
+          <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in mb-4">
+            <div className="flex items-center gap-4">
+              {user?.photo ? (
+                <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-2xl object-cover border-2 border-primary/20" />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl gradient-primary text-xl font-bold text-primary-foreground">
+                  {user?.avatar || user?.name?.charAt(0) || "?"}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg font-bold text-foreground truncate">{user?.name}</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  {user?.memberId && (
+                    <Badge variant="outline" className="text-[10px] font-mono">#{user.memberId}</Badge>
+                  )}
+                  <Badge className="text-[10px]">{user?.group || "—"}</Badge>
+                </div>
+                <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">
+                  <Phone className="h-3 w-3" />
+                  <span>{user?.phone}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Summary Stats */}
+          <div className="grid grid-cols-2 gap-3 mb-4 animate-fade-in">
+            <div className="rounded-xl bg-success/10 border border-success/20 p-4 text-center">
+              <p className="text-2xl font-bold text-success">{formatTaka(totalPaid)}</p>
+              <p className="text-xs text-muted-foreground mt-1">মোট জমা</p>
+            </div>
+            <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
+              <p className="text-2xl font-bold text-destructive">{unpaidMonthly > 0 ? `${unpaidMonthly} মাস` : "নেই"}</p>
+              <p className="text-xs text-muted-foreground mt-1">বকেয়া</p>
+            </div>
+          </div>
+
+          {/* Monthly Dues */}
+          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
+            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-primary" />
+              মাসিক চাঁদা
+            </h3>
+            {monthlyDues.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
+            ) : (
+              <div className="space-y-2">
+                {monthlyDues.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
+                    <div>
+                      <p className="text-xs font-medium text-foreground">
+                        {d.month && d.month.includes("T")
+                          ? (() => {
+                              const date = new Date(d.month);
+                              return `${banglaMonths[date.getMonth()]} ${date.getFullYear()}`;
+                            })()
+                          : d.month}
+                      </p>
+                      {d.paidDate && <p className="text-[10px] text-muted-foreground">{d.paidDate}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold">৳{d.amount}</span>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
+                        {statusLabels[d.status] || d.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Annual Dues */}
+          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
+            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-info" />
+              বাৎসরিক এককালীন চাঁদা
+            </h3>
+            {annualDues.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
+            ) : (
+              <div className="space-y-2">
+                {annualDues.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
+                    <p className="text-xs font-medium">{d.year}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold">৳{d.amount}</span>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
+                        {statusLabels[d.status] || d.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Special Dues */}
+          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
+            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-accent" />
+              বিশেষ এককালীন চাঁদা
+            </h3>
+            {specialDues.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
+            ) : (
+              <div className="space-y-2">
+                {specialDues.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2.5">
+                    <p className="text-xs font-medium">{d.title}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold">৳{d.amount}</span>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${statusColors[d.status]}`}>
+                        {statusLabels[d.status] || d.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Group Info */}
+          <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
+            <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" />
+              আপনার দল
+            </h3>
+            <div className="rounded-lg bg-primary/10 px-4 py-3 text-center">
+              <p className="text-base font-bold text-primary">{user?.group || "নির্ধারিত হয়নি"}</p>
+            </div>
+          </div>
+
+          {/* Assigned Admin Info */}
+          {assignedAdmin && (
+            <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
+              <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                <Shield className="h-4 w-4 text-warning" />
+                আপনার অ্যাডমিন
+              </h3>
+              <div className="flex items-center gap-3 rounded-lg bg-secondary/30 px-3 py-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-sm font-bold text-warning">
+                  {assignedAdmin.avatar || assignedAdmin.name?.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{assignedAdmin.name}</p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                    <Phone className="h-3 w-3" />
+                    <span>{assignedAdmin.phone}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ====== ADMIN/ADMINISTRATOR DASHBOARD ======
   return (
     <div className="min-h-screen bg-background pb-24">
       <PageHeader
@@ -43,113 +264,94 @@ const Dashboard = () => {
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
         {/* Google Sheets Setup Guide (Admin Only) */}
-        {isAdministrator && (
-          <div className={`mb-5 rounded-xl p-4 shadow-sm border animate-fade-in ${
-            hasScriptUrl
-              ? "bg-success/10 border-success/30"
-              : "bg-accent/10 border-accent/30"
-          }`}>
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-start gap-3">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                  hasScriptUrl ? "bg-success/20" : "bg-accent/20"
-                }`}>
-                  <BookOpen className={`h-4 w-4 ${hasScriptUrl ? "text-success" : "text-accent"}`} />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-bold ${hasScriptUrl ? "text-success" : "text-accent"}`}>
-                    {hasScriptUrl ? "✓ Google Sheets সংযুক্ত" : "⚠️ Google Sheets সেটআপ প্রয়োজন"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">সমিতির সম্পূর্ণ ডাটাবেস ম্যানেজ করুন</p>
-                </div>
+        <div className={`mb-5 rounded-xl p-4 shadow-sm border animate-fade-in ${
+          hasScriptUrl
+            ? "bg-success/10 border-success/30"
+            : "bg-accent/10 border-accent/30"
+        }`}>
+          <div className="flex items-start justify-between mb-3">
+            <div className="flex items-start gap-3">
+              <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                hasScriptUrl ? "bg-success/20" : "bg-accent/20"
+              }`}>
+                <BookOpen className={`h-4 w-4 ${hasScriptUrl ? "text-success" : "text-accent"}`} />
               </div>
-              <Button
-                onClick={handleOpenSettings}
-                size="sm"
-                className="h-8 text-xs shrink-0"
-                variant={hasScriptUrl ? "outline" : "default"}
-              >
-                {hasScriptUrl ? "সম্পাদনা" : "সেটআপ করুন"}
-              </Button>
+              <div>
+                <h3 className={`text-sm font-bold ${hasScriptUrl ? "text-success" : "text-accent"}`}>
+                  {hasScriptUrl ? "✓ Google Sheets সংযুক্ত" : "⚠️ Google Sheets সেটআপ প্রয়োজন"}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">সমিতির সম্পূর্ণ ডাটাবেস ম্যানেজ করুন</p>
+              </div>
             </div>
-
-            {!hasScriptUrl && (
-              <div className="space-y-2 mb-3">
-                <div className="bg-background/50 rounded-lg p-2.5 text-xs">
-                  <p className="font-mono text-muted-foreground">
-                    <span className="font-bold text-foreground">১. </span>Google Sheets এ স্প্রেডশিট খুলুন
-                  </p>
-                </div>
-                <div className="bg-background/50 rounded-lg p-2.5 text-xs">
-                  <p className="font-mono text-muted-foreground">
-                    <span className="font-bold text-foreground">২. </span>Extensions → Apps Script এ পেস্ট করুন কোড
-                  </p>
-                </div>
-                <div className="bg-background/50 rounded-lg p-2.5 text-xs">
-                  <p className="font-mono text-muted-foreground">
-                    <span className="font-bold text-foreground">৩. </span>Web App ডিপ্লয় করুন এবং URL সেভ করুন
-                  </p>
-                </div>
-              </div>
-            )}
+            <Button
+              onClick={handleOpenSettings}
+              size="sm"
+              className="h-8 text-xs shrink-0"
+              variant={hasScriptUrl ? "outline" : "default"}
+            >
+              {hasScriptUrl ? "সম্পাদনা" : "সেটআপ করুন"}
+            </Button>
           </div>
-        )}
+
+          {!hasScriptUrl && (
+            <div className="space-y-2 mb-3">
+              <div className="bg-background/50 rounded-lg p-2.5 text-xs">
+                <p className="font-mono text-muted-foreground">
+                  <span className="font-bold text-foreground">১. </span>Google Sheets এ স্প্রেডশিট খুলুন
+                </p>
+              </div>
+              <div className="bg-background/50 rounded-lg p-2.5 text-xs">
+                <p className="font-mono text-muted-foreground">
+                  <span className="font-bold text-foreground">২. </span>Extensions → Apps Script এ পেস্ট করুন কোড
+                </p>
+              </div>
+              <div className="bg-background/50 rounded-lg p-2.5 text-xs">
+                <p className="font-mono text-muted-foreground">
+                  <span className="font-bold text-foreground">৩. </span>Web App ডিপ্লয় করুন এবং URL সেভ করুন
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Admin Tools */}
-        {isAdministrator && (
-          <div className="mb-5 grid grid-cols-3 gap-3 animate-fade-in">
-            <button
-              onClick={() => navigate("/members")}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-2">
-                <Users className="h-5 w-5 text-primary" />
-              </div>
-              <p className="text-xs font-semibold text-foreground">সদস্য ব্যবস্থাপনা</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${members.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
-            </button>
-            <button
-              onClick={() => navigate("/payments")}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
-                <FileText className="h-5 w-5 text-info" />
-              </div>
-              <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকর্ড</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">চাঁদা আদায় রেকর্ড করুন</p>
-            </button>
-            <button
-              onClick={() => navigate("/finances")}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10 mb-2">
-                <Wallet className="h-5 w-5 text-success" />
-              </div>
-              <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">সমিতির অর্থ দেখুন</p>
-            </button>
-            <button
-              onClick={() => navigate("/admin-management")}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
-                <Shield className="h-5 w-5 text-warning" />
-              </div>
-              <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
-            </button>
-            <button
-              onClick={() => navigate("/settings")}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-                <Settings className="h-5 w-5 text-accent" />
-              </div>
-              <p className="text-xs font-semibold text-foreground">সেটিংস</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
-            </button>
-          </div>
-        )}
+        <div className="mb-5 grid grid-cols-3 gap-3 animate-fade-in">
+          <button onClick={() => navigate("/members")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-2">
+              <Users className="h-5 w-5 text-primary" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">সদস্য ব্যবস্থাপনা</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${members.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
+          </button>
+          <button onClick={() => navigate("/payments")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
+              <FileText className="h-5 w-5 text-info" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকর্ড</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">চাঁদা আদায় রেকর্ড করুন</p>
+          </button>
+          <button onClick={() => navigate("/finances")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10 mb-2">
+              <Wallet className="h-5 w-5 text-success" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">সমিতির অর্থ দেখুন</p>
+          </button>
+          <button onClick={() => navigate("/admin-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
+              <Shield className="h-5 w-5 text-warning" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
+          </button>
+          <button onClick={() => navigate("/settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
+              <Settings className="h-5 w-5 text-accent" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">সেটিংস</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
+          </button>
+        </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">

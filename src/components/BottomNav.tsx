@@ -1,7 +1,8 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { Home, Users, Wallet, BarChart3, User } from "lucide-react";
+import { isAdmin } from "@/lib/auth";
 
-const navItems = [
+const adminNavItems = [
   { path: "/dashboard", icon: Home, label: "হোম" },
   { path: "/members", icon: Users, label: "সদস্য" },
   { path: "/payments", icon: Wallet, label: "চাঁদা" },
@@ -12,11 +13,15 @@ const navItems = [
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const admin = isAdmin();
+
+  // Members don't see bottom nav
+  if (!admin) return null;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-lg safe-area-bottom">
       <div className="mx-auto flex max-w-lg items-center justify-around px-2 py-1">
-        {navItems.map((item) => {
+        {adminNavItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <button
