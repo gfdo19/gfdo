@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMembers, getGroups, addMember, isConfigured } from "@/lib/googleSheets";
-import { isAdmin, isAdministrator } from "@/lib/auth";
+import { isAdmin, isAdministrator, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, UserRole } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
@@ -102,8 +102,13 @@ const Members = () => {
     },
   });
 
-  const displayMembers = configured ? members : mockMembers;
-
+  const user = getAuth();
+  const allDisplayMembers = configured ? members : mockMembers;
+  
+  // Admin sees only their assigned members; administrator sees all
+  const displayMembers = (admin && !administrator)
+    ? allDisplayMembers.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id)
+    : allDisplayMembers;
   // Build group filter tabs from groups API + fallback
   const groupNames = groups.length > 0
     ? groups.map(g => g.name)

@@ -27,7 +27,9 @@ const statusLabels: Record<string, string> = {
 const Dashboard = () => {
   const navigate = useNavigate();
   const user = getAuth();
-  const isAdministrator = checkAdministrator() || isAdmin();
+  const isAdministratorUser = checkAdministrator();
+  const isAdminUser = isAdmin(); // admin OR administrator
+  const isAdminOnly = isAdminUser && !isAdministratorUser; // admin but NOT administrator
   const hasScriptUrl = !!getScriptUrl();
   const configured = isConfigured();
 
@@ -41,38 +43,38 @@ const Dashboard = () => {
   const { data: finance } = useQuery({
     queryKey: ["financeSummary"],
     queryFn: getFinanceSummary,
-    enabled: configured && isAdministrator,
+    enabled: configured && isAdminUser,
   });
 
   const { data: dashSummary } = useQuery({
     queryKey: ["dashboardSummary"],
     queryFn: getDashboardSummary,
-    enabled: configured && isAdministrator,
+    enabled: configured && isAdministratorUser,
   });
 
-  // Member data
+  // Member data (for regular members only)
   const { data: summary } = useQuery({
     queryKey: ["memberSummary", user?.id],
     queryFn: () => getMemberSummary(user!.id),
-    enabled: configured && !!user && !isAdministrator,
+    enabled: configured && !!user && !isAdminUser,
   });
 
   const { data: monthlyDues = [] } = useQuery({
     queryKey: ["myMonthlyDues", user?.id],
     queryFn: () => getMonthlyDues(user!.id),
-    enabled: configured && !!user && !isAdministrator,
+    enabled: configured && !!user && !isAdminUser,
   });
 
   const { data: annualDues = [] } = useQuery({
     queryKey: ["myAnnualDues", user?.id],
     queryFn: () => getAnnualDues(user!.id),
-    enabled: configured && !!user && !isAdministrator,
+    enabled: configured && !!user && !isAdminUser,
   });
 
   const { data: specialDues = [] } = useQuery({
     queryKey: ["mySpecialDues", user?.id],
     queryFn: () => getSpecialDues(user!.id),
-    enabled: configured && !!user && !isAdministrator,
+    enabled: configured && !!user && !isAdminUser,
   });
 
   const { data: notifications = [] } = useQuery({
@@ -99,12 +101,17 @@ const Dashboard = () => {
   const groups = [...new Set(members.map((m) => m.group).filter(Boolean))];
 
   // Find assigned admin for the member
-  const assignedAdmin = !isAdministrator && user?.assignedAdmin
+  const assignedAdmin = !isAdminUser && user?.assignedAdmin
     ? members.find(m => m.id === user.assignedAdmin || m.memberId === user.assignedAdmin)
     : null;
 
-  // ====== MEMBER DASHBOARD ======
-  if (!isAdministrator) {
+  // Members under this admin (for admin-only role)
+  const myMembers = isAdminOnly
+    ? members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId)
+    : members;
+
+  // ====== MEMBER DASHBOARD (not admin, not administrator) ======
+  if (!isAdminUser) {
     const totalPaid = summary?.grandTotal ?? 0;
     const paidMonthlyCount = summary?.paidMonthly ?? 0;
     const totalMonthlyCount = summary?.totalMonthly ?? 0;
@@ -304,17 +311,20 @@ const Dashboard = () => {
   }
 
   // ====== ADMIN/ADMINISTRATOR DASHBOARD ======
+  const displayMembers = isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator');
+
   return (
     <div className="min-h-screen bg-background pb-24">
       <PageHeader
-        title="সমিতি ড্যাশবোর্ড"
-        subtitle="Gudighata Friends Development Organization (GFDO)"
+        title={isAdminOnly ? `অ্যাডমিন প্যানেল` : "সমিতি ড্যাশবোর্ড"}
+        subtitle={isAdminOnly ? `স্বাগতম, ${user?.name}` : "Gudighata Friends Development Organization (GFDO)"}
         showNotification
         notificationCount={unreadNotificationCount}
       />
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
-        {/* Google Sheets Setup Guide (Admin Only) */}
+        {/* Google Sheets Setup Guide (Administrator Only) */}
+        {isAdministratorUser && (
         <div className={`mb-5 rounded-xl p-4 shadow-sm border animate-fade-in ${
           hasScriptUrl
             ? "bg-success/10 border-success/30"
@@ -364,6 +374,7 @@ const Dashboard = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Admin Tools */}
         <div className="mb-5 grid grid-cols-3 gap-3 animate-fade-in">
@@ -372,7 +383,7 @@ const Dashboard = () => {
               <Users className="h-5 w-5 text-primary" />
             </div>
             <p className="text-xs font-semibold text-foreground">সদস্য ব্যবস্থাপনা</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${members.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${displayMembers.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
           </button>
           <button onClick={() => navigate("/payments")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
@@ -386,50 +397,65 @@ const Dashboard = () => {
               <Wallet className="h-5 w-5 text-success" />
             </div>
             <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">সমিতির অর্থ দেখুন</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{isAdminOnly ? "আমার হিসাব" : "সমিতির অর্থ দেখুন"}</p>
           </button>
-          <button onClick={() => navigate("/admin-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
-              <Shield className="h-5 w-5 text-warning" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
-          </button>
-          <button onClick={() => navigate("/group-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
-              <FolderOpen className="h-5 w-5 text-info" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">দল ব্যবস্থাপনা</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">দল/সেকশন পরিচালনা</p>
-          </button>
-          <button onClick={() => navigate("/special-dues-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-              <Banknote className="h-5 w-5 text-accent" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">বিশেষ চাঁদা</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">বিশেষ এককালীন চাঁদা</p>
-          </button>
-          <button onClick={() => navigate("/settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-              <Settings className="h-5 w-5 text-accent" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">সেটিংস</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
-          </button>
+          {/* Administrator-only tools */}
+          {isAdministratorUser && (
+            <>
+              <button onClick={() => navigate("/admin-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
+                  <Shield className="h-5 w-5 text-warning" />
+                </div>
+                <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
+              </button>
+              <button onClick={() => navigate("/group-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
+                  <FolderOpen className="h-5 w-5 text-info" />
+                </div>
+                <p className="text-xs font-semibold text-foreground">দল ব্যবস্থাপনা</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">দল/সেকশন পরিচালনা</p>
+              </button>
+              <button onClick={() => navigate("/special-dues-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
+                  <Banknote className="h-5 w-5 text-accent" />
+                </div>
+                <p className="text-xs font-semibold text-foreground">বিশেষ চাঁদা</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">বিশেষ এককালীন চাঁদা</p>
+              </button>
+              <button onClick={() => navigate("/settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
+                  <Settings className="h-5 w-5 text-accent" />
+                </div>
+                <p className="text-xs font-semibold text-foreground">সেটিংস</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
+              </button>
+            </>
+          )}
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
-          <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
-          <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${dashSummary.totalCollected.toLocaleString("bn-BD")}` : "—"} variant="accent" />
-          <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
-          <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
-          <StatCard icon={AlertCircle} label="মোট বকেয়া" value={dashSummary ? `৳${dashSummary.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
-          <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
-        </div>
+        {/* Stats Grid - Administrator sees full stats, Admin sees their own */}
+        {isAdministratorUser && (
+          <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
+            <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
+            <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${dashSummary.totalCollected.toLocaleString("bn-BD")}` : "—"} variant="accent" />
+            <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
+            <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
+            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={dashSummary ? `৳${dashSummary.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
+            <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
+          </div>
+        )}
 
-        {/* Payment Status Chart */}
-        {dashSummary && (dashSummary.membersFullyPaid > 0 || dashSummary.membersPartialPaid > 0 || dashSummary.membersUnpaid > 0) && (
+        {/* Admin-only: show own member count & summary */}
+        {isAdminOnly && (
+          <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
+            <StatCard icon={Users} label="আমার সদস্য" value={`${myMembers.length}`} variant="primary" />
+            <StatCard icon={AlertCircle} label="মোট বকেয়া" value="—" variant="default" subtext="আমার সদস্যদের" />
+          </div>
+        )}
+
+        {/* Payment Status Chart - Administrator only */}
+        {isAdministratorUser && dashSummary && (dashSummary.membersFullyPaid > 0 || dashSummary.membersPartialPaid > 0 || dashSummary.membersUnpaid > 0) && (
           <div className="mb-5 rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
             <h3 className="mb-3 text-sm font-semibold text-foreground">সদস্যদের পেমেন্ট অবস্থা</h3>
             <div className="flex items-center gap-4">

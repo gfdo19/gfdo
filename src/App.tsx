@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { isAdministrator } from "@/lib/auth";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Members from "./pages/Members";
@@ -20,6 +21,11 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
+// Route guard: only administrator can access
+const AdministratorRoute = ({ children }: { children: React.ReactNode }) => {
+  return isAdministrator() ? <>{children}</> : <Navigate to="/dashboard" replace />;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -32,13 +38,13 @@ const App = () => (
           <Route path="/members" element={<Members />} />
           <Route path="/members/:id" element={<MemberProfile />} />
           <Route path="/members/:id/edit" element={<MemberProfileEdit />} />
-          <Route path="/admin-management" element={<AdminManagement />} />
-          <Route path="/group-management" element={<GroupManagement />} />
+          <Route path="/admin-management" element={<AdministratorRoute><AdminManagement /></AdministratorRoute>} />
+          <Route path="/group-management" element={<AdministratorRoute><GroupManagement /></AdministratorRoute>} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/finances" element={<Finances />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/special-dues-management" element={<SpecialDuesManagement />} />
+          <Route path="/settings" element={<AdministratorRoute><Settings /></AdministratorRoute>} />
+          <Route path="/special-dues-management" element={<AdministratorRoute><SpecialDuesManagement /></AdministratorRoute>} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

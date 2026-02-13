@@ -43,6 +43,7 @@ const Notifications = () => {
   const currentUser = getAuth();
   const isAdminUser = isAdmin();
   const isAdministratorUser = isAdministrator();
+  const isAdminOnly = isAdminUser && !isAdministratorUser;
   const [showSend, setShowSend] = useState(false);
   const [form, setForm] = useState({ title: "", message: "", target: "all" as NotificationTarget });
   const [sending, setSending] = useState(false);
@@ -147,14 +148,14 @@ const Notifications = () => {
       </div>
 
       <div className="mx-auto max-w-lg px-4 -mt-8">
-        {/* Send Notification Button (Administrator only) */}
-        {isAdministratorUser && (
+        {/* Send Notification Button (Administrator or Admin) */}
+        {(isAdministratorUser || isAdminOnly) && (
           <Button
             className="w-full mb-4 h-11 font-semibold animate-fade-in"
             onClick={() => setShowSend(true)}
           >
             <Send className="h-4 w-4 mr-2" />
-            নতুন নোটিফিকেশন পাঠান
+            {isAdminOnly ? "আমার সদস্যদের নোটিফিকেশন পাঠান" : "নতুন নোটিফিকেশন পাঠান"}
           </Button>
         )}
 
@@ -277,6 +278,11 @@ const Notifications = () => {
             <div className="space-y-4 pt-2">
               <div className="space-y-1.5">
                 <Label>প্রাপক নির্বাচন করুন *</Label>
+                {isAdminOnly ? (
+                  <div className="rounded-lg bg-secondary/30 p-3 text-sm text-muted-foreground">
+                    আপনার আন্ডারের সদস্যদের কাছে পাঠানো হবে
+                  </div>
+                ) : (
                 <Select value={form.target} onValueChange={(v) => setForm(prev => ({ ...prev, target: v as NotificationTarget }))}>
                   <SelectTrigger>
                     <SelectValue />
@@ -296,6 +302,7 @@ const Notifications = () => {
                     </SelectItem>
                   </SelectContent>
                 </Select>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>শিরোনাম *</Label>
