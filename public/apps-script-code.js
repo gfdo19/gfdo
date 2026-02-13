@@ -35,7 +35,7 @@ function initSheets() {
   ]);
   
   // groups শিট
-  getOrCreateSheet("groups", ["id", "name", "startDate", "description", "createdAt"]);
+  getOrCreateSheet("groups", ["id", "name", "startDate", "description", "annualDueAmount", "createdAt"]);
   
   // monthly_dues - কলাম ভিত্তিক স্ট্রাকচার (হেডার ছাড়া)
   var ss = getSpreadsheet();
@@ -44,7 +44,7 @@ function initSheets() {
     monthlySheet = ss.insertSheet("monthly_dues");
   }
   
-  getOrCreateSheet("annual_dues", ["id", "memberId", "year", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
+  getOrCreateSheet("annual_dues", ["id", "memberId", "year", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"]);
   getOrCreateSheet("special_dues", ["id", "memberId", "title", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
   getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
@@ -352,6 +352,12 @@ function sheetToArray(sheetName) {
       delete obj.nomineeNid;
       delete obj.nomineeRelationship;
     }
+    // annual_dues এর payments JSON পার্স
+    if (sheetName === "annual_dues" && obj.payments) {
+      try {
+        obj.payments = JSON.parse(String(obj.payments));
+      } catch(e) { obj.payments = []; }
+    }
     return obj;
   });
 }
@@ -392,6 +398,7 @@ function doPost(e) {
       case "addGroup": result = handleAddGroup(body.group); break;
       case "updateGroup": result = handleUpdateRow("groups", body.id, body.group); break;
       case "deleteGroup": result = handleDeleteRow("groups", body.id); break;
+      case "addAnnualDuePayment": result = handleAddAnnualDuePayment(body.dueId, body.payment); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -584,6 +591,129 @@ function filterByMember(sheetName, memberId) {
   return all.filter(function(r) { return r.memberId === memberId; });
 }
 
+// ===== জেনেরিক রো যোগ =====
+function handleAddRow(sheetName, data) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  var row = headers.map(function(h) {
+    if (h === "id") return id;
+    if (h === "payments" && data[h]) return JSON.stringify(data[h]);
+    return data[h] !== undefined ? data[h] : "";
+  });
+  sheet.appendRow(row);
+  data.id = id;
+  return data;
+}
+
+// ===== জেনেরিক রো আপডেট =====
+function handleUpdateRow(sheetName, id, updates) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  
+  var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(id)) {
+      for (var h in updates) {
+        var colIdx = headers.indexOf(h);
+        if (colIdx !== -1 && h !== "id") {
+          var val = updates[h];
+          if (h === "payments" && typeof val === "object") val = JSON.stringify(val);
+          sheet.getRange(i + 2, colIdx + 1).setValue(val);
+        }
+      }
+      // Return updated data
+      var result = {};
+      headers.forEach(function(header, idx) {
+        result[header] = (updates[header] !== undefined && header !== "id") ? updates[header] : data[i][idx];
+      });
+      return result;
+    }
+  }
+  throw new Error("ডাটা পাওয়া যায়নি");
+}
+
+// ===== এককালীন চাঁদা পেমেন্ট যোগ =====
+function handleAddAnnualDuePayment(dueId, payment) {
+  var sheet = getSpreadsheet().getSheetByName("annual_dues");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  
+  var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  var paymentsCol = headers.indexOf("payments");
+  var amountCol = headers.indexOf("amount");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(dueId)) {
+      // Parse existing payments
+      var existingPayments = [];
+      if (paymentsCol !== -1 && data[i][paymentsCol]) {
+        try {
+          existingPayments = JSON.parse(String(data[i][paymentsCol]));
+        } catch(e) { existingPayments = []; }
+      }
+      
+      // Add new payment
+      var newPayment = {
+        id: generateId(),
+        amount: Number(payment.amount),
+        paidDate: payment.paidDate || "",
+        receiver: payment.receiver || "",
+        receiptNumber: payment.receiptNumber || "",
+        receiptUrl: payment.receiptUrl || ""
+      };
+      existingPayments.push(newPayment);
+      
+      // Calculate total paid
+      var totalPaid = existingPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
+      
+      // Update payments and amount
+      if (paymentsCol !== -1) {
+        sheet.getRange(i + 2, paymentsCol + 1).setValue(JSON.stringify(existingPayments));
+      }
+      if (amountCol !== -1) {
+        sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
+      }
+      
+      // Update status
+      var totalAmountCol = headers.indexOf("totalAmount");
+      var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
+      var statusCol = headers.indexOf("status");
+      if (statusCol !== -1) {
+        var newStatus = totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
+        sheet.getRange(i + 2, statusCol + 1).setValue(newStatus);
+      }
+      
+      // Update paidDate
+      var paidDateCol = headers.indexOf("paidDate");
+      if (paidDateCol !== -1) {
+        sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate || "");
+      }
+      
+      // Return updated record
+      var result = {};
+      headers.forEach(function(h, idx) { result[h] = data[i][idx]; });
+      result.payments = existingPayments;
+      result.amount = totalPaid;
+      return result;
+    }
+  }
+  throw new Error("ডাটা পাওয়া যায়নি");
+}
+
+// ===== মেম্বার তথ্য পড়া =====
+function getMember(id) {
+  var members = sheetToArray("members");
+  return members.find(function(m) { return m.id === id; });
+}
+
 // ===== সেটিংস =====
 function handleGetSettings() {
   var data = sheetToArray("settings");
@@ -681,6 +811,7 @@ function handleAddGroup(groupData) {
     name: groupData.name || "",
     startDate: groupData.startDate || "",
     description: groupData.description || "",
+    annualDueAmount: Number(groupData.annualDueAmount) || 0,
     createdAt: new Date().toISOString().split("T")[0]
   };
   
