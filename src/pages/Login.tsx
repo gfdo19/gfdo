@@ -3,21 +3,76 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Users, Eye, EyeOff } from "lucide-react";
+import { Users, Eye, EyeOff, Loader2 } from "lucide-react";
+import { login, isConfigured } from "@/lib/googleSheets";
+import { saveAuth } from "@/lib/auth";
+import { useToast } from "@/hooks/use-toast";
 
 const Login = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Demo: admin/admin goes to admin dashboard, else member dashboard
-    if (username === "admin") {
-      navigate("/dashboard");
-    } else {
-      navigate("/profile");
+
+    if (!username || !password) {
+      toast({ title: "ত্রুটি", description: "ইউজারনেম ও পাসওয়ার্ড দিন", variant: "destructive" });
+      return;
+    }
+
+    // If Google Sheets not configured, use demo mode
+    if (!isConfigured()) {
+      if (username === "admin") {
+        saveAuth({
+          id: "demo-admin",
+          name: "অ্যাডমিন",
+          phone: "",
+          group: "",
+          username: "admin",
+          password: "",
+          role: "admin",
+          avatar: "",
+          joinDate: "",
+          active: true,
+        });
+        navigate("/dashboard");
+      } else {
+        saveAuth({
+          id: "demo-member",
+          name: "ডেমো সদস্য",
+          phone: "",
+          group: "",
+          username,
+          password: "",
+          role: "member",
+          avatar: "",
+          joinDate: "",
+          active: true,
+        });
+        navigate("/profile");
+      }
+      return;
+    }
+
+    // Real Google Sheets login
+    setLoading(true);
+    try {
+      const result = await login(username, password);
+      if (result.success && result.member) {
+        saveAuth(result.member);
+        toast({ title: "সফল!", description: `স্বাগতম, ${result.member.name}` });
+        navigate(result.member.role === "admin" ? "/dashboard" : "/profile");
+      } else {
+        toast({ title: "ত্রুটি", description: result.error || "ভুল ইউজারনেম বা পাসওয়ার্ড", variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "সার্ভার ত্রুটি", description: err instanceof Error ? err.message : "আবার চেষ্টা করুন", variant: "destructive" });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -44,6 +99,7 @@ const Login = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="h-11"
+                  disabled={loading}
                 />
               </div>
               <div className="space-y-2">
@@ -56,6 +112,7 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="h-11 pr-10"
+                    disabled={loading}
                   />
                   <button
                     type="button"
@@ -66,8 +123,8 @@ const Login = () => {
                   </button>
                 </div>
               </div>
-              <Button type="submit" className="h-11 w-full text-base font-semibold">
-                লগইন
+              <Button type="submit" className="h-11 w-full text-base font-semibold" disabled={loading}>
+                {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> লগইন হচ্ছে...</> : "লগইন"}
               </Button>
             </form>
             <p className="mt-4 text-center text-xs text-muted-foreground">
@@ -75,11 +132,13 @@ const Login = () => {
             </p>
           </div>
 
-          <div className="mt-4 rounded-xl bg-primary-foreground/10 p-3 backdrop-blur-sm">
-            <p className="text-center text-xs text-primary-foreground/80">
-              ডেমো: <span className="font-semibold">admin</span> দিয়ে অ্যাডমিন ড্যাশবোর্ড দেখুন
-            </p>
-          </div>
+          {!isConfigured() && (
+            <div className="mt-4 rounded-xl bg-primary-foreground/10 p-3 backdrop-blur-sm">
+              <p className="text-center text-xs text-primary-foreground/80">
+                ডেমো মোড: <span className="font-semibold">admin</span> দিয়ে অ্যাডমিন ড্যাশবোর্ড দেখুন
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
