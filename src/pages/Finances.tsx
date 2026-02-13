@@ -130,17 +130,21 @@ const Finances = () => {
   });
 
   const addBankMutation = useMutation({
-    mutationFn: () => addBankTransaction({
-      type: bankForm.type,
-      amount: Number(bankForm.amount),
-      date: bankForm.date,
-      description: bankForm.description,
-      receiptUrl: bankForm.receiptUrl,
-      bankName: bankForm.bankName,
-      accountInfo: bankForm.accountInfo,
-      recordedBy: bankForm.adminId ? (members.find(m => m.id === bankForm.adminId)?.name || user?.name || "") : (user?.name || ""),
-      adminId: bankForm.adminId,
-    }),
+    mutationFn: () => {
+      const effectiveAdminId = isAdminOnly ? (user?.id || "") : bankForm.adminId;
+      const effectiveRecordedBy = effectiveAdminId ? (members.find(m => m.id === effectiveAdminId)?.name || user?.name || "") : (user?.name || "");
+      return addBankTransaction({
+        type: bankForm.type,
+        amount: Number(bankForm.amount),
+        date: bankForm.date,
+        description: bankForm.description,
+        receiptUrl: bankForm.receiptUrl,
+        bankName: bankForm.bankName,
+        accountInfo: bankForm.accountInfo,
+        recordedBy: effectiveRecordedBy,
+        adminId: effectiveAdminId,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bankTransactions"] });
       queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
@@ -226,57 +230,104 @@ const Finances = () => {
 
             {activeTab === "overview" && (
               <>
-                {/* Balance Card */}
-                <div className="mb-4 rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg animate-fade-in">
-                  <p className="text-sm opacity-80">মোট ব্যালেন্স</p>
-                  <p className="text-3xl font-bold">{formatTaka(f.totalBalance)}</p>
-                  <div className="mt-3 flex gap-4">
-                    <div>
-                      <p className="text-xs opacity-70">হাতে নগদ</p>
-                      <p className="text-sm font-semibold">{formatTaka(f.cashInHand)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs opacity-70">ব্যাংকে জমা</p>
-                      <p className="text-sm font-semibold">{formatTaka(f.bankBalance)}</p>
-                    </div>
-                  </div>
-                </div>
+                {isAdminOnly ? (
+                  /* === অ্যাডমিনের সীমিত সারসংক্ষেপ === */
+                  <>
+                    {/* Admin Personal Summary */}
+                    {(() => {
+                      const myMembers = members.filter(m => m.assignedAdmin === user?.id);
+                      const myCollected = paymentRecords
+                        .filter(pr => pr.receiver === user?.name || pr.receiver === user?.id)
+                        .reduce((s, pr) => s + (Number(pr.grandTotal) || 0), 0);
+                      const myBankDeposit = bankTransactions
+                        .filter(t => t.type === "deposit" && (t.adminId === user?.id || t.recordedBy === user?.name))
+                        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                      const myExpenseTotal = filteredExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+                      const myCashInHand = myCollected - myBankDeposit;
 
-                {/* Stats */}
-                <div className="mb-5 grid grid-cols-2 gap-3">
-                  <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome)} variant="primary" />
-                  <StatCard icon={TrendingDown} label="মোট ব্যয়" value={formatTaka(f.totalExpense)} variant="default" />
-                  <StatCard icon={PiggyBank} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
-                  <StatCard icon={Receipt} label="ইনভেস্ট রিটার্ন" value={formatTaka(f.totalReturn || 0)} variant="info" />
-                </div>
-
-                {/* Recent Transactions */}
-                <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
-                  <h3 className="mb-3 text-sm font-semibold text-foreground">সাম্প্রতিক লেনদেন</h3>
-                  <div className="space-y-3">
-                    {f.recentTransactions.map((tx) => {
-                      const style = typeStyles[tx.type] || typeStyles.income;
-                      const Icon = style.icon;
                       return (
-                        <div key={tx.id} className="flex items-center gap-3">
-                          <div className={`rounded-lg p-2 ${style.bg}`}>
-                            <Icon className={`h-4 w-4 ${style.color}`} />
+                        <>
+                          <div className="mb-4 rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg animate-fade-in">
+                            <p className="text-sm opacity-80">আমার হাতে নগদ</p>
+                            <p className="text-3xl font-bold">{formatTaka(Math.max(0, myCashInHand))}</p>
+                            <div className="mt-3 flex gap-4">
+                              <div>
+                                <p className="text-xs opacity-70">মোট সংগ্রহ</p>
+                                <p className="text-sm font-semibold">{formatTaka(myCollected)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs opacity-70">ব্যাংকে জমা</p>
+                                <p className="text-sm font-semibold">{formatTaka(myBankDeposit)}</p>
+                              </div>
+                            </div>
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm text-foreground">{tx.desc}</p>
-                            <p className="text-[11px] text-muted-foreground">{tx.date}</p>
+
+                          <div className="mb-5 grid grid-cols-2 gap-3">
+                            <StatCard icon={TrendingUp} label="মোট সংগ্রহ" value={formatTaka(myCollected)} variant="primary" />
+                            <StatCard icon={TrendingDown} label="মোট খরচ" value={formatTaka(myExpenseTotal)} variant="default" />
+                            <StatCard icon={Landmark} label="ব্যাংকে জমা" value={formatTaka(myBankDeposit)} variant="info" />
+                            <StatCard icon={Wallet} label="সদস্য সংখ্যা" value={String(myMembers.length)} variant="accent" />
                           </div>
-                          <span className={`text-sm font-semibold ${tx.amount.startsWith("+") ? "text-success" : "text-destructive"}`}>
-                            {tx.amount}
-                          </span>
-                        </div>
+                        </>
                       );
-                    })}
-                    {f.recentTransactions.length === 0 && (
-                      <p className="text-center text-sm text-muted-foreground py-4">কোনো লেনদেন নেই</p>
-                    )}
-                  </div>
-                </div>
+                    })()}
+                  </>
+                ) : (
+                  /* === অ্যাডমিনিস্ট্রেটরের পূর্ণ সারসংক্ষেপ === */
+                  <>
+                    {/* Balance Card */}
+                    <div className="mb-4 rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg animate-fade-in">
+                      <p className="text-sm opacity-80">মোট ব্যালেন্স</p>
+                      <p className="text-3xl font-bold">{formatTaka(f.totalBalance)}</p>
+                      <div className="mt-3 flex gap-4">
+                        <div>
+                          <p className="text-xs opacity-70">হাতে নগদ</p>
+                          <p className="text-sm font-semibold">{formatTaka(f.cashInHand)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs opacity-70">ব্যাংকে জমা</p>
+                          <p className="text-sm font-semibold">{formatTaka(f.bankBalance)}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Stats */}
+                    <div className="mb-5 grid grid-cols-2 gap-3">
+                      <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome)} variant="primary" />
+                      <StatCard icon={TrendingDown} label="মোট ব্যয়" value={formatTaka(f.totalExpense)} variant="default" />
+                      <StatCard icon={PiggyBank} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
+                      <StatCard icon={Receipt} label="ইনভেস্ট রিটার্ন" value={formatTaka(f.totalReturn || 0)} variant="info" />
+                    </div>
+
+                    {/* Recent Transactions */}
+                    <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
+                      <h3 className="mb-3 text-sm font-semibold text-foreground">সাম্প্রতিক লেনদেন</h3>
+                      <div className="space-y-3">
+                        {f.recentTransactions.map((tx) => {
+                          const style = typeStyles[tx.type] || typeStyles.income;
+                          const Icon = style.icon;
+                          return (
+                            <div key={tx.id} className="flex items-center gap-3">
+                              <div className={`rounded-lg p-2 ${style.bg}`}>
+                                <Icon className={`h-4 w-4 ${style.color}`} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm text-foreground">{tx.desc}</p>
+                                <p className="text-[11px] text-muted-foreground">{tx.date}</p>
+                              </div>
+                              <span className={`text-sm font-semibold ${tx.amount.startsWith("+") ? "text-success" : "text-destructive"}`}>
+                                {tx.amount}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {f.recentTransactions.length === 0 && (
+                          <p className="text-center text-sm text-muted-foreground py-4">কোনো লেনদেন নেই</p>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
               </>
             )}
 
@@ -384,20 +435,27 @@ const Finances = () => {
                             </SelectContent>
                           </Select>
                         </div>
-                        {/* অ্যাডমিন সিলেক্ট */}
-                        <div className="space-y-1.5">
-                          <Label>কোন অ্যাডমিন জমা দিচ্ছেন? *</Label>
-                          <Select value={bankForm.adminId} onValueChange={(v) => setBankForm({ ...bankForm, adminId: v })}>
-                            <SelectTrigger><SelectValue placeholder="অ্যাডমিন বাছাই করুন" /></SelectTrigger>
-                            <SelectContent>
-                              {adminMembers.map((m) => (
-                                <SelectItem key={m.id} value={m.id}>
-                                  {m.name} ({m.memberId})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        {/* অ্যাডমিন সিলেক্ট - অ্যাডমিনের জন্য স্বয়ংক্রিয়, অ্যাডমিনিস্ট্রেটরের জন্য সিলেক্টর */}
+                        {isAdminOnly ? (
+                          <div className="space-y-1.5">
+                            <Label>জমাদানকারী অ্যাডমিন</Label>
+                            <Input value={user?.name || ""} disabled className="bg-muted" />
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <Label>কোন অ্যাডমিন জমা দিচ্ছেন? *</Label>
+                            <Select value={bankForm.adminId} onValueChange={(v) => setBankForm({ ...bankForm, adminId: v })}>
+                              <SelectTrigger><SelectValue placeholder="অ্যাডমিন বাছাই করুন" /></SelectTrigger>
+                              <SelectContent>
+                                {adminMembers.map((m) => (
+                                  <SelectItem key={m.id} value={m.id}>
+                                    {m.name} ({m.memberId})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1.5">
                             <Label>পরিমাণ (৳)</Label>
@@ -431,7 +489,7 @@ const Finances = () => {
                         <Button 
                           onClick={() => addBankMutation.mutate()} 
                           className="w-full h-11" 
-                          disabled={addBankMutation.isPending || !bankForm.amount || !bankForm.bankName || !bankForm.adminId}
+                          disabled={addBankMutation.isPending || !bankForm.amount || !bankForm.bankName || (!isAdminOnly && !bankForm.adminId)}
                         >
                           {addBankMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</> : "ব্যাংক লেনদেন সেভ করুন"}
                         </Button>
