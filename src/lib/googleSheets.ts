@@ -228,7 +228,7 @@ export const deletePaymentRecord = (id: string): Promise<{ success: boolean }> =
 export const getBankTransactions = (): Promise<Array<{
   id: string; type: string; amount: number; date: string;
   description: string; receiptUrl: string; bankName: string;
-  accountInfo: string; recordedBy: string; adminId: string; createdAt: string;
+  accountInfo: string; recordedBy: string; adminId: string; status?: string; createdAt: string;
 }>> => apiCall("getBankTransactions");
 
 export const addBankTransaction = (transaction: {
@@ -239,6 +239,9 @@ export const addBankTransaction = (transaction: {
 
 export const deleteBankTransaction = (id: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("deleteBankTransaction", { id });
+
+export const approveBankTransaction = (id: string): Promise<any> =>
+  apiCall("approveBankTransaction", { id });
 
 // ===== Dashboard Summary =====
 export const getDashboardSummary = (): Promise<{
