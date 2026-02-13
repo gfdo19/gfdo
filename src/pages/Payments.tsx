@@ -359,7 +359,7 @@ const Payments = () => {
                     <Select value={selectedMemberId} onValueChange={(v) => { setSelectedMemberId(v); setMonthFrom(""); setMonthTo(""); }}>
                       <SelectTrigger><SelectValue placeholder="সদস্য বাছাই করুন" /></SelectTrigger>
                       <SelectContent>
-                        {members.filter(m => m.active !== false).map((m) => (
+                        {members.filter(m => m.active !== false && m.role !== "administrator").map((m) => (
                           <SelectItem key={m.id} value={m.id}>
                             {m.name} ({m.memberId})
                           </SelectItem>

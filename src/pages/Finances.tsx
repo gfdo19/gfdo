@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt } from "lucide-react";
+import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured } from "@/lib/googleSheets";
-import { isAdmin, getAuth } from "@/lib/auth";
+import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction } from "@/lib/googleSheets";
+import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
+import FileUpload from "@/components/FileUpload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +18,10 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const typeStyles = {
   income: { icon: ArrowUpRight, color: "text-success", bg: "bg-success/10" },
@@ -29,14 +35,20 @@ const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
 const Finances = () => {
   const configured = isConfigured();
   const admin = isAdmin();
+  const isAdministrator = checkAdministrator();
+  const canManage = admin || isAdministrator;
   const user = getAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"overview" | "expenses" | "investments">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "expenses" | "investments" | "bank">("overview");
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [showInvestmentForm, setShowInvestmentForm] = useState(false);
+  const [showBankForm, setShowBankForm] = useState(false);
+  const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [expenseForm, setExpenseForm] = useState({ description: "", amount: "", category: "সাধারণ", date: new Date().toISOString().split("T")[0] });
   const [investmentForm, setInvestmentForm] = useState({ description: "", amount: "", type: "ব্যবসা", date: new Date().toISOString().split("T")[0] });
+  const [bankForm, setBankForm] = useState({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "" });
 
   const { data: finance, isLoading } = useQuery({
     queryKey: ["financeSummary"],
@@ -53,6 +65,12 @@ const Finances = () => {
   const { data: investments = [] } = useQuery({
     queryKey: ["investments"],
     queryFn: getInvestments,
+    enabled: configured,
+  });
+
+  const { data: bankTransactions = [] } = useQuery({
+    queryKey: ["bankTransactions"],
+    queryFn: getBankTransactions,
     enabled: configured,
   });
 
@@ -95,7 +113,45 @@ const Finances = () => {
     onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "ইনভেস্টমেন্ট যোগ করা যায়নি", variant: "destructive" }),
   });
 
+  const addBankMutation = useMutation({
+    mutationFn: () => addBankTransaction({
+      type: bankForm.type,
+      amount: Number(bankForm.amount),
+      date: bankForm.date,
+      description: bankForm.description,
+      receiptUrl: bankForm.receiptUrl,
+      bankName: bankForm.bankName,
+      accountInfo: bankForm.accountInfo,
+      recordedBy: user?.name || "",
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["bankTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      toast({ title: "সফল!", description: "ব্যাংক লেনদেন রেকর্ড করা হয়েছে" });
+      setShowBankForm(false);
+      setBankForm({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "" });
+    },
+    onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "ব্যাংক লেনদেন যোগ করা যায়নি", variant: "destructive" }),
+  });
+
+  const deleteBankMutation = useMutation({
+    mutationFn: (id: string) => deleteBankTransaction(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["bankTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      toast({ title: "সফল!", description: "ব্যাংক লেনদেন মুছে ফেলা হয়েছে" });
+      setDeleteId(null);
+    },
+    onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "মুছে ফেলা যায়নি", variant: "destructive" }),
+  });
+
   const f = finance || { totalBalance: 0, cashInHand: 0, bankBalance: 0, totalIncome: 0, totalExpense: 0, totalInvestment: 0, totalReturn: 0, recentTransactions: [] };
+
+  // ব্যাংক লেনদেন থেকে মোট জমা ও উত্তোলন
+  const bankDeposits = bankTransactions.filter(t => t.type === "deposit").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const bankWithdrawals = bankTransactions.filter(t => t.type === "withdrawal").reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -114,6 +170,7 @@ const Finances = () => {
             <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-hide">
               {([
                 { key: "overview" as const, label: "সারসংক্ষেপ" },
+                { key: "bank" as const, label: "ব্যাংক" },
                 { key: "expenses" as const, label: "খরচ" },
                 { key: "investments" as const, label: "ইনভেস্টমেন্ট" },
               ]).map((tab) => (
@@ -187,10 +244,155 @@ const Finances = () => {
               </>
             )}
 
+            {/* ===== BANK TAB ===== */}
+            {activeTab === "bank" && (
+              <div className="space-y-3 animate-fade-in">
+                {/* Bank Summary */}
+                <div className="rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg">
+                  <p className="text-sm opacity-80">ব্যাংক ব্যালেন্স</p>
+                  <p className="text-3xl font-bold">{formatTaka(f.bankBalance)}</p>
+                  <div className="mt-3 flex gap-4">
+                    <div>
+                      <p className="text-xs opacity-70">মোট জমা</p>
+                      <p className="text-sm font-semibold">{formatTaka(bankDeposits)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs opacity-70">মোট উত্তোলন</p>
+                      <p className="text-sm font-semibold">{formatTaka(bankWithdrawals)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Add Bank Transaction */}
+                {canManage && (
+                  <Dialog open={showBankForm} onOpenChange={setShowBankForm}>
+                    <DialogTrigger asChild>
+                      <Button className="w-full">
+                        <Plus className="h-4 w-4 mr-2" /> ব্যাংক লেনদেন যোগ করুন
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>নতুন ব্যাংক লেনদেন</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-3 pt-2">
+                        <div className="space-y-1.5">
+                          <Label>লেনদেনের ধরন</Label>
+                          <Select value={bankForm.type} onValueChange={(v) => setBankForm({ ...bankForm, type: v })}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="deposit">ব্যাংকে জমা</SelectItem>
+                              <SelectItem value="withdrawal">ব্যাংক থেকে উত্তোলন</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1.5">
+                            <Label>পরিমাণ (৳)</Label>
+                            <Input type="number" placeholder="০" value={bankForm.amount} onChange={(e) => setBankForm({ ...bankForm, amount: e.target.value })} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label>তারিখ</Label>
+                            <Input type="date" value={bankForm.date} onChange={(e) => setBankForm({ ...bankForm, date: e.target.value })} />
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>ব্যাংকের নাম</Label>
+                          <Input placeholder="যেমন: সোনালী ব্যাংক" value={bankForm.bankName} onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>অ্যাকাউন্ট তথ্য</Label>
+                          <Input placeholder="অ্যাকাউন্ট নম্বর / শাখা" value={bankForm.accountInfo} onChange={(e) => setBankForm({ ...bankForm, accountInfo: e.target.value })} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>বিবরণ</Label>
+                          <Input placeholder="লেনদেনের বিবরণ" value={bankForm.description} onChange={(e) => setBankForm({ ...bankForm, description: e.target.value })} />
+                        </div>
+                        {/* Receipt Upload */}
+                        <FileUpload
+                          label="রিসিপ্ট / স্টেটমেন্ট আপলোড"
+                          currentUrl={bankForm.receiptUrl}
+                          onUploadComplete={(url) => setBankForm({ ...bankForm, receiptUrl: url })}
+                          memberId="bank"
+                          fileType="receipt"
+                        />
+                        <Button 
+                          onClick={() => addBankMutation.mutate()} 
+                          className="w-full h-11" 
+                          disabled={addBankMutation.isPending || !bankForm.amount || !bankForm.bankName}
+                        >
+                          {addBankMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</> : "ব্যাংক লেনদেন সেভ করুন"}
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+
+                {/* Bank Transaction List */}
+                <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+                  <div className="p-3 border-b border-border/50">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <Landmark className="h-4 w-4 text-info" />
+                      ব্যাংক লেনদেনের তালিকা
+                    </h3>
+                  </div>
+                  {bankTransactions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-8">কোনো ব্যাংক লেনদেন নেই</p>
+                  ) : (
+                    <div className="divide-y divide-border/30">
+                      {[...bankTransactions].sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()).map((txn) => (
+                        <div key={txn.id} className="px-4 py-3">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                                  txn.type === "deposit" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
+                                }`}>
+                                  {txn.type === "deposit" ? "জমা" : "উত্তোলন"}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">{txn.date}</span>
+                              </div>
+                              <p className="text-sm font-medium text-foreground">{txn.bankName}</p>
+                              {txn.accountInfo && <p className="text-[10px] text-muted-foreground">{txn.accountInfo}</p>}
+                              {txn.description && <p className="text-xs text-muted-foreground mt-0.5">{txn.description}</p>}
+                              {txn.recordedBy && <p className="text-[9px] text-muted-foreground mt-0.5">রেকর্ড: {txn.recordedBy}</p>}
+                            </div>
+                            <div className="text-right flex flex-col items-end gap-1">
+                              <p className={`text-sm font-bold ${txn.type === "deposit" ? "text-success" : "text-destructive"}`}>
+                                {txn.type === "deposit" ? "+" : "-"}৳{Number(txn.amount).toLocaleString("bn-BD")}
+                              </p>
+                              <div className="flex gap-1">
+                                {txn.receiptUrl && (
+                                  <button 
+                                    onClick={() => setViewReceiptUrl(getDriveImageUrl(txn.receiptUrl))}
+                                    className="p-1 rounded bg-info/10 text-info hover:bg-info/20"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                                {canManage && (
+                                  <button 
+                                    onClick={() => setDeleteId(txn.id)}
+                                    className="p-1 rounded bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {activeTab === "expenses" && (
               <div className="space-y-3 animate-fade-in">
                 {/* Add Expense Button */}
-                {admin && (
+                {canManage && (
                   <Dialog open={showExpenseForm} onOpenChange={setShowExpenseForm}>
                     <DialogTrigger asChild>
                       <Button className="w-full">
@@ -274,7 +476,7 @@ const Finances = () => {
             {activeTab === "investments" && (
               <div className="space-y-3 animate-fade-in">
                 {/* Add Investment Button */}
-                {admin && (
+                {canManage && (
                   <Dialog open={showInvestmentForm} onOpenChange={setShowInvestmentForm}>
                     <DialogTrigger asChild>
                       <Button className="w-full">
@@ -377,6 +579,39 @@ const Finances = () => {
           </>
         )}
       </div>
+
+      {/* Receipt View Dialog */}
+      {viewReceiptUrl && (
+        <Dialog open={!!viewReceiptUrl} onOpenChange={() => setViewReceiptUrl(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>রিসিপ্ট / স্টেটমেন্ট</DialogTitle>
+            </DialogHeader>
+            <div className="rounded-lg overflow-hidden border border-border">
+              <img src={viewReceiptUrl} alt="রিসিপ্ট" className="w-full object-contain max-h-[60vh]" />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>ব্যাংক লেনদেন মুছে ফেলবেন?</AlertDialogTitle>
+            <AlertDialogDescription>এই লেনদেন মুছে ফেলা হলে ব্যাংক ব্যালেন্স আপডেট হবে।</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteId && deleteBankMutation.mutate(deleteId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteBankMutation.isPending ? "মুছে ফেলা হচ্ছে..." : "মুছে ফেলুন"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <BottomNav />
     </div>
