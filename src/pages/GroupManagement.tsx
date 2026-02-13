@@ -23,7 +23,7 @@ const GroupManagement = () => {
   const canManage = isAdministrator() || isAdmin();
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ name: "", startDate: "", description: "" });
+  const [form, setForm] = useState({ name: "", startDate: "", description: "", annualDueAmount: "" });
 
   const { data: groups = [], isLoading } = useQuery({
     queryKey: ["groups"],
@@ -45,13 +45,13 @@ const GroupManagement = () => {
     members.filter(m => m.group === groupName).length;
 
   const addMutation = useMutation({
-    mutationFn: (group: { name: string; startDate: string; description: string }) => addGroup(group),
+    mutationFn: (group: { name: string; startDate: string; description: string; annualDueAmount: number }) => addGroup(group),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
       queryClient.invalidateQueries({ queryKey: ["members"] });
       toast({ title: "সফল!", description: "নতুন দল তৈরি হয়েছে এবং মাসিক চাঁদা জেনারেট হয়েছে" });
       setShowAdd(false);
-      setForm({ name: "", startDate: "", description: "" });
+      setForm({ name: "", startDate: "", description: "", annualDueAmount: "" });
     },
     onError: (err) => {
       toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "দল তৈরি করা যায়নি", variant: "destructive" });
@@ -74,7 +74,7 @@ const GroupManagement = () => {
       toast({ title: "ত্রুটি", description: "দলের নাম ও শুরুর তারিখ আবশ্যক", variant: "destructive" });
       return;
     }
-    addMutation.mutate(form);
+    addMutation.mutate({ ...form, annualDueAmount: Number(form.annualDueAmount) || 0 });
   };
 
   if (!canManage) {
@@ -154,6 +154,18 @@ const GroupManagement = () => {
                     rows={2}
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label>বাৎসরিক এককালীন চাঁদা (৳)</Label>
+                  <Input
+                    type="number"
+                    placeholder="যেমন: ১২০০০"
+                    value={form.annualDueAmount}
+                    onChange={(e) => setForm(prev => ({ ...prev, annualDueAmount: e.target.value }))}
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    এই দলের সদস্যদের প্রতি বছর এককালীন চাঁদার পরিমাণ
+                  </p>
+                </div>
                 <Button onClick={handleAdd} className="w-full h-11" disabled={addMutation.isPending}>
                   {addMutation.isPending ? (
                     <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> তৈরি হচ্ছে...</>
@@ -195,6 +207,11 @@ const GroupManagement = () => {
                       {getMemberCountForGroup(group.name)} সদস্য
                     </span>
                   </div>
+                  {group.annualDueAmount > 0 && (
+                    <Badge variant="outline" className="mt-1.5 text-[10px]">
+                      এককালীন: ৳{group.annualDueAmount?.toLocaleString("bn-BD")}/বছর
+                    </Badge>
+                  )}
                   {group.description && (
                     <p className="text-[10px] text-muted-foreground mt-1.5">{group.description}</p>
                   )}
