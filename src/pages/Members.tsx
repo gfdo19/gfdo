@@ -5,25 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMembers, addMember, isConfigured } from "@/lib/googleSheets";
+import { getMembers, getGroups, addMember, isConfigured } from "@/lib/googleSheets";
 import { isAdmin, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, UserRole } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -41,7 +33,7 @@ const mockMembers: Member[] = [
 ];
 
 const emptyForm = {
-  name: "", phone: "", email: "", dateOfBirth: "", group: "দল-১",
+  name: "", phone: "", email: "", dateOfBirth: "", group: "",
   username: "", password: "", role: "member" as UserRole,
   assignedAdmin: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
 };
@@ -66,6 +58,13 @@ const generateMemberId = (members: Member[]): string => {
   return String(maxId + 1).padStart(4, "0");
 };
 
+/** Check if an admin manages a given group (supports comma-separated groups) */
+const adminManagesGroup = (admin: Member, groupName: string): boolean => {
+  if (!admin.group || !groupName) return false;
+  const adminGroups = admin.group.split(",").map(g => g.trim());
+  return adminGroups.includes(groupName);
+};
+
 const Members = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -84,6 +83,12 @@ const Members = () => {
     enabled: configured,
   });
 
+  const { data: groups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured,
+  });
+
   const addMutation = useMutation({
     mutationFn: (member: Omit<Member, "id">) => addMember(member),
     onSuccess: () => {
@@ -98,10 +103,18 @@ const Members = () => {
   });
 
   const displayMembers = configured ? members : mockMembers;
-  const groups = ["সব", ...new Set(displayMembers.map((m) => m.group).filter(Boolean))];
 
-  // Get admin members for assignment dropdown
-  const adminMembers = displayMembers.filter((m) => m.role === "admin" || m.role === "administrator");
+  // Build group filter tabs from groups API + fallback
+  const groupNames = groups.length > 0
+    ? groups.map(g => g.name)
+    : [...new Set(displayMembers.map(m => m.group).filter(Boolean))];
+  const filterTabs = ["সব", ...groupNames];
+
+  // Admins filtered by selected group in form
+  const adminsForSelectedGroup = displayMembers.filter(m =>
+    (m.role === "admin" || m.role === "administrator") &&
+    (form.group ? adminManagesGroup(m, form.group) : true)
+  );
 
   const filtered = displayMembers.filter((m) => {
     const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.phone.includes(search) || m.memberId.includes(search);
@@ -114,6 +127,23 @@ const Members = () => {
       toast({ title: "ত্রুটি", description: "নাম, ফোন, ইউজারনেম ও পাসওয়ার্ড আবশ্যক", variant: "destructive" });
       return;
     }
+    if (!form.group) {
+      toast({ title: "ত্রুটি", description: "দল/সেকশন নির্বাচন আবশ্যক", variant: "destructive" });
+      return;
+    }
+    if (form.role === "member" && !form.assignedAdmin) {
+      toast({ title: "ত্রুটি", description: "অ্যাডমিন নির্বাচন আবশ্যক", variant: "destructive" });
+      return;
+    }
+    // Validate admin-group match
+    if (form.role === "member" && form.assignedAdmin) {
+      const selectedAdmin = displayMembers.find(m => m.id === form.assignedAdmin);
+      if (selectedAdmin && !adminManagesGroup(selectedAdmin, form.group)) {
+        toast({ title: "ত্রুটি", description: "নির্বাচিত অ্যাডমিন এই দলে কাজ করেন না", variant: "destructive" });
+        return;
+      }
+    }
+
     const newMemberId = generateMemberId(displayMembers);
     addMutation.mutate({
       memberId: newMemberId,
@@ -141,7 +171,16 @@ const Members = () => {
     });
   };
 
-  const updateForm = (key: string, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const updateForm = (key: string, value: string) => {
+    setForm((prev) => {
+      const updated = { ...prev, [key]: value };
+      // Reset admin selection when group changes
+      if (key === "group") {
+        updated.assignedAdmin = "";
+      }
+      return updated;
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -190,45 +229,65 @@ const Members = () => {
                             <Input placeholder="email@example.com" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <Label>জন্ম তারিখ</Label>
-                            <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
-                          </div>
-                          <div className="space-y-1">
-                            <Label>দল/গ্রুপ</Label>
-                            <Input placeholder="দল-১" value={form.group} onChange={(e) => updateForm("group", e.target.value)} />
-                          </div>
+                        <div className="space-y-1">
+                          <Label>জন্ম তারিখ</Label>
+                          <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
                         </div>
                       </div>
                     </div>
 
-                    {/* Role & Admin Assignment */}
+                    {/* Group & Admin Assignment */}
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ভূমিকা ও দায়িত্ব</p>
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দল ও দায়িত্ব</p>
                       <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
                         <div className="space-y-1">
-                          <Label>ভূমিকা</Label>
-                          <Select value={form.role} onValueChange={(v) => updateForm("role", v)}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                          <Label>দল/সেকশন *</Label>
+                          <Select value={form.group} onValueChange={(v) => updateForm("group", v)}>
+                            <SelectTrigger><SelectValue placeholder="দল নির্বাচন করুন" /></SelectTrigger>
                             <SelectContent>
-                              {administrator && <SelectItem value="administrator">অ্যাডমিনিস্ট্রেটর</SelectItem>}
-                              {administrator && <SelectItem value="admin">অ্যাডমিন</SelectItem>}
-                              <SelectItem value="member">সদস্য</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label>কোন অ্যাডমিনের অধীনে</Label>
-                          <Select value={form.assignedAdmin} onValueChange={(v) => updateForm("assignedAdmin", v)}>
-                            <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
-                            <SelectContent>
-                              {adminMembers.map((a) => (
-                                <SelectItem key={a.id} value={a.id}>{a.name} ({roleLabels[a.role]})</SelectItem>
+                              {groupNames.map((g) => (
+                                <SelectItem key={g} value={g}>{g}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </div>
+
+                        {administrator && (
+                          <div className="space-y-1">
+                            <Label>ভূমিকা</Label>
+                            <Select value={form.role} onValueChange={(v) => updateForm("role", v)}>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="administrator">অ্যাডমিনিস্ট্রেটর</SelectItem>
+                                <SelectItem value="admin">অ্যাডমিন</SelectItem>
+                                <SelectItem value="member">সদস্য</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+
+                        {form.role === "member" && (
+                          <div className="space-y-1">
+                            <Label>কোন অ্যাডমিনের অধীনে *</Label>
+                            <Select value={form.assignedAdmin} onValueChange={(v) => updateForm("assignedAdmin", v)}>
+                              <SelectTrigger><SelectValue placeholder={form.group ? "অ্যাডমিন নির্বাচন করুন" : "আগে দল নির্বাচন করুন"} /></SelectTrigger>
+                              <SelectContent>
+                                {adminsForSelectedGroup.length === 0 ? (
+                                  <div className="px-2 py-3 text-xs text-muted-foreground text-center">
+                                    {form.group ? "এই দলে কোনো অ্যাডমিন নেই" : "আগে দল নির্বাচন করুন"}
+                                  </div>
+                                ) : (
+                                  adminsForSelectedGroup.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>{a.name} ({roleLabels[a.role]})</SelectItem>
+                                  ))
+                                )}
+                              </SelectContent>
+                            </Select>
+                            {form.group && adminsForSelectedGroup.length === 0 && (
+                              <p className="text-[10px] text-destructive">⚠️ এই দলে কোনো অ্যাডমিন নিযুক্ত নেই। আগে অ্যাডমিন ব্যবস্থাপনা থেকে অ্যাডমিন যুক্ত করুন।</p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -284,7 +343,7 @@ const Members = () => {
 
         {/* Group Filter */}
         <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-hide">
-          {groups.map((g) => (
+          {filterTabs.map((g) => (
             <button
               key={g}
               onClick={() => setActiveGroup(g)}
