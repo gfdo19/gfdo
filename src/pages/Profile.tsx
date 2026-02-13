@@ -139,20 +139,31 @@ const Profile = () => {
         </div>
 
         {/* Summary */}
-        <div className="mb-4 grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-            <p className="text-lg font-bold text-primary">{summary?.paidMonthly ?? "—"}</p>
-            <p className="text-[10px] text-muted-foreground">মাস পরিশোধিত</p>
-          </div>
-          <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-            <p className="text-lg font-bold text-destructive">{summary ? summary.totalMonthly - summary.paidMonthly : "—"}</p>
-            <p className="text-[10px] text-muted-foreground">মাস বাকি</p>
-          </div>
-          <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-            <p className="text-lg font-bold text-foreground">৳{summary?.grandTotal?.toLocaleString("bn-BD") ?? "—"}</p>
-            <p className="text-[10px] text-muted-foreground">মোট জমা</p>
-          </div>
-        </div>
+         <div className="mb-4 grid grid-cols-2 gap-3">
+           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+             <p className="text-lg font-bold text-primary">{summary?.paidMonthly ?? "—"}</p>
+             <p className="text-[10px] text-muted-foreground">মাস পরিশোধিত</p>
+           </div>
+           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+             <p className="text-lg font-bold text-destructive">{summary ? summary.totalMonthly - summary.paidMonthly : "—"}</p>
+             <p className="text-[10px] text-muted-foreground">মাস বাকি</p>
+           </div>
+         </div>
+         
+         <div className="mb-4 grid grid-cols-3 gap-3">
+           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+             <p className="text-lg font-bold text-foreground">৳{summary?.grandTotal?.toLocaleString("bn-BD") ?? "—"}</p>
+             <p className="text-[10px] text-muted-foreground">মোট জমা</p>
+           </div>
+           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+             <p className="text-lg font-bold text-success">৳{annualDues.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString("bn-BD")}</p>
+             <p className="text-[10px] text-muted-foreground">এককালীন জমা</p>
+           </div>
+           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+             <p className="text-lg font-bold text-accent">৳{specialDues.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString("bn-BD")}</p>
+             <p className="text-[10px] text-muted-foreground">বিশেষ চাঁদা</p>
+           </div>
+         </div>
 
         {/* Tabs */}
         <div className="mb-3 flex gap-2">
