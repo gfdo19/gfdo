@@ -1,13 +1,10 @@
 import { useState } from "react";
 import {
-  Calendar, CheckCircle2, XCircle, Clock, Plus, Loader2, Save,
-  Image, Hash, User, ChevronDown, ChevronUp, AlertCircle, History
+  Calendar, CheckCircle2, XCircle, Clock,
+  Image, Hash, ChevronDown, ChevronUp, AlertCircle, History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { SpecialDue, SpecialDuePayment, SpecialDueDefinition } from "@/lib/types";
+import type { SpecialDue, SpecialDueDefinition } from "@/lib/types";
 
 interface SpecialDuesCardProps {
   specialDues: SpecialDue[];
@@ -29,12 +26,6 @@ const SpecialDuesCard = ({
   onAddPayment, onImageView
 }: SpecialDuesCardProps) => {
   const [expandedDue, setExpandedDue] = useState<string | null>(null);
-  const [showPayDialog, setShowPayDialog] = useState<string | null>(null);
-  const [payAmount, setPayAmount] = useState("");
-  const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
-  const [payReceiptNo, setPayReceiptNo] = useState("");
-  const [payReceiptUrl, setPayReceiptUrl] = useState("");
-  const [paying, setPaying] = useState(false);
 
   // Build card data from definitions
   const dueCards = definitions.map(def => {
@@ -56,25 +47,7 @@ const SpecialDuesCard = ({
   const totalAllDue = definitions.reduce((s, d) => s + d.amount, 0);
   const totalUnpaid = Math.max(0, totalAllDue - totalAllPaid);
 
-  const handlePaySubmit = async (title: string) => {
-    if (!onAddPayment) return;
-    setPaying(true);
-    try {
-      await onAddPayment(title, {
-        amount: Number(payAmount),
-        paidDate: payDate,
-        receiver: "",
-        receiptNumber: payReceiptNo,
-        receiptUrl: payReceiptUrl,
-      });
-      setShowPayDialog(null);
-      setPayAmount("");
-      setPayReceiptNo("");
-      setPayReceiptUrl("");
-    } finally {
-      setPaying(false);
-    }
-  };
+  
 
   if (definitions.length === 0) {
     return (
@@ -145,24 +118,7 @@ const SpecialDuesCard = ({
                   </div>
                 </div>
 
-                {/* Action buttons */}
                 <div className="flex gap-2 mt-2">
-                  {isAdmin && !isFullPaid && (
-                    <Button
-                      size="sm"
-                      className="flex-1 h-7 text-[10px]"
-                      onClick={() => {
-                        setShowPayDialog(card.title);
-                        setPayAmount("");
-                        setPayDate(new Date().toISOString().split("T")[0]);
-                        setPayReceiptNo("");
-                        setPayReceiptUrl("");
-                      }}
-                    >
-                      <Plus className="h-3 w-3 mr-1" />
-                      জমা দিন
-                    </Button>
-                  )}
                   {card.payments.length > 0 && (
                     <Button
                       size="sm"
@@ -223,42 +179,6 @@ const SpecialDuesCard = ({
         })}
       </div>
 
-      {/* Payment Dialog */}
-      {showPayDialog && (
-        <Dialog open={!!showPayDialog} onOpenChange={() => setShowPayDialog(null)}>
-          <DialogContent className="max-w-xs">
-            <DialogHeader>
-              <DialogTitle className="text-sm">বিশেষ চাঁদা জমা দিন - {showPayDialog}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label className="text-xs">পরিমাণ (৳) *</Label>
-                <Input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="টাকার পরিমাণ" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">তারিখ *</Label>
-                <Input type="date" value={payDate} onChange={e => setPayDate(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">রিসিপ্ট নম্বর</Label>
-                <Input value={payReceiptNo} onChange={e => setPayReceiptNo(e.target.value)} placeholder="যেমন: R-001" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">রিসিপ্ট ছবি URL</Label>
-                <Input value={payReceiptUrl} onChange={e => setPayReceiptUrl(e.target.value)} placeholder="Google Drive ছবির লিংক" />
-              </div>
-              <Button
-                className="w-full"
-                disabled={paying || !payAmount}
-                onClick={() => handlePaySubmit(showPayDialog)}
-              >
-                {paying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                {paying ? "সংরক্ষণ হচ্ছে..." : "পেমেন্ট সংরক্ষণ করুন"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 };

@@ -1,12 +1,9 @@
 import { useState } from "react";
 import {
-  Calendar, CheckCircle2, XCircle, Clock, Plus, Loader2, Save,
-  Image, Hash, User, ChevronDown, ChevronUp, Banknote, ArrowDown, History
+  Calendar, CheckCircle2, XCircle, Clock,
+  Image, Hash, User, ChevronDown, ChevronUp, Banknote, History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AnnualDue, AnnualDuePayment, Group } from "@/lib/types";
 
 interface AnnualDuesCardProps {
@@ -40,12 +37,7 @@ const AnnualDuesCard = ({
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [showPayDialog, setShowPayDialog] = useState(false);
-  const [payAmount, setPayAmount] = useState("");
-  const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
-  const [payReceiptNo, setPayReceiptNo] = useState("");
-  const [payReceiptUrl, setPayReceiptUrl] = useState("");
-  const [paying, setPaying] = useState(false);
+  
 
   // Generate years from first full year to current (and beyond for advance)
   const years: number[] = [];
@@ -117,28 +109,9 @@ const AnnualDuesCard = ({
     return due?.payments || [];
   };
 
-  const handlePaySubmit = async () => {
-    if (!onAddPayment) return;
-    setPaying(true);
-    try {
-      await onAddPayment({
-        amount: Number(payAmount),
-        paidDate: payDate,
-        receiver: "",
-        receiptNumber: payReceiptNo,
-        receiptUrl: payReceiptUrl,
-      });
-      setShowPayDialog(false);
-      setPayAmount("");
-      setPayReceiptNo("");
-      setPayReceiptUrl("");
-    } finally {
-      setPaying(false);
-    }
-  };
+  
 
   return (
-    <>
       <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
         {/* Header with Summary */}
         <div className="p-3 border-b border-border/50">
@@ -173,24 +146,6 @@ const AnnualDuesCard = ({
             <p className="text-[10px] text-success font-medium mt-1">
               ✓ {paidUpToYear} সাল পর্যন্ত সম্পূর্ণ পরিশোধিত
             </p>
-          )}
-
-          {/* Payment Button at Top */}
-          {isAdmin && (
-            <Button
-              size="sm"
-              className="w-full mt-2.5 h-9 text-xs font-semibold"
-              onClick={() => {
-                setShowPayDialog(true);
-                setPayAmount("");
-                setPayDate(new Date().toISOString().split("T")[0]);
-                setPayReceiptNo("");
-                setPayReceiptUrl("");
-              }}
-            >
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              এককালীন চাঁদা জমা দিন
-            </Button>
           )}
 
           {/* History Toggle */}
@@ -360,63 +315,6 @@ const AnnualDuesCard = ({
           <p className="text-xs text-muted-foreground text-center py-6">কোনো রেকর্ড নেই</p>
         )}
       </div>
-
-      {/* Payment Dialog */}
-      {showPayDialog && (
-        <Dialog open={showPayDialog} onOpenChange={() => setShowPayDialog(false)}>
-          <DialogContent className="max-w-xs">
-            <DialogHeader>
-              <DialogTitle className="text-sm">এককালীন চাঁদা জমা দিন</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              {/* Current Status */}
-              <div className="rounded-lg bg-secondary/30 p-2.5">
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div>
-                    <p className="text-[10px] text-muted-foreground">মোট জমা</p>
-                    <p className="text-xs font-bold text-success">৳{totalAllPaid.toLocaleString("bn-BD")}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
-                    <p className="text-xs font-bold text-destructive">৳{totalUnpaid.toLocaleString("bn-BD")}</p>
-                  </div>
-                </div>
-                {paidUpToYear && (
-                  <p className="text-[10px] text-success text-center mt-1.5 font-medium">
-                    ✓ {paidUpToYear} সাল পর্যন্ত পরিশোধিত
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs">পরিমাণ (৳) *</Label>
-                <Input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="টাকার পরিমাণ" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">তারিখ *</Label>
-                <Input type="date" value={payDate} onChange={e => setPayDate(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">রিসিপ্ট নম্বর</Label>
-                <Input value={payReceiptNo} onChange={e => setPayReceiptNo(e.target.value)} placeholder="যেমন: R-001" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">রিসিপ্ট ছবি URL</Label>
-                <Input value={payReceiptUrl} onChange={e => setPayReceiptUrl(e.target.value)} placeholder="Google Drive ছবির লিংক" />
-              </div>
-              <Button
-                className="w-full"
-                disabled={paying || !payAmount}
-                onClick={handlePaySubmit}
-              >
-                {paying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                {paying ? "সংরক্ষণ হচ্ছে..." : "পেমেন্ট সংরক্ষণ করুন"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
   );
 };
 
