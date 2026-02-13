@@ -1,4 +1,4 @@
-import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group } from "./types";
+import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group, Notification } from "./types";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || "";
@@ -191,3 +191,25 @@ export const getFinanceSummary = (): Promise<{
     type: "income" | "expense" | "transfer" | "investment";
   }>;
 }> => apiCall("getFinanceSummary");
+
+// ===== Notifications =====
+export const getNotifications = (): Promise<Notification[]> =>
+  apiCall<Notification[]>("getNotifications");
+
+export const sendNotification = (notification: {
+  title: string;
+  message: string;
+  target: string;
+  createdBy: string;
+  createdByName: string;
+}): Promise<Notification> =>
+  apiCall<Notification>("sendNotification", { notification });
+
+export const markNotificationRead = (notificationId: string, memberId: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("markNotificationRead", { notificationId, memberId });
+
+export const dismissNotification = (notificationId: string, memberId: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("dismissNotification", { notificationId, memberId });
+
+export const deleteNotification = (notificationId: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deleteNotification", { notificationId });

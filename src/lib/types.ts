@@ -129,6 +129,20 @@ export interface AppSettings {
   orgDescription: string;
 }
 
+export type NotificationTarget = "all" | "administrators" | "admins" | "members";
+
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  target: NotificationTarget;
+  createdBy: string; // member ID of creator
+  createdByName: string;
+  createdAt: string;
+  readBy: string; // comma-separated member IDs who read it
+  dismissedBy: string; // comma-separated member IDs who dismissed/deleted it
+}
+
 export interface LoginResult {
   success: boolean;
   member?: Member;

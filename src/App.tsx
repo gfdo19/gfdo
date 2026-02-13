@@ -15,6 +15,7 @@ import Finances from "./pages/Finances";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import SpecialDuesManagement from "./pages/SpecialDuesManagement";
+import Notifications from "./pages/Notifications";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -38,6 +39,7 @@ const App = () => (
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/special-dues-management" element={<SpecialDuesManagement />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

@@ -2,7 +2,7 @@ import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCirc
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, isConfigured } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured } from "@/lib/googleSheets";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
@@ -68,6 +68,25 @@ const Dashboard = () => {
     enabled: configured && !!user && !isAdministrator,
   });
 
+  const { data: notifications = [] } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: getNotifications,
+    enabled: configured,
+  });
+
+  // Calculate unread notification count for current user
+  const unreadNotificationCount = notifications.filter(n => {
+    if (!user) return false;
+    const dismissedList = (n.dismissedBy || "").split(",").map(s => s.trim()).filter(Boolean);
+    if (dismissedList.includes(user.id)) return false;
+    if (n.target === "all") { /* ok */ }
+    else if (n.target === "administrators" && user.role !== "administrator") return false;
+    else if (n.target === "admins" && user.role !== "admin" && user.role !== "administrator") return false;
+    else if (n.target === "members" && user.role !== "member") return false;
+    const readList = (n.readBy || "").split(",").map(s => s.trim()).filter(Boolean);
+    return !readList.includes(user.id);
+  }).length;
+
   const handleOpenSettings = () => navigate("/settings");
   const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
   const groups = [...new Set(members.map((m) => m.group).filter(Boolean))];
@@ -89,6 +108,8 @@ const Dashboard = () => {
         <PageHeader
           title={`স্বাগতম, ${user?.name || "সদস্য"}`}
           subtitle="আপনার সমিতি হিসাব"
+          showNotification
+          notificationCount={unreadNotificationCount}
         />
 
         <div className="mx-auto max-w-lg px-4 -mt-3">
@@ -282,7 +303,7 @@ const Dashboard = () => {
         title="সমিতি ড্যাশবোর্ড"
         subtitle="Gudighata Friends Development Organization (GFDO)"
         showNotification
-        notificationCount={3}
+        notificationCount={unreadNotificationCount}
       />
 
       <div className="mx-auto max-w-lg px-4 -mt-3">

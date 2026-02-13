@@ -50,6 +50,7 @@ function initSheets() {
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
   getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
   getOrCreateSheet("settings", ["key", "value"]);
+  getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -404,6 +405,11 @@ function doPost(e) {
       case "getSpecialDueDefinitions": result = sheetToArray("special_due_definitions"); break;
       case "addSpecialDueDefinition": result = handleAddSpecialDueDefinition(body.definition); break;
       case "deleteSpecialDueDefinition": result = handleDeleteRow("special_due_definitions", body.id); break;
+      case "getNotifications": result = sheetToArray("notifications"); break;
+      case "sendNotification": result = handleSendNotification(body.notification); break;
+      case "markNotificationRead": result = handleMarkNotificationRead(body.notificationId, body.memberId); break;
+      case "dismissNotification": result = handleDismissNotification(body.notificationId, body.memberId); break;
+      case "deleteNotification": result = handleDeleteRow("notifications", body.notificationId); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -965,4 +971,70 @@ function handleAddSpecialDueDefinition(definition) {
   var row = headers.map(function(h) { return newDef[h] !== undefined ? newDef[h] : ""; });
   sheet.appendRow(row);
   return newDef;
+}
+
+// ===== নোটিফিকেশন পাঠানো =====
+function handleSendNotification(notification) {
+  var sheet = getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var newNotification = {
+    id: generateId(),
+    title: notification.title || "",
+    message: notification.message || "",
+    target: notification.target || "all",
+    createdBy: notification.createdBy || "",
+    createdByName: notification.createdByName || "",
+    createdAt: new Date().toISOString().split("T")[0],
+    readBy: "",
+    dismissedBy: ""
+  };
+  var row = headers.map(function(h) { return newNotification[h] !== undefined ? newNotification[h] : ""; });
+  sheet.appendRow(row);
+  return newNotification;
+}
+
+// ===== নোটিফিকেশন পঠিত হিসেবে চিহ্নিত =====
+function handleMarkNotificationRead(notificationId, memberId) {
+  var sheet = getSpreadsheet().getSheetByName("notifications");
+  if (!sheet || sheet.getLastRow() <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  var readByCol = headers.indexOf("readBy");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(notificationId)) {
+      var readBy = String(data[i][readByCol] || "");
+      var readList = readBy.split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+      if (readList.indexOf(memberId) === -1) {
+        readList.push(memberId);
+        sheet.getRange(i + 2, readByCol + 1).setValue(readList.join(","));
+      }
+      return { success: true };
+    }
+  }
+  throw new Error("নোটিফিকেশন পাওয়া যায়নি");
+}
+
+// ===== নোটিফিকেশন ব্যক্তিগতভাবে সরানো/ডিসমিস =====
+function handleDismissNotification(notificationId, memberId) {
+  var sheet = getSpreadsheet().getSheetByName("notifications");
+  if (!sheet || sheet.getLastRow() <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  var dismissedByCol = headers.indexOf("dismissedBy");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(notificationId)) {
+      var dismissedBy = String(data[i][dismissedByCol] || "");
+      var dismissedList = dismissedBy.split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+      if (dismissedList.indexOf(memberId) === -1) {
+        dismissedList.push(memberId);
+        sheet.getRange(i + 2, dismissedByCol + 1).setValue(dismissedList.join(","));
+      }
+      return { success: true };
+    }
+  }
+  throw new Error("নোটিফিকেশন পাওয়া যায়নি");
 }
