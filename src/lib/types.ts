@@ -100,6 +100,7 @@ export interface Group {
   name: string;
   startDate: string;
   description: string;
+  annualDueAmount: number; // প্রতি বছর এককালীন চাঁদার পরিমাণ
   createdAt: string;
 }
 
