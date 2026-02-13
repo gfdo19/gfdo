@@ -52,7 +52,7 @@ function initSheets() {
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
-  getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "createdAt"]);
+   getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -440,9 +440,10 @@ function doPost(e) {
       case "getPaymentRecords": result = handleGetPaymentRecords(body.memberId); break;
       case "addPaymentRecord": result = handleAddPaymentRecord(body.record); break;
       case "deletePaymentRecord": result = handleDeletePaymentRecord(body.id); break;
-      case "getBankTransactions": result = sheetToArray("bank_transactions"); break;
-      case "addBankTransaction": result = handleAddBankTransaction(body.transaction); break;
-      case "deleteBankTransaction": result = handleDeleteRow("bank_transactions", body.id); break;
+       case "getBankTransactions": result = sheetToArray("bank_transactions"); break;
+       case "addBankTransaction": result = handleAddBankTransaction(body.transaction); break;
+       case "approveBankTransaction": result = handleApproveBankTransaction(body.id); break;
+       case "deleteBankTransaction": result = handleDeleteRow("bank_transactions", body.id); break;
       case "getDashboardSummary": result = handleDashboardSummary(); break;
       default: throw new Error("Unknown action: " + action);
     }
@@ -954,7 +955,7 @@ function handleDashboardSummary() {
 
 // ===== ব্যাংক লেনদেন =====
 function handleAddBankTransaction(txn) {
-  var sheet = getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "createdAt"]);
+  var sheet = getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"]);
   var id = generateId();
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var data = {
@@ -968,11 +969,17 @@ function handleAddBankTransaction(txn) {
     accountInfo: txn.accountInfo || "",
     recordedBy: txn.recordedBy || "",
     adminId: txn.adminId || "",
+    status: "pending",
     createdAt: new Date().toISOString()
   };
   var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
   sheet.appendRow(row);
   return data;
+}
+
+// ===== ব্যাংক লেনদেন অনুমোদন করুন =====
+function handleApproveBankTransaction(id) {
+  return handleUpdateRow("bank_transactions", id, { status: "confirmed" });
 }
 
 // ===== ফাইল আপলোড - Google Drive এ সংরক্ষণ =====

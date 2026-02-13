@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X } from "lucide-react";
+import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords } from "@/lib/googleSheets";
+import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction } from "@/lib/googleSheets";
 import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
@@ -162,6 +162,17 @@ const Finances = () => {
       setDeleteId(null);
     },
     onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "মুছে ফেলা যায়নি", variant: "destructive" }),
+  });
+
+  const approveBankMutation = useMutation({
+    mutationFn: (id: string) => approveBankTransaction(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["bankTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      toast({ title: "সফল!", description: "ব্যাংক লেনদেন অনুমোদিত হয়েছে" });
+    },
+    onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "অনুমোদন ব্যর্থ হয়েছে", variant: "destructive" }),
   });
 
   const f = finance || { totalBalance: 0, cashInHand: 0, bankBalance: 0, totalIncome: 0, totalExpense: 0, totalInvestment: 0, totalReturn: 0, recentTransactions: [] };
@@ -427,6 +438,63 @@ const Finances = () => {
                       </div>
                     </DialogContent>
                   </Dialog>
+                )}
+
+                {/* Pending Approvals - Only for Administrator */}
+                {!isAdminOnly && bankTransactions.filter(t => t.status === "pending").length > 0 && (
+                  <div className="rounded-xl bg-destructive/5 border border-destructive/20 p-4">
+                    <h3 className="text-sm font-semibold text-destructive mb-3 flex items-center gap-2">
+                      <Landmark className="h-4 w-4" />
+                      অপেক্ষমান অনুমোদন ({bankTransactions.filter(t => t.status === "pending").length})
+                    </h3>
+                    <div className="space-y-2">
+                      {bankTransactions.filter(t => t.status === "pending").map((txn) => {
+                        const adminName = members.find(m => m.id === txn.adminId)?.name || txn.recordedBy || "অজানা";
+                        return (
+                          <div key={txn.id} className="rounded-lg bg-destructive/10 px-3 py-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-destructive/20 text-destructive">
+                                    {txn.type === "deposit" ? "জমা" : "উত্তোলন"}
+                                  </span>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-warning/20 text-warning">
+                                    অপেক্ষমান
+                                  </span>
+                                </div>
+                                <p className="text-sm font-semibold text-foreground">{adminName}</p>
+                                <p className="text-[11px] text-muted-foreground">{txn.bankName} • {txn.date}</p>
+                              </div>
+                              <div className="text-right flex-shrink-0">
+                                <p className="text-sm font-bold text-destructive">{formatTaka(Number(txn.amount) || 0)}</p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 mt-2">
+                              <Button
+                                onClick={() => approveBankMutation.mutate(txn.id)}
+                                disabled={approveBankMutation.isPending}
+                                size="sm"
+                                className="flex-1 h-8 text-xs"
+                                variant="default"
+                              >
+                                {approveBankMutation.isPending ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                অনুমোদন
+                              </Button>
+                              <Button
+                                onClick={() => setDeleteId(txn.id)}
+                                size="sm"
+                                variant="ghost"
+                                className="flex-1 h-8 text-xs text-destructive hover:bg-destructive/10"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                মুছুন
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
 
                 {/* Bank Transaction List */}
