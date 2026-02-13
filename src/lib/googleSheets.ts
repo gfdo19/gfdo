@@ -1,0 +1,124 @@
+import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, AppSettings, LoginResult } from "./types";
+
+// ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
+const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || "";
+
+export const setScriptUrl = (url: string) => {
+  localStorage.setItem("APPS_SCRIPT_URL", url);
+};
+
+export const getScriptUrl = () => {
+  return localStorage.getItem("APPS_SCRIPT_URL") || "";
+};
+
+export const isConfigured = () => {
+  return !!getScriptUrl();
+};
+
+// Generic fetch helper
+async function apiCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
+  const url = getScriptUrl();
+  if (!url) {
+    throw new Error("Google Apps Script URL সেট করা হয়নি। সেটিংস থেকে সেট করুন।");
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ action, ...params }),
+    });
+
+    const data = await response.json();
+    if (data.error) {
+      throw new Error(data.error);
+    }
+    return data.result as T;
+  } catch (error) {
+    if (error instanceof Error) throw error;
+    throw new Error("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+  }
+}
+
+// ===== Authentication =====
+export const login = (username: string, password: string): Promise<LoginResult> =>
+  apiCall<LoginResult>("login", { username, password });
+
+// ===== Members =====
+export const getMembers = (): Promise<Member[]> =>
+  apiCall<Member[]>("getMembers");
+
+export const getMember = (id: string): Promise<Member> =>
+  apiCall<Member>("getMember", { id });
+
+export const addMember = (member: Omit<Member, "id">): Promise<Member> =>
+  apiCall<Member>("addMember", { member });
+
+export const updateMember = (id: string, member: Partial<Member>): Promise<Member> =>
+  apiCall<Member>("updateMember", { id, member });
+
+// ===== Monthly Dues =====
+export const getMonthlyDues = (memberId?: string): Promise<MonthlyDue[]> =>
+  apiCall<MonthlyDue[]>("getMonthlyDues", { memberId });
+
+export const addMonthlyDue = (due: Omit<MonthlyDue, "id">): Promise<MonthlyDue> =>
+  apiCall<MonthlyDue>("addMonthlyDue", { due });
+
+export const updateMonthlyDue = (id: string, due: Partial<MonthlyDue>): Promise<MonthlyDue> =>
+  apiCall<MonthlyDue>("updateMonthlyDue", { id, due });
+
+// ===== Annual Dues =====
+export const getAnnualDues = (memberId?: string): Promise<AnnualDue[]> =>
+  apiCall<AnnualDue[]>("getAnnualDues", { memberId });
+
+export const addAnnualDue = (due: Omit<AnnualDue, "id">): Promise<AnnualDue> =>
+  apiCall<AnnualDue>("addAnnualDue", { due });
+
+export const updateAnnualDue = (id: string, due: Partial<AnnualDue>): Promise<AnnualDue> =>
+  apiCall<AnnualDue>("updateAnnualDue", { id, due });
+
+// ===== Special Dues =====
+export const getSpecialDues = (memberId?: string): Promise<SpecialDue[]> =>
+  apiCall<SpecialDue[]>("getSpecialDues", { memberId });
+
+export const addSpecialDue = (due: Omit<SpecialDue, "id">): Promise<SpecialDue> =>
+  apiCall<SpecialDue>("addSpecialDue", { due });
+
+export const updateSpecialDue = (id: string, due: Partial<SpecialDue>): Promise<SpecialDue> =>
+  apiCall<SpecialDue>("updateSpecialDue", { id, due });
+
+// ===== Expenses =====
+export const getExpenses = (): Promise<Expense[]> =>
+  apiCall<Expense[]>("getExpenses");
+
+export const addExpense = (expense: Omit<Expense, "id">): Promise<Expense> =>
+  apiCall<Expense>("addExpense", { expense });
+
+// ===== Settings =====
+export const getSettings = (): Promise<AppSettings> =>
+  apiCall<AppSettings>("getSettings");
+
+// ===== Summary =====
+export const getMemberSummary = (memberId: string): Promise<{
+  totalMonthly: number;
+  paidMonthly: number;
+  totalAnnual: number;
+  totalSpecial: number;
+  grandTotal: number;
+}> => apiCall("getMemberSummary", { memberId });
+
+// ===== Finance Summary =====
+export const getFinanceSummary = (): Promise<{
+  totalBalance: number;
+  cashInHand: number;
+  bankBalance: number;
+  totalIncome: number;
+  totalExpense: number;
+  recentTransactions: Array<{
+    id: string;
+    desc: string;
+    amount: string;
+    date: string;
+    type: "income" | "expense" | "transfer";
+  }>;
+}> => apiCall("getFinanceSummary");

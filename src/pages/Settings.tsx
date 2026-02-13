@@ -1,0 +1,108 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { getScriptUrl, setScriptUrl } from "@/lib/googleSheets";
+import { toast } from "sonner";
+
+const Settings = () => {
+  const navigate = useNavigate();
+  const [url, setUrl] = useState(getScriptUrl());
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = () => {
+    if (!url.trim()) {
+      toast.error("Apps Script URL দিন");
+      return;
+    }
+    setScriptUrl(url.trim());
+    setSaved(true);
+    toast.success("সংযোগ সেভ হয়েছে!");
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="gradient-primary px-4 pb-8 pt-12">
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <button onClick={() => navigate(-1)} className="text-primary-foreground/80 hover:text-primary-foreground">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h1 className="text-xl font-bold text-primary-foreground">সেটিংস</h1>
+            <p className="text-sm text-primary-foreground/70">Google Sheets সংযোগ</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-lg px-4 -mt-3">
+        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <Link className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Google Apps Script URL</h2>
+              <p className="text-xs text-muted-foreground">আপনার ডিপ্লয় করা Web App URL পেস্ট করুন</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="script-url">Web App URL</Label>
+              <Input
+                id="script-url"
+                placeholder="https://script.google.com/macros/s/..."
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                className="h-11 text-sm"
+              />
+            </div>
+
+            <Button onClick={handleSave} className="w-full h-11 font-semibold" disabled={saved}>
+              {saved ? (
+                <><CheckCircle2 className="h-4 w-4 mr-2" /> সেভ হয়েছে</>
+              ) : (
+                <><Save className="h-4 w-4 mr-2" /> সংযোগ সেভ করুন</>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* Setup Guide */}
+        <div className="mt-4 rounded-xl bg-card p-5 shadow-sm border border-border/50">
+          <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+            <SettingsIcon className="h-4 w-4 text-primary" />
+            সেটআপ গাইড
+          </h3>
+          <ol className="space-y-2 text-xs text-muted-foreground leading-relaxed">
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span>
+              <span><a href="https://sheets.google.com" target="_blank" rel="noreferrer" className="text-primary underline">Google Sheets</a> এ একটি নতুন স্প্রেডশিট তৈরি করুন</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span>
+              <span>Extensions → Apps Script এ যান</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span>
+              <span>নিচের কোড কপি করে Apps Script এ পেস্ট করুন</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span>
+              <span>Deploy → New deployment → Web app → Anyone can access → Deploy</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span>
+              <span>Web App URL কপি করে উপরে পেস্ট করুন</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Settings;

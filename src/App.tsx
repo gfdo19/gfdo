@@ -9,6 +9,7 @@ import Members from "./pages/Members";
 import Payments from "./pages/Payments";
 import Finances from "./pages/Finances";
 import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/payments" element={<Payments />} />
           <Route path="/finances" element={<Finances />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
