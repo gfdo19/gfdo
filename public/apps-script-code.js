@@ -695,8 +695,22 @@ function handleAddAnnualDuePayment(dueId, payment) {
       var existingPayments = [];
       if (paymentsCol !== -1 && data[i][paymentsCol]) {
         try {
-          existingPayments = JSON.parse(String(data[i][paymentsCol]));
+          var parsed = JSON.parse(String(data[i][paymentsCol]));
+          if (Array.isArray(parsed)) existingPayments = parsed;
         } catch(e) { existingPayments = []; }
+      }
+      
+      // পুরনো amount থাকলে কিন্তু payments খালি থাকলে, লেগাসি পেমেন্ট এন্ট্রি তৈরি
+      var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
+      if (existingPayments.length === 0 && existingAmount > 0) {
+        existingPayments.push({
+          id: generateId(),
+          amount: existingAmount,
+          paidDate: data[i][headers.indexOf("paidDate")] || "",
+          receiver: data[i][headers.indexOf("receiver")] || "",
+          receiptNumber: "",
+          receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
+        });
       }
       
       // Add new payment
@@ -942,7 +956,23 @@ function handleAddSpecialDuePayment(dueId, payment) {
     if (String(data[i][idCol]) === String(dueId)) {
       var existingPayments = [];
       if (paymentsCol !== -1 && data[i][paymentsCol]) {
-        try { existingPayments = JSON.parse(String(data[i][paymentsCol])); } catch(e) {}
+        try { 
+          var parsed = JSON.parse(String(data[i][paymentsCol]));
+          if (Array.isArray(parsed)) existingPayments = parsed;
+        } catch(e) {}
+      }
+      
+      // পুরনো amount থাকলে কিন্তু payments খালি থাকলে, লেগাসি পেমেন্ট এন্ট্রি তৈরি
+      var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
+      if (existingPayments.length === 0 && existingAmount > 0) {
+        existingPayments.push({
+          id: generateId(),
+          amount: existingAmount,
+          paidDate: data[i][headers.indexOf("paidDate")] || "",
+          receiver: data[i][headers.indexOf("receiver")] || "",
+          receiptNumber: "",
+          receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
+        });
       }
       
       var newPayment = {
