@@ -1,16 +1,33 @@
 // Data types matching Google Sheets structure
 
-export interface Member {
-  id: string;
+export type UserRole = "administrator" | "admin" | "member";
+
+export interface NomineeInfo {
   name: string;
   phone: string;
+  nidCard: string; // URL to NID image in Google Drive
+  relationship: string;
+}
+
+export interface Member {
+  id: string;
+  memberId: string; // Unique 4-digit ID like "0001", "0002"
+  name: string;
+  phone: string;
+  email: string;
+  photo: string; // URL to photo in Google Drive
+  nidCard: string; // URL to NID image in Google Drive
+  dateOfBirth: string;
   group: string;
+  assignedAdmin: string; // ID of the admin this member is under
+  nominee: NomineeInfo;
   username: string;
   password: string;
-  role: "admin" | "member";
+  role: UserRole;
   avatar: string;
   joinDate: string;
   active: boolean;
+  agreementPaper: string; // URL to agreement paper image (for admin role)
 }
 
 export interface MonthlyDue {

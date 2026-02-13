@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Search, Plus, Phone, ChevronRight, Loader2, X } from "lucide-react";
+import { Search, Plus, Phone, ChevronRight, Loader2, User, Shield, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMembers, addMember, isConfigured } from "@/lib/googleSheets";
-import { isAdmin } from "@/lib/auth";
+import { isAdmin, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import type { Member } from "@/lib/types";
+import type { Member, UserRole } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import {
@@ -17,21 +17,64 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-const mockMembers = [
-  { id: "1", name: "রহিম উদ্দিন", phone: "০১৭১১-১২৩৪৫৬", group: "দল-১", paid: true, avatar: "র", username: "", password: "", role: "member" as const, joinDate: "", active: true },
-  { id: "2", name: "করিম হোসেন", phone: "০১৮১২-৩৪৫৬৭৮", group: "দল-২", paid: false, avatar: "ক", username: "", password: "", role: "member" as const, joinDate: "", active: true },
+const mockMembers: Member[] = [
+  {
+    id: "1", memberId: "0001", name: "রহিম উদ্দিন", phone: "০১৭১১-১২৩৪৫৬", email: "", photo: "", nidCard: "",
+    dateOfBirth: "", group: "দল-১", assignedAdmin: "", nominee: { name: "", phone: "", nidCard: "", relationship: "" },
+    username: "", password: "", role: "member", avatar: "র", joinDate: "", active: true, agreementPaper: "",
+  },
+  {
+    id: "2", memberId: "0002", name: "করিম হোসেন", phone: "০১৮১২-৩৪৫৬৭৮", email: "", photo: "", nidCard: "",
+    dateOfBirth: "", group: "দল-২", assignedAdmin: "", nominee: { name: "", phone: "", nidCard: "", relationship: "" },
+    username: "", password: "", role: "admin", avatar: "ক", joinDate: "", active: true, agreementPaper: "",
+  },
 ];
+
+const emptyForm = {
+  name: "", phone: "", email: "", dateOfBirth: "", group: "দল-১",
+  username: "", password: "", role: "member" as UserRole,
+  assignedAdmin: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
+};
+
+const roleLabels: Record<UserRole, string> = {
+  administrator: "অ্যাডমিনিস্ট্রেটর",
+  admin: "অ্যাডমিন",
+  member: "সদস্য",
+};
+
+const RoleIcon = ({ role }: { role: UserRole }) => {
+  if (role === "administrator") return <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />;
+  if (role === "admin") return <Shield className="h-3.5 w-3.5 text-primary" />;
+  return <User className="h-3.5 w-3.5 text-muted-foreground" />;
+};
+
+const generateMemberId = (members: Member[]): string => {
+  const maxId = members.reduce((max, m) => {
+    const num = parseInt(m.memberId || "0", 10);
+    return num > max ? num : max;
+  }, 0);
+  return String(maxId + 1).padStart(4, "0");
+};
 
 const Members = () => {
   const [search, setSearch] = useState("");
   const [activeGroup, setActiveGroup] = useState("সব");
   const [showAdd, setShowAdd] = useState(false);
-  const [newMember, setNewMember] = useState({ name: "", phone: "", group: "দল-১", username: "", password: "" });
+  const [form, setForm] = useState(emptyForm);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const configured = isConfigured();
   const admin = isAdmin();
+  const administrator = isAdministrator();
 
   const { data: members = [], isLoading } = useQuery({
     queryKey: ["members"],
@@ -45,7 +88,7 @@ const Members = () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
       toast({ title: "সফল!", description: "নতুন সদস্য যোগ করা হয়েছে" });
       setShowAdd(false);
-      setNewMember({ name: "", phone: "", group: "দল-১", username: "", password: "" });
+      setForm(emptyForm);
     },
     onError: (err) => {
       toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "সদস্য যোগ করা যায়নি", variant: "destructive" });
@@ -55,29 +98,48 @@ const Members = () => {
   const displayMembers = configured ? members : mockMembers;
   const groups = ["সব", ...new Set(displayMembers.map((m) => m.group).filter(Boolean))];
 
+  // Get admin members for assignment dropdown
+  const adminMembers = displayMembers.filter((m) => m.role === "admin" || m.role === "administrator");
+
   const filtered = displayMembers.filter((m) => {
-    const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.phone.includes(search);
+    const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.phone.includes(search) || m.memberId.includes(search);
     const matchGroup = activeGroup === "সব" || m.group === activeGroup;
     return matchSearch && matchGroup;
   });
 
   const handleAddMember = () => {
-    if (!newMember.name || !newMember.phone || !newMember.username || !newMember.password) {
-      toast({ title: "ত্রুটি", description: "সব তথ্য পূরণ করুন", variant: "destructive" });
+    if (!form.name || !form.phone || !form.username || !form.password) {
+      toast({ title: "ত্রুটি", description: "নাম, ফোন, ইউজারনেম ও পাসওয়ার্ড আবশ্যক", variant: "destructive" });
       return;
     }
+    const newMemberId = generateMemberId(displayMembers);
     addMutation.mutate({
-      name: newMember.name,
-      phone: newMember.phone,
-      group: newMember.group,
-      username: newMember.username,
-      password: newMember.password,
-      role: "member",
-      avatar: newMember.name.charAt(0),
+      memberId: newMemberId,
+      name: form.name,
+      phone: form.phone,
+      email: form.email,
+      photo: "",
+      nidCard: "",
+      dateOfBirth: form.dateOfBirth,
+      group: form.group,
+      assignedAdmin: form.assignedAdmin,
+      nominee: {
+        name: form.nomineeName,
+        phone: form.nomineePhone,
+        nidCard: form.nomineeNid,
+        relationship: form.nomineeRelationship,
+      },
+      username: form.username,
+      password: form.password,
+      role: form.role,
+      avatar: form.name.charAt(0),
       joinDate: new Date().toISOString().split("T")[0],
       active: true,
+      agreementPaper: "",
     });
   };
+
+  const updateForm = (key: string, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -89,7 +151,7 @@ const Members = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="সদস্য খুঁজুন..."
+              placeholder="নাম, ফোন বা আইডি দিয়ে খুঁজুন..."
               className="h-10 pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -102,35 +164,117 @@ const Members = () => {
                   <Plus className="h-4 w-4" />
                 </Button>
               </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
+              <DialogContent className="max-w-md p-0">
+                <DialogHeader className="p-4 pb-0">
                   <DialogTitle>নতুন সদস্য যোগ করুন</DialogTitle>
                 </DialogHeader>
-                <div className="space-y-3 pt-2">
-                  <div className="space-y-1.5">
-                    <Label>নাম</Label>
-                    <Input placeholder="সদস্যের পূর্ণ নাম" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} />
+                <ScrollArea className="max-h-[70vh] px-4 pb-4">
+                  <div className="space-y-4 pt-2">
+                    {/* Basic Info */}
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ব্যক্তিগত তথ্য</p>
+                      <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                        <div className="space-y-1">
+                          <Label>নাম *</Label>
+                          <Input placeholder="সদস্যের পূর্ণ নাম" value={form.name} onChange={(e) => updateForm("name", e.target.value)} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label>মোবাইল নম্বর *</Label>
+                            <Input placeholder="০১XXXXXXXXX" value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label>ইমেইল</Label>
+                            <Input placeholder="email@example.com" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label>জন্ম তারিখ</Label>
+                            <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label>দল/গ্রুপ</Label>
+                            <Input placeholder="দল-১" value={form.group} onChange={(e) => updateForm("group", e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Role & Admin Assignment */}
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ভূমিকা ও দায়িত্ব</p>
+                      <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                        <div className="space-y-1">
+                          <Label>ভূমিকা</Label>
+                          <Select value={form.role} onValueChange={(v) => updateForm("role", v)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {administrator && <SelectItem value="administrator">অ্যাডমিনিস্ট্রেটর</SelectItem>}
+                              {administrator && <SelectItem value="admin">অ্যাডমিন</SelectItem>}
+                              <SelectItem value="member">সদস্য</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label>কোন অ্যাডমিনের অধীনে</Label>
+                          <Select value={form.assignedAdmin} onValueChange={(v) => updateForm("assignedAdmin", v)}>
+                            <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
+                            <SelectContent>
+                              {adminMembers.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>{a.name} ({roleLabels[a.role]})</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Nominee */}
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
+                      <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                        <div className="space-y-1">
+                          <Label>নমিনির নাম</Label>
+                          <Input placeholder="নমিনির পূর্ণ নাম" value={form.nomineeName} onChange={(e) => updateForm("nomineeName", e.target.value)} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label>নমিনির ফোন</Label>
+                            <Input placeholder="০১XXXXXXXXX" value={form.nomineePhone} onChange={(e) => updateForm("nomineePhone", e.target.value)} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label>সম্পর্ক</Label>
+                            <Input placeholder="যেমন: স্ত্রী, ভাই" value={form.nomineeRelationship} onChange={(e) => updateForm("nomineeRelationship", e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Login Credentials */}
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">লগইন তথ্য</p>
+                      <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                        <div className="space-y-1">
+                          <Label>ইউজারনেম *</Label>
+                          <Input placeholder="লগইনের জন্য ইউজারনেম" value={form.username} onChange={(e) => updateForm("username", e.target.value)} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label>পাসওয়ার্ড *</Label>
+                          <Input type="password" placeholder="পাসওয়ার্ড" value={form.password} onChange={(e) => updateForm("password", e.target.value)} />
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-muted-foreground text-center">
+                      📸 ছবি, NID কার্ড ও এগ্রিমেন্ট পেপার সদস্যের প্রোফাইলে গিয়ে আপলোড করুন
+                    </p>
+
+                    <Button onClick={handleAddMember} className="w-full h-11" disabled={addMutation.isPending}>
+                      {addMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> যোগ হচ্ছে...</> : "সদস্য যোগ করুন"}
+                    </Button>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>মোবাইল নম্বর</Label>
-                    <Input placeholder="০১XXXXXXXXX" value={newMember.phone} onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>দল/গ্রুপ</Label>
-                    <Input placeholder="দল-১" value={newMember.group} onChange={(e) => setNewMember({ ...newMember, group: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>ইউজারনেম</Label>
-                    <Input placeholder="লগইনের জন্য ইউজারনেম" value={newMember.username} onChange={(e) => setNewMember({ ...newMember, username: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>পাসওয়ার্ড</Label>
-                    <Input type="password" placeholder="পাসওয়ার্ড" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} />
-                  </div>
-                  <Button onClick={handleAddMember} className="w-full h-11" disabled={addMutation.isPending}>
-                    {addMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> যোগ হচ্ছে...</> : "সদস্য যোগ করুন"}
-                  </Button>
-                </div>
+                </ScrollArea>
               </DialogContent>
             </Dialog>
           )}
@@ -172,8 +316,12 @@ const Members = () => {
                 {member.avatar || member.name.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground">{member.name}</p>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-semibold text-foreground">{member.name}</p>
+                  <RoleIcon role={member.role} />
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-mono text-[10px] bg-muted px-1 rounded">#{member.memberId}</span>
                   <Phone className="h-3 w-3" />
                   <span>{member.phone}</span>
                 </div>

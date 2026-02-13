@@ -1,7 +1,7 @@
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getAuth, isAdmin } from "@/lib/auth";
+import { getAuth, isAdmin, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { getScriptUrl, getMembers, getFinanceSummary, isConfigured } from "@/lib/googleSheets";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 const Dashboard = () => {
   const navigate = useNavigate();
   const user = getAuth();
-  const isAdministrator = user?.role === "admin";
+  const isAdministrator = checkAdministrator() || isAdmin();
   const hasScriptUrl = !!getScriptUrl();
   const configured = isConfigured();
 
