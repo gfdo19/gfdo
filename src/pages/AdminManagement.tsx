@@ -206,7 +206,7 @@ const AdminManagement = () => {
     </div>
   );
 
-  const PersonalInfoForm = () => (
+  const personalInfoJsx = (
     <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
       <div className="space-y-1">
         <Label>নাম *</Label>
@@ -229,7 +229,7 @@ const AdminManagement = () => {
     </div>
   );
 
-  const NomineeForm = () => (
+  const nomineeJsx = (
     <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
       <div className="space-y-1">
         <Label>নমিনির নাম</Label>
@@ -351,7 +351,7 @@ const AdminManagement = () => {
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ব্যক্তিগত তথ্য</p>
-                    <PersonalInfoForm />
+                    {personalInfoJsx}
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
@@ -359,7 +359,7 @@ const AdminManagement = () => {
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
-                    <NomineeForm />
+                    {nomineeJsx}
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">অ্যাকাউন্ট তথ্য</p>
@@ -397,7 +397,7 @@ const AdminManagement = () => {
               <div className="space-y-4 pt-2">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ব্যক্তিগত তথ্য</p>
-                  <PersonalInfoForm />
+                  {personalInfoJsx}
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
@@ -405,7 +405,7 @@ const AdminManagement = () => {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
-                  <NomineeForm />
+                  {nomineeJsx}
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" className="flex-1" onClick={() => { setShowEditAdmin(false); setEditingAdmin(null); }}>বাতিল</Button>
