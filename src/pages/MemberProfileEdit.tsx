@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Member } from "@/lib/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import FileUpload from "@/components/FileUpload";
 
 const MemberProfileEdit = () => {
   const { id } = useParams<{ id: string }>();
@@ -157,9 +158,10 @@ const MemberProfileEdit = () => {
         {/* Form */}
         <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in">
           <Tabs defaultValue="personal" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="personal">ব্যক্তিগত</TabsTrigger>
               <TabsTrigger value="nominee">নমিনি</TabsTrigger>
+              <TabsTrigger value="documents">নথিপত্র</TabsTrigger>
             </TabsList>
 
             {/* Personal Info Tab */}
@@ -283,6 +285,55 @@ const MemberProfileEdit = () => {
                   disabled={updateMutation.isPending}
                 />
               </div>
+            </TabsContent>
+
+            {/* Documents Tab */}
+            <TabsContent value="documents" className="space-y-4 mt-4">
+              <FileUpload
+                label="প্রোফাইল ছবি"
+                currentUrl={member.photo}
+                memberId={member.memberId}
+                fileType="photo"
+                disabled={updateMutation.isPending}
+                onUploadComplete={(url) =>
+                  handleInputChange("photo", url)
+                }
+              />
+
+              <FileUpload
+                label="NID কার্ড"
+                currentUrl={member.nidCard}
+                memberId={member.memberId}
+                fileType="nid"
+                disabled={updateMutation.isPending}
+                onUploadComplete={(url) =>
+                  handleInputChange("nidCard", url)
+                }
+              />
+
+              <FileUpload
+                label="নমিনির NID কার্ড"
+                currentUrl={member.nominee?.nidCard}
+                memberId={member.memberId}
+                fileType="nomineeNid"
+                disabled={updateMutation.isPending}
+                onUploadComplete={(url) =>
+                  handleInputChange("nidCard", url, "nominee")
+                }
+              />
+
+              {(member.role === "admin" || member.role === "administrator") && (
+                <FileUpload
+                  label="এগ্রিমেন্ট পেপার"
+                  currentUrl={member.agreementPaper}
+                  memberId={member.memberId}
+                  fileType="agreement"
+                  disabled={updateMutation.isPending}
+                  onUploadComplete={(url) =>
+                    handleInputChange("agreementPaper", url)
+                  }
+                />
+              )}
             </TabsContent>
           </Tabs>
 
