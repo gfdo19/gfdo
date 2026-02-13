@@ -33,7 +33,7 @@ const AnnualDuesCard = ({
   // ভাঙতি বছর স্কিপ - পূর্ণাঙ্গ বছর থেকে শুরু
   const firstFullYear = startMonth === 0 ? startYear : startYear + 1;
   const currentYear = new Date().getFullYear();
-  const annualAmount = groupData?.annualDueAmount || 0;
+  const annualAmount = groupData?.annualDueAmount || 1000; // ডিফল্ট ১০০০ টাকা প্রতি বছর
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
