@@ -458,64 +458,122 @@ function handleUpdateMember(id, updates) {
   var sheet = getSpreadsheet().getSheetByName("members");
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
-  var idCol = headers.indexOf("id");
   
-  var flatUpdates = JSON.parse(JSON.stringify(updates));
-  if (flatUpdates.nominee) {
-    flatUpdates.nomineeName = flatUpdates.nominee.name || "";
-    flatUpdates.nomineePhone = flatUpdates.nominee.phone || "";
-    flatUpdates.nomineeNid = flatUpdates.nominee.nidCard || "";
-    flatUpdates.nomineeRelationship = flatUpdates.nominee.relationship || "";
-    delete flatUpdates.nominee;
-  }
+  var member = null;
+  var rowIndex = -1;
   
   for (var i = 0; i < data.length; i++) {
-    if (data[i][idCol] === id) {
-      headers.forEach(function(h, colIdx) {
-        if (flatUpdates[h] !== undefined) {
-          sheet.getRange(i + 2, colIdx + 1).setValue(flatUpdates[h]);
-        }
-      });
-      return sheetToArray("members").find(function(m) { return m.id === id; });
+    if (data[i][headers.indexOf("id")] === id) {
+      member = data[i];
+      rowIndex = i;
+      break;
     }
   }
-  throw new Error("সদস্য পাওয়া যায়নি");
+  
+  if (!member) throw new Error("সদস্য পাওয়া যায়নি");
+  
+  var oldGroup = member[headers.indexOf("group")];
+  var newGroup = updates.group !== undefined ? updates.group : oldGroup;
+  
+  // আপডেট করুন
+  for (var h in updates) {
+    var colIdx = headers.indexOf(h);
+    if (colIdx !== -1) {
+      sheet.getRange(rowIndex + 2, colIdx + 1).setValue(updates[h]);
+    }
+  }
+  
+  // যদি দল পরিবর্তন হয়েছে, monthly_dues শিট আপডেট করুন
+  if (oldGroup !== newGroup) {
+    updateMonthlyDuesOnGroupChange(id, oldGroup, newGroup);
+  }
+  
+  // মাইগ্রেশন চেক
+  var settingsSheet = getSpreadsheet().getSheetByName("settings");
+  if (!settingsSheet.getRange("B2").getValue()) {
+    migrateMonthlyDuesToColumnBased();
+    settingsSheet.getRange("B2").setValue(true);
+  }
+  
+  return getMember(id);
 }
 
-// ===== জেনেরিক রো যোগ (monthly_dues ছাড়া অন্য শিটের জন্য) =====
-function handleAddRow(sheetName, data) {
-  var sheet = getSpreadsheet().getSheetByName(sheetName);
-  var id = generateId();
-  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var row = headers.map(function(h) {
-    if (h === "id") return id;
-    return data[h] !== undefined ? data[h] : "";
+// দল পরিবর্তনের সময় monthly_dues আপডেট করুন
+function updateMonthlyDuesOnGroupChange(memberId, oldGroup, newGroup) {
+  var memberData = getMember(memberId);
+  var groupsData = sheetToArray("groups");
+  
+  // নতুন দলের স্টার্টডেট খুঁজুন
+  var newGroupData = groupsData.find(function(g) { return g.name === newGroup; });
+  if (!newGroupData) return;
+  
+  var newGroupStartDate = new Date(newGroupData.startDate);
+  var today = new Date();
+  
+  // নতুন দল থেকে শুরু হয়ে আজ পর্যন্ত মাসের জন্য কলাম তৈরি করুন
+  var monthsToAdd = [];
+  var currentMonth = new Date(newGroupStartDate);
+  
+  while (currentMonth <= today) {
+    monthsToAdd.push(currentMonth.toISOString().split("T")[0].substring(0, 7));
+    currentMonth.setMonth(currentMonth.getMonth() + 1);
+  }
+  
+  // monthly_dues শিটে সেই মাসের কলাম যুক্ত করুন
+  var duesSheet = getSpreadsheet().getSheetByName("monthly_dues");
+  var duesHeaders = duesSheet.getRange(1, 1, 1, duesSheet.getLastColumn()).getValues()[0];
+  
+  var memberStartRow = findMemberRowInDues(memberId);
+  if (memberStartRow === -1) {
+    // নতুন সদস্য, 8টি সারি যুক্ত করুন
+    insertMemberInMonthlyDues(memberId, monthsToAdd);
+  } else {
+    // বিদ্যমান সদস্য, মাসের কলাম যুক্ত করুন
+    monthsToAdd.forEach(function(month) {
+      var colIndex = duesHeaders.indexOf(month);
+      if (colIndex === -1) {
+        // কলাম নেই, তৈরি করুন
+        var newColIndex = duesSheet.getLastColumn() + 1;
+        duesSheet.getRange(1, newColIndex).setValue(month);
+      }
+    });
+  }
+}
+
+// member_id দ্বারা সদস্য সারি খুঁজুন
+function findMemberRowInDues(memberId) {
+  var duesSheet = getSpreadsheet().getSheetByName("monthly_dues");
+  var MONTHLY_FIELDS = ["memberId", "id", "month", "amount", "status", "paidDate", "receiver", "receiptUrl"];
+  var data = duesSheet.getRange(1, 1, duesSheet.getLastRow(), duesSheet.getLastColumn()).getValues();
+  
+  for (var i = 0; i < data.length; i++) {
+    if (data[i][0] === memberId) {
+      return i + 1; // 1-indexed row number
+    }
+  }
+  return -1;
+}
+
+// monthly_dues এ নতুন সদস্য যুক্ত করুন
+function insertMemberInMonthlyDues(memberId, months) {
+  var duesSheet = getSpreadsheet().getSheetByName("monthly_dues");
+  var MONTHLY_FIELDS = ["memberId", "id", "month", "amount", "status", "paidDate", "receiver", "receiptUrl"];
+  
+  var nextRow = duesSheet.getLastRow() + 1;
+  var newRowCount = Math.min(8, MONTHLY_FIELDS.length);
+  
+  // 8টি সারি যুক্ত করুন
+  for (var i = 0; i < newRowCount; i++) {
+    duesSheet.getRange(nextRow + i, 1).setValue(memberId);
+    duesSheet.getRange(nextRow + i, 2).setValue(MONTHLY_FIELDS[i]);
+  }
+  
+  // মাসের কলাম যুক্ত করুন
+  var startCol = 3;
+  months.forEach(function(month, idx) {
+    duesSheet.getRange(1, startCol + idx).setValue(month);
   });
-  sheet.appendRow(row);
-  data.id = id;
-  return data;
 }
-
-// ===== জেনেরিক রো আপডেট (monthly_dues ছাড়া অন্য শিটের জন্য) =====
-function handleUpdateRow(sheetName, id, updates) {
-  var sheet = getSpreadsheet().getSheetByName(sheetName);
-  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
-  var idCol = headers.indexOf("id");
-  
-  for (var i = 0; i < data.length; i++) {
-    if (data[i][idCol] === id) {
-      headers.forEach(function(h, colIdx) {
-        if (updates[h] !== undefined) {
-          sheet.getRange(i + 2, colIdx + 1).setValue(updates[h]);
-        }
-      });
-      return sheetToArray(sheetName).find(function(r) { return r.id === id; });
-    }
-  }
-  throw new Error("ডাটা পাওয়া যায়নি");
-}
-
 // ===== মেম্বার ফিল্টার =====
 function filterByMember(sheetName, memberId) {
   if (sheetName === "monthly_dues") {
