@@ -39,7 +39,8 @@ const SpecialDuesCard = ({
   // Build card data from definitions
   const dueCards = definitions.map(def => {
     const due = specialDues.find(d => d.title === def.title);
-    const totalPaid = due?.payments?.reduce((s, p) => s + p.amount, 0) || due?.amount || 0;
+    const payments = Array.isArray(due?.payments) ? due.payments : (typeof due?.payments === 'string' ? (() => { try { return JSON.parse(due.payments); } catch { return []; } })() : []);
+    const totalPaid = payments.reduce((s: number, p: any) => s + Number(p.amount), 0) || due?.amount || 0;
     const remaining = Math.max(0, def.amount - totalPaid);
     const status = totalPaid >= def.amount ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
     return {
@@ -48,7 +49,7 @@ const SpecialDuesCard = ({
       totalPaid,
       remaining,
       status,
-      payments: due?.payments || [],
+      payments,
     };
   });
 
