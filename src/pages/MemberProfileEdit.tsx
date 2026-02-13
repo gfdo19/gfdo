@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMember, updateMember, isConfigured } from "@/lib/googleSheets";
+import { getMember, updateMember, isConfigured, getGroups } from "@/lib/googleSheets";
 import { useToast } from "@/hooks/use-toast";
 import type { Member } from "@/lib/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -50,6 +50,12 @@ const MemberProfileEdit = () => {
     queryKey: ["member", id],
     queryFn: () => getMember(id!),
     enabled: configured && !!id,
+  });
+
+  const { data: groups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured,
   });
 
   const [formData, setFormData] = useState<Partial<Member>>({});
@@ -225,18 +231,27 @@ const MemberProfileEdit = () => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="group" className="text-sm font-medium">
-                  দল/গ্রুপ
-                </Label>
-                <Input
-                  id="group"
-                  value={formData.group || ""}
-                  onChange={(e) => handleInputChange("group", e.target.value)}
-                  className="rounded-lg"
-                  disabled={updateMutation.isPending}
-                />
-              </div>
+               <div className="space-y-2">
+                 <Label htmlFor="group" className="text-sm font-medium">
+                   দল/গ্রুপ *
+                 </Label>
+                 <div className="w-full">
+                   <select
+                     id="group"
+                     value={formData.group || ""}
+                     onChange={(e) => handleInputChange("group", e.target.value)}
+                     className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                     disabled={updateMutation.isPending}
+                   >
+                     <option value="">দল নির্বাচন করুন</option>
+                     {groups.map((g) => (
+                       <option key={g.id} value={g.name}>
+                         {g.name}
+                       </option>
+                     ))}
+                   </select>
+                 </div>
+               </div>
             </TabsContent>
 
             {/* Nominee Info Tab */}

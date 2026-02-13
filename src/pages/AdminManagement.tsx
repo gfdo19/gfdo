@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Shield, ShieldCheck, Plus, Search, Phone, ChevronRight,
-  Users, Eye, Loader2, ToggleLeft, ToggleRight, UserPlus, UserMinus, FolderOpen
+  Users, Eye, Loader2, ToggleLeft, ToggleRight, UserPlus, UserMinus, FolderOpen, Edit, Save
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,8 @@ const AdminManagement = () => {
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [showPromote, setShowPromote] = useState(false);
+  const [showEditAdmin, setShowEditAdmin] = useState(false);
+  const [editingAdmin, setEditingAdmin] = useState<Member | null>(null);
   const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [form, setForm] = useState({
     name: "", phone: "", email: "", dateOfBirth: "",
@@ -168,6 +170,61 @@ const AdminManagement = () => {
     );
   };
 
+  const handleEditAdminOpen = (admin: Member) => {
+    setEditingAdmin(admin);
+    setForm({
+      name: admin.name,
+      phone: admin.phone,
+      email: admin.email,
+      dateOfBirth: admin.dateOfBirth,
+      username: admin.username,
+      password: admin.password,
+      nomineeName: admin.nominee?.name || "",
+      nomineePhone: admin.nominee?.phone || "",
+      nomineeNid: admin.nominee?.nidCard || "",
+      nomineeRelationship: admin.nominee?.relationship || "",
+    });
+    setSelectedGroups(getAdminGroups(admin));
+    setShowEditAdmin(true);
+  };
+
+  const handleSaveEditAdmin = () => {
+    if (!form.name || !form.phone) {
+      toast({ title: "ত্রুটি", description: "নাম ও ফোন আবশ্যক", variant: "destructive" });
+      return;
+    }
+    if (!editingAdmin) return;
+
+    updateMutation.mutate(
+      {
+        id: editingAdmin.id,
+        data: {
+          name: form.name,
+          phone: form.phone,
+          email: form.email,
+          dateOfBirth: form.dateOfBirth,
+          username: form.username,
+          password: form.password,
+          group: selectedGroups.join(", "),
+          nominee: {
+            name: form.nomineeName,
+            phone: form.nomineePhone,
+            nidCard: form.nomineeNid,
+            relationship: form.nomineeRelationship,
+          },
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "সফল!", description: "অ্যাডমিন তথ্য আপডেট হয়েছে" });
+          setShowEditAdmin(false);
+          setEditingAdmin(null);
+          setSelectedGroups([]);
+        },
+      }
+    );
+  };
+
   const updateForm = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }));
 
   if (!administrator) {
@@ -247,6 +304,7 @@ const AdminManagement = () => {
                       )) : (
                         <p className="text-xs text-muted-foreground">কোনো দল তৈরি হয়নি</p>
                       )}
+                    </div>
                     </div>
                   </div>
 
@@ -331,19 +389,19 @@ const AdminManagement = () => {
                   {/* Multi-Group Selection */}
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
-                    <div className="rounded-lg border border-border/50 p-3 space-y-2">
-                      {groups.length > 0 ? groups.map(g => (
-                        <label key={g.id} className="flex items-center gap-2 cursor-pointer">
-                          <Checkbox
-                            checked={selectedGroups.includes(g.name)}
-                            onCheckedChange={() => toggleGroup(g.name)}
-                          />
-                          <span className="text-sm">{g.name}</span>
-                          <Badge variant="secondary" className="text-[9px] ml-auto">{g.startDate}</Badge>
-                        </label>
-                      )) : (
-                        <p className="text-xs text-muted-foreground">আগে দল/সেকশন তৈরি করুন</p>
-                      )}
+                  <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                    {groups.length > 0 ? groups.map(g => (
+                      <label key={g.id} className="flex items-center gap-2 cursor-pointer">
+                        <Checkbox
+                          checked={selectedGroups.includes(g.name)}
+                          onCheckedChange={() => toggleGroup(g.name)}
+                        />
+                        <span className="text-sm">{g.name}</span>
+                        <span className="text-[9px] bg-secondary rounded-full px-2 py-0.5 ml-auto">{g.startDate}</span>
+                      </label>
+                    )) : (
+                      <p className="text-xs text-muted-foreground">আগে দল/সেকশন তৈরি করুন</p>
+                    )}
                       {selectedGroups.length > 0 && (
                         <p className="text-[10px] text-primary mt-1">
                           ✓ {selectedGroups.length}টি দল নির্বাচিত: {selectedGroups.join(", ")}
@@ -366,18 +424,18 @@ const AdminManagement = () => {
                         </div>
                         <div className="space-y-1">
                           <Label>সম্পর্ক</Label>
-                          <Input placeholder="যেমন: স্ত্রী, ভাই" value={form.nomineeRelationship} onChange={(e) => updateForm("nomineeRelationship", e.target.value)} />
+                          <Input placeholder="স্ত্রী/পুত্র..." value={form.nomineeRelationship} onChange={(e) => updateForm("nomineeRelationship", e.target.value)} />
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">লগইন তথ্য</p>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">অ্যাকাউন্ট তথ্য</p>
                     <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
                       <div className="space-y-1">
                         <Label>ইউজারনেম *</Label>
-                        <Input placeholder="লগইনের জন্য ইউজারনেম" value={form.username} onChange={(e) => updateForm("username", e.target.value)} />
+                        <Input placeholder="ইউজারনেম" value={form.username} onChange={(e) => updateForm("username", e.target.value)} />
                       </div>
                       <div className="space-y-1">
                         <Label>পাসওয়ার্ড *</Label>
@@ -386,12 +444,9 @@ const AdminManagement = () => {
                     </div>
                   </div>
 
-                  <p className="text-[10px] text-muted-foreground text-center">
-                    📸 ছবি, NID কার্ড ও এগ্রিমেন্ট পেপার প্রোফাইলে গিয়ে আপলোড করুন
-                  </p>
-
                   <Button onClick={handleAddAdmin} className="w-full h-11" disabled={addMutation.isPending}>
-                    {addMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> যোগ হচ্ছে...</> : "অ্যাডমিন যোগ করুন"}
+                    {addMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                    {addMutation.isPending ? "যোগ করছে..." : "অ্যাডমিন যোগ করুন"}
                   </Button>
                 </div>
               </ScrollArea>
@@ -399,103 +454,147 @@ const AdminManagement = () => {
           </Dialog>
         </div>
 
+        {/* Edit Admin Dialog */}
+        <Dialog open={showEditAdmin} onOpenChange={(v) => { setShowEditAdmin(v); if (!v) { setEditingAdmin(null); setSelectedGroups([]); } }}>
+          <DialogContent className="max-w-md p-0">
+            <DialogHeader className="p-4 pb-0">
+              <DialogTitle className="flex items-center gap-2">
+                <Edit className="h-5 w-5 text-primary" />
+                অ্যাডমিনের তথ্য সম্পাদনা
+              </DialogTitle>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh] px-4 pb-4">
+              <div className="space-y-4 pt-2">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ব্যক্তিগত তথ্য</p>
+                  <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                    <div className="space-y-1">
+                      <Label>নাম *</Label>
+                      <Input placeholder="অ্যাডমিনের পূর্ণ নাম" value={form.name} onChange={(e) => updateForm("name", e.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label>মোবাইল *</Label>
+                        <Input placeholder="০১XXXXXXXXX" value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>ইমেইল</Label>
+                        <Input placeholder="email@example.com" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>জন্ম তারিখ</Label>
+                      <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Multi-Group Selection */}
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
+                  <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                    {groups.length > 0 ? groups.map(g => (
+                      <label key={g.id} className="flex items-center gap-2 cursor-pointer">
+                        <Checkbox
+                          checked={selectedGroups.includes(g.name)}
+                          onCheckedChange={() => toggleGroup(g.name)}
+                        />
+                        <span className="text-sm">{g.name}</span>
+                        <Badge variant="secondary" className="text-[9px] ml-auto">{g.startDate}</Badge>
+                      </label>
+                    )) : (
+                      <p className="text-xs text-muted-foreground">কোনো দল নেই</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
+                  <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                    <div className="space-y-1">
+                      <Label>নমিনির নাম</Label>
+                      <Input placeholder="নমিনির পূর্ণ নাম" value={form.nomineeName} onChange={(e) => updateForm("nomineeName", e.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label>নমিনির ফোন</Label>
+                        <Input placeholder="০১XXXXXXXXX" value={form.nomineePhone} onChange={(e) => updateForm("nomineePhone", e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>সম্পর্ক</Label>
+                        <Input placeholder="স্ত্রী/পুত্র..." value={form.nomineeRelationship} onChange={(e) => updateForm("nomineeRelationship", e.target.value)} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1" onClick={() => { setShowEditAdmin(false); setEditingAdmin(null); }}>বাতিল</Button>
+                  <Button className="flex-1" onClick={handleSaveEditAdmin} disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                    {updateMutation.isPending ? "সংরক্ষণ করছে..." : "সংরক্ষণ করুন"}
+                  </Button>
+                </div>
+              </div>
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
+
         {/* Admin List */}
         {isLoading && (
-          <div className="flex items-center justify-center py-12">
+          <div className="flex justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
         )}
 
-        <div className="space-y-2.5">
-          {filtered.map((admin) => (
-            <div
-              key={admin.id}
-              className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl gradient-primary text-sm font-bold text-primary-foreground">
-                  {admin.avatar || admin.name.charAt(0)}
+        {!isLoading && filtered.length === 0 && (
+          <div className="text-center py-8">
+            <Shield className="h-12 w-12 mx-auto text-muted-foreground/30 mb-2" />
+            <p className="text-xs text-muted-foreground">কোনো অ্যাডমিন পাওয়া যায়নি</p>
+          </div>
+        )}
+
+        {!isLoading && filtered.map(admin => (
+          <div key={admin.id} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 mb-3 animate-fade-in">
+            <div className="flex items-start justify-between mb-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-primary text-sm font-bold text-primary-foreground shrink-0">
+                  {admin.name.charAt(0)}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-foreground truncate">{admin.name}</h3>
-                    <Badge variant="outline" className="text-[9px] font-mono shrink-0">#{admin.memberId}</Badge>
-                  </div>
-                  <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-sm truncate">{admin.name}</h3>
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <span>#{admin.memberId}</span>
+                    <span>•</span>
                     <Phone className="h-3 w-3" />
                     <span>{admin.phone}</span>
                   </div>
-                  <div className="flex items-center gap-3 mt-2 flex-wrap">
-                    <Badge className="text-[9px] bg-primary/10 text-primary border-0">
-                      <Shield className="h-2.5 w-2.5 mr-1" />
-                      অ্যাডমিন
-                    </Badge>
-                    <span className="text-[10px] text-muted-foreground">
-                      <Users className="h-3 w-3 inline mr-0.5" />
-                      {getMemberCount(admin.id)} সদস্য
-                    </span>
-                    <span className={`text-[10px] flex items-center gap-0.5 ${admin.active ? "text-success" : "text-destructive"}`}>
-                      {admin.active ? <ToggleRight className="h-3 w-3" /> : <ToggleLeft className="h-3 w-3" />}
-                      {admin.active ? "সক্রিয়" : "নিষ্ক্রিয়"}
-                    </span>
-                  </div>
-                  {/* Admin's groups */}
                   {admin.group && (
-                    <div className="flex flex-wrap gap-1 mt-2">
+                    <div className="flex flex-wrap gap-1 mt-1.5">
                       {getAdminGroups(admin).map(g => (
-                        <Badge key={g} variant="secondary" className="text-[9px]">
-                          <FolderOpen className="h-2.5 w-2.5 mr-0.5" />
-                          {g}
-                        </Badge>
+                        <Badge key={g} variant="secondary" className="text-[9px]">{g}</Badge>
                       ))}
                     </div>
                   )}
                 </div>
-                <div className="flex flex-col gap-1 shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => navigate(`/members/${admin.id}`)}
-                    title="প্রোফাইল দেখুন"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-destructive hover:text-destructive"
-                    onClick={() => handleDemoteAdmin(admin)}
-                    title="সাধারণ সদস্যে পরিবর্তন"
-                    disabled={updateMutation.isPending}
-                  >
-                    <UserMinus className="h-4 w-4" />
-                  </Button>
-                </div>
               </div>
-
-              {/* Admin's members preview */}
-              {configured && getMemberCount(admin.id) > 0 && (
-                <div className="mt-3 pt-3 border-t border-border/30">
-                  <p className="text-[10px] text-muted-foreground mb-1.5">অধীনস্থ সদস্য:</p>
-                  <div className="flex flex-wrap gap-1">
-                    {allMembers.filter(m => m.assignedAdmin === admin.id && m.role === "member").slice(0, 5).map(m => (
-                      <span key={m.id} className="text-[9px] bg-secondary rounded-full px-2 py-0.5">{m.name}</span>
-                    ))}
-                    {getMemberCount(admin.id) > 5 && (
-                      <span className="text-[9px] bg-muted rounded-full px-2 py-0.5 text-muted-foreground">
-                        +{getMemberCount(admin.id) - 5} আরও
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
+              <div className="flex gap-1 shrink-0">
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditAdminOpen(admin)}>
+                  <Edit className="h-4 w-4" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => handleDemoteAdmin(admin)}>
+                  <UserMinus className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
-          ))}
-          {!isLoading && filtered.length === 0 && (
-            <p className="text-center text-sm text-muted-foreground py-8">কোনো অ্যাডমিন পাওয়া যায়নি</p>
-          )}
-        </div>
+
+            {/* Member count */}
+            <div className="flex items-center gap-2 text-[10px] text-muted-foreground bg-muted/50 rounded-lg p-2">
+              <Users className="h-3 w-3" />
+              <span>{getMemberCount(admin.id)} সদস্য</span>
+            </div>
+          </div>
+        ))}
       </div>
 
       <BottomNav />
