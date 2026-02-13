@@ -9,13 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured } from "@/lib/googleSheets";
+import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups } from "@/lib/googleSheets";
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -107,6 +108,12 @@ const MemberProfile = () => {
     queryKey: ["memberSpecialDues", id],
     queryFn: () => getSpecialDues(id!),
     enabled: configured && !!id,
+  });
+
+  const { data: groups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured,
   });
 
   // Build the dues grid: year → month → status
@@ -323,61 +330,18 @@ const MemberProfile = () => {
 
         {activeTab === "dues" && (
           <div className="animate-fade-in">
-            {/* Monthly Dues Grid - 13 columns: Year + 12 months */}
-            <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-              <div className="p-3 border-b border-border/50">
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-primary" />
-                  মাসিক চাঁদার হিসাব
-                </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5">সেলে ট্যাপ করে স্ট্যাটাস পরিবর্তন করুন</p>
-              </div>
-              <ScrollArea className="w-full">
-                <div className="min-w-[700px]">
-                  {/* Header Row */}
-                  <div className="grid grid-cols-13 text-center border-b border-border/50 bg-secondary/30">
-                    <div className="px-1 py-2 text-[10px] font-bold text-foreground border-r border-border/30">সাল</div>
-                    {banglaMonths.map((m, i) => (
-                      <div key={i} className="px-0.5 py-2 text-[9px] font-semibold text-muted-foreground border-r border-border/30 last:border-r-0">
-                        {m.slice(0, 3)}
-                      </div>
-                    ))}
-                  </div>
-                  {/* Data Rows */}
-                  {years.map((year) => (
-                    <div key={year} className="grid grid-cols-13 text-center border-b border-border/30 last:border-b-0 hover:bg-secondary/20 transition-colors">
-                      <div className="px-1 py-2 text-[10px] font-bold text-foreground border-r border-border/30 bg-secondary/20">
-                        {year}
-                      </div>
-                      {banglaMonths.map((_, monthIdx) => {
-                        const { status, amount, dueId } = getDueStatus(year, monthIdx);
-                        return (
-                          <button
-                            key={monthIdx}
-                            onClick={() => {
-                              if (admin) {
-                                setDueEditCell({ year, month: banglaMonths[monthIdx], dueId });
-                                setDueEditStatus(status);
-                                setDueEditAmount(String(amount || ""));
-                              }
-                            }}
-                            className={`px-0.5 py-2 text-[10px] font-bold border-r border-border/30 last:border-r-0 transition-colors ${statusColors[status] || "bg-muted/30 text-muted-foreground"} ${admin ? "cursor-pointer hover:opacity-80" : ""}`}
-                          >
-                            {statusLabels[status] || "—"}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-              {/* Legend */}
-              <div className="p-2 border-t border-border/50 flex items-center justify-center gap-4 text-[9px]">
-                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-success" /> পরিশোধিত</span>
-                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent" /> অপেক্ষমাণ</span>
-                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-destructive" /> বাকি</span>
-              </div>
-            </div>
+            <MonthlyDuesGrid
+              monthlyDues={monthlyDues}
+              memberGroup={member.group}
+              groups={groups}
+              isAdmin={admin}
+              onCellTap={(year, monthIndex, due) => {
+                const banglaMonthsFull = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+                setDueEditCell({ year, month: banglaMonthsFull[monthIndex], dueId: due?.id });
+                setDueEditStatus(due?.status || "unpaid");
+                setDueEditAmount(due?.amount ? String(due.amount) : "");
+              }}
+            />
 
             {/* Annual & Special Dues */}
             <div className="mt-3 space-y-3">
