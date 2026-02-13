@@ -1,12 +1,12 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, Users, Wallet, BarChart3, User } from "lucide-react";
+import { Home, Users, Wallet, Bell, User } from "lucide-react";
 import { isAdmin } from "@/lib/auth";
 
 const adminNavItems = [
   { path: "/dashboard", icon: Home, label: "হোম" },
   { path: "/members", icon: Users, label: "সদস্য" },
   { path: "/payments", icon: Wallet, label: "চাঁদা" },
-  { path: "/finances", icon: BarChart3, label: "হিসাব" },
+  { path: "/notifications", icon: Bell, label: "নোটিশ" },
   { path: "/profile", icon: User, label: "প্রোফাইল" },
 ];
 
