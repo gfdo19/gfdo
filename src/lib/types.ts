@@ -72,6 +72,18 @@ export interface Expense {
   approvedBy: string;
 }
 
+export interface Investment {
+  id: string;
+  description: string;
+  amount: number;
+  date: string;
+  type: string; // "ব্যবসা" | "সঞ্চয়পত্র" | "FDR" | "অন্যান্য"
+  status: "active" | "completed" | "cancelled";
+  returnAmount: number;
+  returnDate: string;
+  approvedBy: string;
+}
+
 export interface AppSettings {
   monthlyAmount: number;
   orgName: string;

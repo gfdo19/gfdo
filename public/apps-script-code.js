@@ -19,29 +19,58 @@ function getOrCreateSheet(name, headers) {
   return sheet;
 }
 
-// শিট ইনিশিয়ালাইজ
+// শিট ইনিশিয়ালাইজ - আপডেটেড হেডার সহ
 function initSheets() {
-  getOrCreateSheet("members", ["id", "name", "phone", "group", "username", "password", "role", "avatar", "joinDate", "active"]);
+  getOrCreateSheet("members", [
+    "id", "memberId", "name", "phone", "email", "photo", "nidCard",
+    "dateOfBirth", "group", "assignedAdmin", 
+    "nomineeName", "nomineePhone", "nomineeNid", "nomineeRelationship",
+    "username", "password", "role", "avatar", "joinDate", "active", "agreementPaper"
+  ]);
   getOrCreateSheet("monthly_dues", ["id", "memberId", "month", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
   getOrCreateSheet("annual_dues", ["id", "memberId", "year", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
   getOrCreateSheet("special_dues", ["id", "memberId", "title", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
+  getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
   getOrCreateSheet("settings", ["key", "value"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
   if (membersSheet.getLastRow() <= 1) {
-    membersSheet.appendRow([
-      generateId(), "অ্যাডমিন", "০১৭০০-০০০০০০", "দল-১", "admin", "admin123", "admin", "অ", "01/01/2024", true
-    ]);
+    var headers = membersSheet.getRange(1, 1, 1, membersSheet.getLastColumn()).getValues()[0];
+    var defaultAdmin = {
+      id: generateId(),
+      memberId: "0001",
+      name: "অ্যাডমিনিস্ট্রেটর",
+      phone: "০১৭০০-০০০০০০",
+      email: "",
+      photo: "",
+      nidCard: "",
+      dateOfBirth: "",
+      group: "দল-১",
+      assignedAdmin: "",
+      nomineeName: "",
+      nomineePhone: "",
+      nomineeNid: "",
+      nomineeRelationship: "",
+      username: "admin",
+      password: "admin123",
+      role: "administrator",
+      avatar: "অ",
+      joinDate: new Date().toISOString().split("T")[0],
+      active: true,
+      agreementPaper: ""
+    };
+    var row = headers.map(function(h) { return defaultAdmin[h] !== undefined ? defaultAdmin[h] : ""; });
+    membersSheet.appendRow(row);
   }
   
   // ডিফল্ট সেটিংস
   var settingsSheet = getSpreadsheet().getSheetByName("settings");
   if (settingsSheet.getLastRow() <= 1) {
     settingsSheet.appendRow(["monthlyAmount", "500"]);
-    settingsSheet.appendRow(["orgName", "সমিতি ম্যানেজার"]);
-    settingsSheet.appendRow(["orgDescription", "আপনার সমিতি, আপনার নিয়ন্ত্রণে"]);
+    settingsSheet.appendRow(["orgName", "GFDO"]);
+    settingsSheet.appendRow(["orgDescription", "Gudighata Friends Development Organization"]);
   }
 }
 
@@ -49,7 +78,7 @@ function generateId() {
   return Utilities.getUuid().substring(0, 8);
 }
 
-// শিট থেকে ডাটা পড়া
+// শিট থেকে ডাটা পড়া - নমিনি তথ্য অবজেক্ট হিসেবে রিটার্ন
 function sheetToArray(sheetName) {
   var sheet = getSpreadsheet().getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return [];
@@ -58,6 +87,19 @@ function sheetToArray(sheetName) {
   return data.map(function(row) {
     var obj = {};
     headers.forEach(function(h, i) { obj[h] = row[i]; });
+    // নমিনি ফিল্ডগুলো একটি অবজেক্টে রূপান্তর (members শিটের জন্য)
+    if (sheetName === "members") {
+      obj.nominee = {
+        name: obj.nomineeName || "",
+        phone: obj.nomineePhone || "",
+        nidCard: obj.nomineeNid || "",
+        relationship: obj.nomineeRelationship || ""
+      };
+      delete obj.nomineeName;
+      delete obj.nomineePhone;
+      delete obj.nomineeNid;
+      delete obj.nomineeRelationship;
+    }
     return obj;
   });
 }
@@ -87,6 +129,9 @@ function doPost(e) {
       case "updateSpecialDue": result = handleUpdateRow("special_dues", body.id, body.due); break;
       case "getExpenses": result = sheetToArray("expenses"); break;
       case "addExpense": result = handleAddRow("expenses", body.expense); break;
+      case "getInvestments": result = sheetToArray("investments"); break;
+      case "addInvestment": result = handleAddRow("investments", body.investment); break;
+      case "updateInvestment": result = handleUpdateRow("investments", body.id, body.investment); break;
       case "getSettings": result = handleGetSettings(); break;
       case "getMemberSummary": result = handleMemberSummary(body.memberId); break;
       case "getFinanceSummary": result = handleFinanceSummary(); break;
@@ -108,47 +153,76 @@ function doGet(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ===== লগইন =====
+// ===== লগইন - memberId, username বা phone দিয়ে লগইন =====
 function handleLogin(username, password) {
   var members = sheetToArray("members");
   var member = members.find(function(m) {
-    return (m.username === username || m.phone === username) && m.password === password;
+    var matchUser = (
+      String(m.username) === String(username) || 
+      String(m.phone) === String(username) || 
+      String(m.memberId) === String(username)
+    );
+    return matchUser && String(m.password) === String(password);
   });
   if (member) {
-    return { success: true, member: member };
+    // পাসওয়ার্ড রিটার্ন করবেন না নিরাপত্তার জন্য
+    var safeMember = JSON.parse(JSON.stringify(member));
+    delete safeMember.password;
+    return { success: true, member: safeMember };
   }
   return { success: false, error: "ভুল ইউজারনেম বা পাসওয়ার্ড" };
 }
 
-// ===== সদস্য যোগ =====
+// ===== সদস্য যোগ - নমিনি অবজেক্ট থেকে ফ্ল্যাট ফিল্ডে রূপান্তর =====
 function handleAddMember(member) {
   var sheet = getSpreadsheet().getSheetByName("members");
   var id = generateId();
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  // নমিনি অবজেক্ট থেকে ফ্ল্যাট ফিল্ডে
+  var flatMember = JSON.parse(JSON.stringify(member));
+  if (flatMember.nominee) {
+    flatMember.nomineeName = flatMember.nominee.name || "";
+    flatMember.nomineePhone = flatMember.nominee.phone || "";
+    flatMember.nomineeNid = flatMember.nominee.nidCard || "";
+    flatMember.nomineeRelationship = flatMember.nominee.relationship || "";
+    delete flatMember.nominee;
+  }
+  
   var row = headers.map(function(h) {
     if (h === "id") return id;
-    return member[h] || "";
+    return flatMember[h] !== undefined ? flatMember[h] : "";
   });
   sheet.appendRow(row);
   member.id = id;
   return member;
 }
 
-// ===== সদস্য আপডেট =====
+// ===== সদস্য আপডেট - নমিনি সাপোর্ট সহ =====
 function handleUpdateMember(id, updates) {
   var sheet = getSpreadsheet().getSheetByName("members");
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
   var idCol = headers.indexOf("id");
   
+  // নমিনি অবজেক্ট থেকে ফ্ল্যাট ফিল্ডে
+  var flatUpdates = JSON.parse(JSON.stringify(updates));
+  if (flatUpdates.nominee) {
+    flatUpdates.nomineeName = flatUpdates.nominee.name || "";
+    flatUpdates.nomineePhone = flatUpdates.nominee.phone || "";
+    flatUpdates.nomineeNid = flatUpdates.nominee.nidCard || "";
+    flatUpdates.nomineeRelationship = flatUpdates.nominee.relationship || "";
+    delete flatUpdates.nominee;
+  }
+  
   for (var i = 0; i < data.length; i++) {
     if (data[i][idCol] === id) {
       headers.forEach(function(h, colIdx) {
-        if (updates[h] !== undefined) {
-          sheet.getRange(i + 2, colIdx + 1).setValue(updates[h]);
+        if (flatUpdates[h] !== undefined) {
+          sheet.getRange(i + 2, colIdx + 1).setValue(flatUpdates[h]);
         }
       });
-      return Object.assign({}, sheetToArray("members").find(function(m) { return m.id === id; }));
+      return sheetToArray("members").find(function(m) { return m.id === id; });
     }
   }
   throw new Error("সদস্য পাওয়া যায়নি");
@@ -161,7 +235,7 @@ function handleAddRow(sheetName, data) {
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var row = headers.map(function(h) {
     if (h === "id") return id;
-    return data[h] || "";
+    return data[h] !== undefined ? data[h] : "";
   });
   sheet.appendRow(row);
   data.id = id;
@@ -223,12 +297,13 @@ function handleMemberSummary(memberId) {
   };
 }
 
-// ===== আর্থিক সামারি =====
+// ===== আর্থিক সামারি - ইনভেস্টমেন্ট সহ =====
 function handleFinanceSummary() {
   var monthly = sheetToArray("monthly_dues").filter(function(m) { return m.status === "paid"; });
   var annual = sheetToArray("annual_dues").filter(function(a) { return a.status === "paid"; });
   var special = sheetToArray("special_dues").filter(function(s) { return s.status === "paid"; });
   var expenses = sheetToArray("expenses");
+  var investments = sheetToArray("investments");
   
   var totalIncome = 0;
   monthly.forEach(function(m) { totalIncome += Number(m.amount); });
@@ -238,12 +313,23 @@ function handleFinanceSummary() {
   var totalExpense = 0;
   expenses.forEach(function(e) { totalExpense += Number(e.amount); });
   
+  var totalInvestment = 0;
+  var totalReturn = 0;
+  investments.forEach(function(inv) { 
+    totalInvestment += Number(inv.amount); 
+    totalReturn += Number(inv.returnAmount || 0);
+  });
+  
+  var netBalance = totalIncome - totalExpense - totalInvestment + totalReturn;
+  
   return {
-    totalBalance: totalIncome - totalExpense,
-    cashInHand: Math.round((totalIncome - totalExpense) * 0.3),
-    bankBalance: Math.round((totalIncome - totalExpense) * 0.7),
+    totalBalance: netBalance,
+    cashInHand: Math.round(netBalance * 0.3),
+    bankBalance: Math.round(netBalance * 0.7),
     totalIncome: totalIncome,
     totalExpense: totalExpense,
+    totalInvestment: totalInvestment,
+    totalReturn: totalReturn,
     recentTransactions: []
   };
 }
