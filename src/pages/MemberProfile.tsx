@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
+import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions, getPaymentRecords } from "@/lib/googleSheets";
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
@@ -122,6 +122,12 @@ const MemberProfile = () => {
     queryKey: ["specialDueDefinitions"],
     queryFn: getSpecialDueDefinitions,
     enabled: configured,
+  });
+
+  const { data: paymentRecords = [] } = useQuery({
+    queryKey: ["paymentRecords", id],
+    queryFn: () => getPaymentRecords(id!),
+    enabled: configured && !!id,
   });
 
   // Build the dues grid: year → month → status
@@ -477,42 +483,65 @@ const MemberProfile = () => {
         )}
 
         {activeTab === "receipts" && (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in space-y-3">
+            {/* Payment Records - consolidated receipts */}
             <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
               <div className="p-3 border-b border-border/50">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
-                  রিসিপ্ট ও জমার ইতিহাস
+                  পেমেন্ট রেকর্ড ({paymentRecords.length})
                 </h3>
               </div>
-              {allReceipts.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-8">কোনো রিসিপ্ট নেই</p>
+              {paymentRecords.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>
               ) : (
                 <div className="divide-y divide-border/30">
-                  {allReceipts.map((r, i) => (
-                    <div key={i} className="flex items-center justify-between px-4 py-3 hover:bg-secondary/20 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                          r.type === "মাসিক" ? "bg-primary/10" : r.type === "বাৎসরিক" ? "bg-info/10" : "bg-accent/10"
-                        }`}>
-                          <CheckCircle2 className={`h-4 w-4 ${
-                            r.type === "মাসিক" ? "text-primary" : r.type === "বাৎসরিক" ? "text-info" : "text-accent"
-                          }`} />
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium text-foreground">{r.month}</p>
-                          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                            <span>{r.paidDate || "—"}</span>
-                            <Badge variant="outline" className="text-[8px] px-1 py-0">{r.type}</Badge>
+                  {[...paymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
+                    const specialAmounts = typeof pr.specialAmounts === "string" ? (() => { try { return JSON.parse(pr.specialAmounts); } catch { return {}; } })() : (pr.specialAmounts || {});
+                    return (
+                      <div key={pr.id} className="px-4 py-3">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground">রিসিপ্ট #{pr.receiptNumber || "—"}</p>
+                            <p className="text-[11px] text-muted-foreground">{pr.paidDate || "—"} • গ্রহীতা: {pr.receiver || "—"}</p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-sm font-bold text-success">৳{Number(pr.grandTotal || 0).toLocaleString("bn-BD")}</p>
                           </div>
                         </div>
+                        {/* Breakdown */}
+                        <div className="space-y-1 rounded-lg bg-secondary/30 p-2.5">
+                          {Number(pr.monthlyAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">মাসিক চাঁদা ({pr.monthFrom} → {pr.monthTo}, {pr.monthCount} মাস × ৳{Number(pr.perMonthAmount || 0).toLocaleString("bn-BD")})</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.monthlyAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Number(pr.annualAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">বাৎসরিক এককালীন</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.annualAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Object.entries(specialAmounts).map(([title, amt]) => (
+                            <div key={title} className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">{title}</span>
+                              <span className="font-medium text-foreground">৳{Number(amt || 0).toLocaleString("bn-BD")}</span>
+                            </div>
+                          ))}
+                        </div>
+                        {/* Receipt image */}
+                        {pr.receiptUrl && (
+                          <button
+                            onClick={() => setShowImageDialog({ url: pr.receiptUrl, title: `রিসিপ্ট #${pr.receiptNumber}` })}
+                            className="mt-2 text-[11px] text-primary hover:underline flex items-center gap-1"
+                          >
+                            <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
+                          </button>
+                        )}
                       </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-foreground">৳{r.amount}</p>
-                        {r.receiver && <p className="text-[9px] text-muted-foreground">গ্রহীতা: {r.receiver}</p>}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
