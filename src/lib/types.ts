@@ -63,15 +63,26 @@ export interface AnnualDue {
   payments?: AnnualDuePayment[]; // Installment history
 }
 
+export interface SpecialDuePayment {
+  id: string;
+  amount: number;
+  paidDate: string;
+  receiver: string;
+  receiptNumber: string;
+  receiptUrl: string;
+}
+
 export interface SpecialDue {
   id: string;
   memberId: string;
   title: string;
-  amount: number;
-  status: "paid" | "unpaid" | "pending";
+  totalAmount: number;
+  amount: number; // total paid so far
+  status: "paid" | "unpaid" | "pending" | "partial";
   paidDate: string;
   receiver: string;
   receiptUrl: string;
+  payments?: SpecialDuePayment[];
 }
 
 export interface Expense {
@@ -101,6 +112,14 @@ export interface Group {
   startDate: string;
   description: string;
   annualDueAmount: number; // প্রতি বছর এককালীন চাঁদার পরিমাণ
+  createdAt: string;
+}
+
+export interface SpecialDueDefinition {
+  id: string;
+  title: string;
+  amount: number;
+  description: string;
   createdAt: string;
 }
 

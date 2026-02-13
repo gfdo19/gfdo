@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Calendar, CheckCircle2, XCircle, Clock, Plus, Loader2, Save,
-  Image, Hash, User, ChevronDown, ChevronUp, Banknote, ArrowDown
+  Image, Hash, User, ChevronDown, ChevronUp, Banknote, ArrowDown, History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,7 @@ const AnnualDuesCard = ({
   const annualAmount = groupData?.annualDueAmount || 0;
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const [showPayDialog, setShowPayDialog] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
@@ -191,9 +192,69 @@ const AnnualDuesCard = ({
               এককালীন চাঁদা জমা দিন
             </Button>
           )}
+
+          {/* History Toggle */}
+          {allPayments.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full mt-2 h-8 text-xs"
+              onClick={() => setShowHistory(!showHistory)}
+            >
+              <History className="h-3.5 w-3.5 mr-1.5" />
+              পেমেন্ট হিস্ট্রি ({allPayments.length} টি)
+              {showHistory ? <ChevronUp className="h-3.5 w-3.5 ml-auto" /> : <ChevronDown className="h-3.5 w-3.5 ml-auto" />}
+            </Button>
+          )}
         </div>
 
-        {/* Year List */}
+        {/* Payment History (collapsible) */}
+        {showHistory && allPayments.length > 0 && (
+          <div className="bg-secondary/20 px-4 py-3 space-y-2 border-b border-border/50">
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+              সকল পেমেন্ট হিস্ট্রি
+            </p>
+            {allPayments.sort((a, b) => (b.paidDate || "").localeCompare(a.paidDate || "")).map((p, i) => (
+              <div key={p.id || i} className="rounded-lg bg-card p-2.5 border border-border/30">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-md bg-success/10">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-foreground">৳{p.amount.toLocaleString("bn-BD")}</p>
+                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <span className="flex items-center gap-0.5">
+                          <Calendar className="h-2.5 w-2.5" /> {p.paidDate}
+                        </span>
+                        {p.receiptNumber && (
+                          <span className="flex items-center gap-0.5">
+                            <Hash className="h-2.5 w-2.5" /> {p.receiptNumber}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {p.receiver && (
+                      <span className="text-[9px] text-muted-foreground flex items-center gap-0.5">
+                        <User className="h-2.5 w-2.5" /> {p.receiver}
+                      </span>
+                    )}
+                    {p.receiptUrl && (
+                      <button
+                        onClick={() => onImageView?.(p.receiptUrl, `রিসিপ্ট #${p.receiptNumber || i + 1}`)}
+                        className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 hover:bg-primary/20 transition-colors"
+                      >
+                        <Image className="h-3 w-3 text-primary" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="divide-y divide-border/30">
           {yearStatuses.map(({ year, paid, target, remaining, status }) => {
             const isFullPaid = status === "paid";

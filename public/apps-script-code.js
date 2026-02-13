@@ -45,7 +45,8 @@ function initSheets() {
   }
   
   getOrCreateSheet("annual_dues", ["id", "memberId", "year", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"]);
-  getOrCreateSheet("special_dues", ["id", "memberId", "title", "amount", "status", "paidDate", "receiver", "receiptUrl"]);
+  getOrCreateSheet("special_dues", ["id", "memberId", "title", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"]);
+  getOrCreateSheet("special_due_definitions", ["id", "title", "amount", "description", "createdAt"]);
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
   getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
   getOrCreateSheet("settings", ["key", "value"]);
@@ -399,6 +400,10 @@ function doPost(e) {
       case "updateGroup": result = handleUpdateRow("groups", body.id, body.group); break;
       case "deleteGroup": result = handleDeleteRow("groups", body.id); break;
       case "addAnnualDuePayment": result = handleAddAnnualDuePayment(body.dueId, body.payment); break;
+      case "addSpecialDuePayment": result = handleAddSpecialDuePayment(body.dueId, body.payment); break;
+      case "getSpecialDueDefinitions": result = sheetToArray("special_due_definitions"); break;
+      case "addSpecialDueDefinition": result = handleAddSpecialDueDefinition(body.definition); break;
+      case "deleteSpecialDueDefinition": result = handleDeleteRow("special_due_definitions", body.id); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -885,4 +890,79 @@ function handleDeleteRow(sheetName, id) {
     }
   }
   throw new Error("ডাটা পাওয়া যায়নি");
+}
+
+// ===== বিশেষ চাঁদা পেমেন্ট যোগ =====
+function handleAddSpecialDuePayment(dueId, payment) {
+  var sheet = getSpreadsheet().getSheetByName("special_dues");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  
+  var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  var paymentsCol = headers.indexOf("payments");
+  var amountCol = headers.indexOf("amount");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(dueId)) {
+      var existingPayments = [];
+      if (paymentsCol !== -1 && data[i][paymentsCol]) {
+        try { existingPayments = JSON.parse(String(data[i][paymentsCol])); } catch(e) {}
+      }
+      
+      var newPayment = {
+        id: generateId(),
+        amount: Number(payment.amount),
+        paidDate: payment.paidDate || "",
+        receiver: payment.receiver || "",
+        receiptNumber: payment.receiptNumber || "",
+        receiptUrl: payment.receiptUrl || ""
+      };
+      existingPayments.push(newPayment);
+      
+      var totalPaid = existingPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
+      
+      if (paymentsCol !== -1) sheet.getRange(i + 2, paymentsCol + 1).setValue(JSON.stringify(existingPayments));
+      if (amountCol !== -1) sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
+      
+      var totalAmountCol = headers.indexOf("totalAmount");
+      var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
+      var statusCol = headers.indexOf("status");
+      if (statusCol !== -1) {
+        var newStatus = totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
+        sheet.getRange(i + 2, statusCol + 1).setValue(newStatus);
+      }
+      
+      var paidDateCol = headers.indexOf("paidDate");
+      if (paidDateCol !== -1) sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate);
+      
+      // Return updated row
+      var updatedData = sheet.getRange(i + 2, 1, 1, headers.length).getValues()[0];
+      var result = {};
+      headers.forEach(function(h, idx) {
+        if (h === "payments" && updatedData[idx]) {
+          try { result[h] = JSON.parse(String(updatedData[idx])); } catch(e) { result[h] = []; }
+        } else { result[h] = updatedData[idx]; }
+      });
+      return result;
+    }
+  }
+  throw new Error("ডাটা পাওয়া যায়নি");
+}
+
+// ===== বিশেষ চাঁদা ডেফিনিশন তৈরি =====
+function handleAddSpecialDueDefinition(definition) {
+  var sheet = getOrCreateSheet("special_due_definitions", ["id", "title", "amount", "description", "createdAt"]);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var newDef = {
+    id: generateId(),
+    title: definition.title || "",
+    amount: Number(definition.amount) || 0,
+    description: definition.description || "",
+    createdAt: new Date().toISOString().split("T")[0]
+  };
+  var row = headers.map(function(h) { return newDef[h] !== undefined ? newDef[h] : ""; });
+  sheet.appendRow(row);
+  return newDef;
 }

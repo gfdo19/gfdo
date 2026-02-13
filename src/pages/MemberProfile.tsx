@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups } from "@/lib/googleSheets";
+import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
@@ -18,6 +18,7 @@ import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
+import SpecialDuesCard from "@/components/SpecialDuesCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -114,6 +115,12 @@ const MemberProfile = () => {
   const { data: groups = [] } = useQuery({
     queryKey: ["groups"],
     queryFn: getGroups,
+    enabled: configured,
+  });
+
+  const { data: specialDueDefinitions = [] } = useQuery({
+    queryKey: ["specialDueDefinitions"],
+    queryFn: getSpecialDueDefinitions,
     enabled: configured,
   });
 
@@ -405,24 +412,42 @@ const MemberProfile = () => {
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
               />
 
-              <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
-                <h3 className="text-sm font-semibold text-foreground mb-2">বিশেষ চাঁদা</h3>
-                {specialDues.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-3">কোনো রেকর্ড নেই</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {specialDues.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2">
-                        <span className="text-xs font-medium">{d.title}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold">৳{d.amount}</span>
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${statusColors[d.status]}`}>{d.status === "paid" ? "পরিশোধিত" : d.status === "pending" ? "অপেক্ষমাণ" : "বাকি"}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <SpecialDuesCard
+                specialDues={specialDues}
+                definitions={specialDueDefinitions}
+                isAdmin={admin}
+                memberId={id || ""}
+                onAddPayment={async (dueTitle, payment) => {
+                  const { addSpecialDuePayment, addSpecialDue } = await import("@/lib/googleSheets");
+                  const existingDue = specialDues.find(d => d.title === dueTitle);
+                  if (existingDue) {
+                    await addSpecialDuePayment(existingDue.id, payment);
+                  } else {
+                    await addSpecialDue({
+                      memberId: id!,
+                      title: dueTitle,
+                      totalAmount: payment.amount,
+                      amount: payment.amount,
+                      status: "partial",
+                      paidDate: payment.paidDate,
+                      receiver: payment.receiver,
+                      receiptUrl: payment.receiptUrl,
+                      payments: [{
+                        id: "",
+                        amount: payment.amount,
+                        paidDate: payment.paidDate,
+                        receiver: payment.receiver,
+                        receiptNumber: payment.receiptNumber,
+                        receiptUrl: payment.receiptUrl,
+                      }],
+                    });
+                  }
+                  queryClient.invalidateQueries({ queryKey: ["memberSpecialDues", id] });
+                  queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  toast({ title: "সংরক্ষিত!", description: "বিশেষ চাঁদা জমা হয়েছে" });
+                }}
+                onImageView={(url, title) => setShowImageDialog({ url, title })}
+              />
             </div>
           </div>
         )}
