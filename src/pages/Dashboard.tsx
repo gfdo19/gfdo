@@ -1,7 +1,7 @@
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getAuth, isAdmin, isAdministrator as checkAdministrator } from "@/lib/auth";
+import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
 import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, isConfigured } from "@/lib/googleSheets";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
@@ -247,6 +247,29 @@ const Dashboard = () => {
               </div>
             </div>
           )}
+
+          {/* Profile Edit & Logout */}
+          <div className="flex gap-3 animate-fade-in mb-3">
+            <Button
+              onClick={() => navigate(`/members/${user?.id}/edit`)}
+              variant="outline"
+              className="flex-1"
+            >
+              <Edit2 className="h-4 w-4 mr-2" />
+              প্রোফাইল সম্পাদনা
+            </Button>
+            <Button
+              onClick={() => {
+                clearAuth();
+                navigate("/");
+              }}
+              variant="destructive"
+              className="flex-1"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              লগআউট
+            </Button>
+          </div>
         </div>
       </div>
     );
