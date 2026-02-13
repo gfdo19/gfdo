@@ -2,20 +2,26 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Shield, ShieldCheck, Plus, Search, Phone, ChevronRight,
-  Users, Edit2, Trash2, Eye, Loader2, ToggleLeft, ToggleRight
+  Users, Eye, Loader2, ToggleLeft, ToggleRight, UserPlus, UserMinus, FolderOpen
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMembers, addMember, updateMember, isConfigured } from "@/lib/googleSheets";
+import { getMembers, getGroups, addMember, updateMember, isConfigured } from "@/lib/googleSheets";
 import { isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const mockAdmins: Member[] = [
@@ -43,8 +49,10 @@ const AdminManagement = () => {
   const administrator = isAdministrator();
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [showPromote, setShowPromote] = useState(false);
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [form, setForm] = useState({
-    name: "", phone: "", email: "", dateOfBirth: "", group: "",
+    name: "", phone: "", email: "", dateOfBirth: "",
     username: "", password: "", nomineeName: "", nomineePhone: "",
     nomineeNid: "", nomineeRelationship: "",
   });
@@ -55,17 +63,32 @@ const AdminManagement = () => {
     enabled: configured,
   });
 
+  const { data: groups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured,
+  });
+
   const admins = configured
     ? allMembers.filter(m => m.role === "admin")
     : mockAdmins;
+
+  const regularMembers = allMembers.filter(m => m.role === "member");
 
   const filtered = admins.filter(a =>
     a.name.toLowerCase().includes(search.toLowerCase()) || a.phone.includes(search)
   );
 
-  // Count members under each admin
-  const getMemberCount = (adminId: string) => {
-    return allMembers.filter(m => m.assignedAdmin === adminId && m.role === "member").length;
+  const getMemberCount = (adminId: string) =>
+    allMembers.filter(m => m.assignedAdmin === adminId && m.role === "member").length;
+
+  const getAdminGroups = (admin: Member): string[] =>
+    admin.group ? admin.group.split(",").map(g => g.trim()).filter(Boolean) : [];
+
+  const toggleGroup = (groupName: string) => {
+    setSelectedGroups(prev =>
+      prev.includes(groupName) ? prev.filter(g => g !== groupName) : [...prev, groupName]
+    );
   };
 
   const addMutation = useMutation({
@@ -74,10 +97,21 @@ const AdminManagement = () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
       toast({ title: "সফল!", description: "নতুন অ্যাডমিন যোগ করা হয়েছে" });
       setShowAdd(false);
-      setForm({ name: "", phone: "", email: "", dateOfBirth: "", group: "", username: "", password: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "" });
+      setSelectedGroups([]);
+      setForm({ name: "", phone: "", email: "", dateOfBirth: "", username: "", password: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "" });
     },
     onError: (err) => {
       toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "যোগ করা যায়নি", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Member> }) => updateMember(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["members"] });
+    },
+    onError: (err) => {
+      toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "আপডেট করা যায়নি", variant: "destructive" });
     },
   });
 
@@ -86,18 +120,52 @@ const AdminManagement = () => {
       toast({ title: "ত্রুটি", description: "নাম, ফোন, ইউজারনেম ও পাসওয়ার্ড আবশ্যক", variant: "destructive" });
       return;
     }
+    if (selectedGroups.length === 0) {
+      toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন আবশ্যক", variant: "destructive" });
+      return;
+    }
     const newMemberId = generateMemberId(allMembers.length > 0 ? allMembers : mockAdmins);
     addMutation.mutate({
       memberId: newMemberId,
       name: form.name, phone: form.phone, email: form.email,
       photo: "", nidCard: "", dateOfBirth: form.dateOfBirth,
-      group: form.group, assignedAdmin: "",
+      group: selectedGroups.join(", "),
+      assignedAdmin: "",
       nominee: { name: form.nomineeName, phone: form.nomineePhone, nidCard: form.nomineeNid, relationship: form.nomineeRelationship },
       username: form.username, password: form.password,
       role: "admin", avatar: form.name.charAt(0),
       joinDate: new Date().toISOString().split("T")[0],
       active: true, agreementPaper: "",
     });
+  };
+
+  const handlePromoteMember = (member: Member) => {
+    if (selectedGroups.length === 0) {
+      toast({ title: "ত্রুটি", description: "কমপক্ষে একটি দল নির্বাচন করুন", variant: "destructive" });
+      return;
+    }
+    updateMutation.mutate(
+      { id: member.id, data: { role: "admin", group: selectedGroups.join(", "), assignedAdmin: "" } },
+      {
+        onSuccess: () => {
+          toast({ title: "সফল!", description: `${member.name} কে অ্যাডমিন পদে উন্নীত করা হয়েছে` });
+          setShowPromote(false);
+          setSelectedGroups([]);
+        },
+      }
+    );
+  };
+
+  const handleDemoteAdmin = (admin: Member) => {
+    if (!confirm(`${admin.name} কে সাধারণ সদস্যে পরিবর্তন করতে চান?`)) return;
+    updateMutation.mutate(
+      { id: admin.id, data: { role: "member" } },
+      {
+        onSuccess: () => {
+          toast({ title: "সফল!", description: `${admin.name} কে সাধারণ সদস্যে পরিবর্তন করা হয়েছে` });
+        },
+      }
+    );
   };
 
   const updateForm = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }));
@@ -135,19 +203,93 @@ const AdminManagement = () => {
           <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
             <div className="flex items-center gap-2 mb-1">
               <Users className="h-4 w-4 text-info" />
-              <span className="text-lg font-bold text-foreground">{allMembers.filter(m => m.role === "member").length}</span>
+              <span className="text-lg font-bold text-foreground">{regularMembers.length}</span>
             </div>
             <p className="text-[10px] text-muted-foreground">মোট সদস্য</p>
           </div>
         </div>
 
-        {/* Search & Add */}
+        {/* Search, Promote & Add */}
         <div className="mb-4 flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="অ্যাডমিন খুঁজুন..." className="h-10 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <Dialog open={showAdd} onOpenChange={setShowAdd}>
+
+          {/* Promote Member Dialog */}
+          <Dialog open={showPromote} onOpenChange={(v) => { setShowPromote(v); if (!v) setSelectedGroups([]); }}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="icon" className="h-10 w-10 shrink-0" title="সদস্যকে অ্যাডমিন বানান">
+                <UserPlus className="h-4 w-4" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md p-0">
+              <DialogHeader className="p-4 pb-0">
+                <DialogTitle className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5 text-primary" />
+                  সদস্যকে অ্যাডমিনে উন্নীত করুন
+                </DialogTitle>
+              </DialogHeader>
+              <ScrollArea className="max-h-[70vh] px-4 pb-4">
+                <div className="space-y-4 pt-2">
+                  {/* Group Selection */}
+                  <div className="space-y-1.5">
+                    <Label>দল নির্বাচন করুন (একাধিক) *</Label>
+                    <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                      {groups.length > 0 ? groups.map(g => (
+                        <label key={g.id} className="flex items-center gap-2 cursor-pointer">
+                          <Checkbox
+                            checked={selectedGroups.includes(g.name)}
+                            onCheckedChange={() => toggleGroup(g.name)}
+                          />
+                          <span className="text-sm">{g.name}</span>
+                        </label>
+                      )) : (
+                        <p className="text-xs text-muted-foreground">কোনো দল তৈরি হয়নি</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Member list to promote */}
+                  <div className="space-y-1.5">
+                    <Label>সদস্য নির্বাচন করুন</Label>
+                    <div className="space-y-1.5">
+                      {regularMembers.length === 0 ? (
+                        <p className="text-xs text-muted-foreground text-center py-4">কোনো সাধারণ সদস্য নেই</p>
+                      ) : (
+                        regularMembers.map(m => (
+                          <div key={m.id} className="flex items-center justify-between rounded-lg border border-border/50 p-2.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-full gradient-primary text-xs font-bold text-primary-foreground shrink-0">
+                                {m.name.charAt(0)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold truncate">{m.name}</p>
+                                <p className="text-[10px] text-muted-foreground">#{m.memberId} • {m.group}</p>
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-xs h-7 shrink-0"
+                              disabled={selectedGroups.length === 0 || updateMutation.isPending}
+                              onClick={() => handlePromoteMember(m)}
+                            >
+                              <Shield className="h-3 w-3 mr-1" />
+                              অ্যাডমিন করুন
+                            </Button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </ScrollArea>
+            </DialogContent>
+          </Dialog>
+
+          {/* Add New Admin Dialog */}
+          <Dialog open={showAdd} onOpenChange={(v) => { setShowAdd(v); if (!v) setSelectedGroups([]); }}>
             <DialogTrigger asChild>
               <Button size="icon" className="h-10 w-10 shrink-0">
                 <Plus className="h-4 w-4" />
@@ -179,16 +321,34 @@ const AdminManagement = () => {
                           <Input placeholder="email@example.com" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label>জন্ম তারিখ</Label>
-                          <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
-                        </div>
-                        <div className="space-y-1">
-                          <Label>দল/গ্রুপ</Label>
-                          <Input placeholder="দল-১" value={form.group} onChange={(e) => updateForm("group", e.target.value)} />
-                        </div>
+                      <div className="space-y-1">
+                        <Label>জন্ম তারিখ</Label>
+                        <Input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} />
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Multi-Group Selection */}
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
+                    <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                      {groups.length > 0 ? groups.map(g => (
+                        <label key={g.id} className="flex items-center gap-2 cursor-pointer">
+                          <Checkbox
+                            checked={selectedGroups.includes(g.name)}
+                            onCheckedChange={() => toggleGroup(g.name)}
+                          />
+                          <span className="text-sm">{g.name}</span>
+                          <Badge variant="secondary" className="text-[9px] ml-auto">{g.startDate}</Badge>
+                        </label>
+                      )) : (
+                        <p className="text-xs text-muted-foreground">আগে দল/সেকশন তৈরি করুন</p>
+                      )}
+                      {selectedGroups.length > 0 && (
+                        <p className="text-[10px] text-primary mt-1">
+                          ✓ {selectedGroups.length}টি দল নির্বাচিত: {selectedGroups.join(", ")}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -265,7 +425,7 @@ const AdminManagement = () => {
                     <Phone className="h-3 w-3" />
                     <span>{admin.phone}</span>
                   </div>
-                  <div className="flex items-center gap-3 mt-2">
+                  <div className="flex items-center gap-3 mt-2 flex-wrap">
                     <Badge className="text-[9px] bg-primary/10 text-primary border-0">
                       <Shield className="h-2.5 w-2.5 mr-1" />
                       অ্যাডমিন
@@ -279,15 +439,39 @@ const AdminManagement = () => {
                       {admin.active ? "সক্রিয়" : "নিষ্ক্রিয়"}
                     </span>
                   </div>
+                  {/* Admin's groups */}
+                  {admin.group && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {getAdminGroups(admin).map(g => (
+                        <Badge key={g} variant="secondary" className="text-[9px]">
+                          <FolderOpen className="h-2.5 w-2.5 mr-0.5" />
+                          {g}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0"
-                  onClick={() => navigate(`/members/${admin.id}`)}
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
+                <div className="flex flex-col gap-1 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => navigate(`/members/${admin.id}`)}
+                    title="প্রোফাইল দেখুন"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-destructive hover:text-destructive"
+                    onClick={() => handleDemoteAdmin(admin)}
+                    title="সাধারণ সদস্যে পরিবর্তন"
+                    disabled={updateMutation.isPending}
+                  >
+                    <UserMinus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
 
               {/* Admin's members preview */}
