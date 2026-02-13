@@ -94,6 +94,30 @@ function initSheets() {
   
   // পুরনো ডেটা মাইগ্রেশন চেক
   migrateMonthlyDuesToColumnBased();
+  
+  // annual_dues ও special_dues এ payments ও totalAmount কলাম মাইগ্রেশন
+  migrateAddMissingColumns("annual_dues", ["totalAmount", "payments"]);
+  migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
+}
+
+// বিদ্যমান শিটে অনুপস্থিত কলাম যোগ করা
+function migrateAddMissingColumns(sheetName, requiredColumns) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 1) return;
+  
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+  
+  for (var i = 0; i < requiredColumns.length; i++) {
+    var col = requiredColumns[i];
+    if (headers.indexOf(col) === -1) {
+      var newCol = lastCol + 1;
+      sheet.getRange(1, newCol).setValue(col);
+      sheet.getRange(1, newCol).setFontWeight("bold");
+      headers.push(col);
+      lastCol = newCol;
+    }
+  }
 }
 
 function generateId() {
