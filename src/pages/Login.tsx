@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Users, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { login, isConfigured } from "@/lib/googleSheets";
 import { saveAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -79,13 +80,12 @@ const Login = () => {
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
       <div className="flex flex-1 flex-col items-center justify-center px-6">
-        <div className="mb-8 flex flex-col items-center animate-fade-in">
-          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-primary-foreground/15 backdrop-blur-sm">
-            <Users className="h-10 w-10 text-primary-foreground" />
-          </div>
-          <h1 className="text-2xl font-bold text-primary-foreground">সমিতি ম্যানেজার</h1>
-          <p className="mt-1 text-sm text-primary-foreground/70">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
-        </div>
+         <div className="mb-8 flex flex-col items-center animate-fade-in">
+           <img src={gfdoLogo} alt="GFDO Logo" className="mb-4 h-24 w-24 rounded-full shadow-lg" />
+           <h1 className="text-2xl font-bold text-primary-foreground">GFDO</h1>
+           <p className="mt-0.5 text-sm text-primary-foreground/90">Gujarati Friends Development Organization</p>
+           <p className="mt-2 text-xs text-primary-foreground/70">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
+         </div>
 
         <div className="w-full max-w-sm animate-slide-up">
           <div className="rounded-2xl bg-card p-6 shadow-xl">
