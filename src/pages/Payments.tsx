@@ -150,6 +150,20 @@ const Payments = () => {
     return options;
   }, [selectedMemberId, members, groups]);
 
+  // Helper: get monthly rate for a specific month based on group rates
+  const getMonthlyRateForMonth = (monthLabel: string, rates?: { fromMonth: string; toMonth: string; amount: number }[]): number => {
+    if (!rates || rates.length === 0) return 0;
+    for (const rate of rates) {
+      const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
+      if (hasToMonth) {
+        if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) return rate.amount;
+      } else {
+        if (monthLabel >= rate.fromMonth) return rate.amount;
+      }
+    }
+    return rates[rates.length - 1]?.amount || 0;
+  };
+
   // Calculate selected member's total dues summary
   const memberDuesSummary = useMemo(() => {
     if (!selectedMemberId) return null;
@@ -217,19 +231,7 @@ const Payments = () => {
     return toIdx - fromIdx + 1;
   }, [monthFrom, monthTo, monthOptions]);
 
-  // Auto-calculate monthly amount based on group rates
-  const getMonthlyRateForMonth = (monthLabel: string, rates?: { fromMonth: string; toMonth: string; amount: number }[]): number => {
-    if (!rates || rates.length === 0) return 0;
-    for (const rate of rates) {
-      const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
-      if (hasToMonth) {
-        if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) return rate.amount;
-      } else {
-        if (monthLabel >= rate.fromMonth) return rate.amount;
-      }
-    }
-    return rates[rates.length - 1]?.amount || 0;
-  };
+
 
   const autoCalculatedAmount = useMemo(() => {
     if (!monthFrom || !monthTo || !selectedMemberId) return 0;
