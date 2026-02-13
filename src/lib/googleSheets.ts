@@ -77,6 +77,15 @@ export const addAnnualDue = (due: Omit<AnnualDue, "id">): Promise<AnnualDue> =>
 export const updateAnnualDue = (id: string, due: Partial<AnnualDue>): Promise<AnnualDue> =>
   apiCall<AnnualDue>("updateAnnualDue", { id, due });
 
+export const addAnnualDuePayment = (dueId: string, payment: {
+  amount: number;
+  paidDate: string;
+  receiver: string;
+  receiptNumber: string;
+  receiptUrl: string;
+}): Promise<AnnualDue> =>
+  apiCall<AnnualDue>("addAnnualDuePayment", { dueId, payment });
+
 // ===== Special Dues =====
 export const getSpecialDues = (memberId?: string): Promise<SpecialDue[]> =>
   apiCall<SpecialDue[]>("getSpecialDues", { memberId });

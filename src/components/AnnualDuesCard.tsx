@@ -1,118 +1,294 @@
-import { Calendar, CheckCircle2, XCircle, Clock, Receipt, User, CreditCard } from "lucide-react";
-import type { AnnualDue, Group } from "@/lib/types";
+import { useState } from "react";
+import {
+  Calendar, CheckCircle2, XCircle, Clock, Receipt, User,
+  ChevronDown, ChevronUp, Plus, Loader2, Save, Image, Hash
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getDriveImageUrl } from "@/lib/driveImage";
+import type { AnnualDue, AnnualDuePayment, Group } from "@/lib/types";
 
 interface AnnualDuesCardProps {
   annualDues: AnnualDue[];
   memberGroup: string;
   groups: Group[];
+  isAdmin: boolean;
+  memberId: string;
+  onAddPayment?: (year: string, payment: {
+    amount: number;
+    paidDate: string;
+    receiver: string;
+    receiptNumber: string;
+    receiptUrl: string;
+  }) => Promise<void>;
+  onImageView?: (url: string, title: string) => void;
 }
 
-const AnnualDuesCard = ({ annualDues, memberGroup, groups }: AnnualDuesCardProps) => {
+const AnnualDuesCard = ({
+  annualDues, memberGroup, groups, isAdmin, memberId,
+  onAddPayment, onImageView
+}: AnnualDuesCardProps) => {
   const groupData = groups.find(g => g.name === memberGroup);
   const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
   const startYear = startDate.getFullYear();
   const currentYear = new Date().getFullYear();
 
-  // Generate all years from group start to current
-  const years: number[] = [];
-  for (let y = startYear; y <= currentYear; y++) {
-    years.push(y);
-  }
+  const [expandedYear, setExpandedYear] = useState<number | null>(null);
+  const [payDialog, setPayDialog] = useState<{ year: number; due?: AnnualDue } | null>(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
+  const [payReceiptNo, setPayReceiptNo] = useState("");
+  const [payReceiptUrl, setPayReceiptUrl] = useState("");
+  const [paying, setPaying] = useState(false);
 
-  const getDue = (year: number): AnnualDue | undefined => {
-    return annualDues.find(d => String(d.year) === String(year));
+  const years: number[] = [];
+  for (let y = startYear; y <= currentYear; y++) years.push(y);
+
+  const getDue = (year: number): AnnualDue | undefined =>
+    annualDues.find(d => String(d.year) === String(year));
+
+  const getYearPaid = (due?: AnnualDue): number => {
+    if (!due) return 0;
+    if (due.payments && due.payments.length > 0) {
+      return due.payments.reduce((s, p) => s + p.amount, 0);
+    }
+    return due.status === "paid" ? due.amount : 0;
   };
 
-  const totalPaid = annualDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-  const totalDue = years.length * (annualDues.find(d => d.amount > 0)?.amount || 0);
-  const totalUnpaid = totalDue - totalPaid;
+  const totalPaid = years.reduce((s, y) => s + getYearPaid(getDue(y)), 0);
+  const totalTarget = years.reduce((s, y) => {
+    const due = getDue(y);
+    return s + (due?.totalAmount || due?.amount || 0);
+  }, 0);
+  const totalUnpaid = Math.max(0, totalTarget - totalPaid);
+
+  const handlePaySubmit = async () => {
+    if (!payDialog || !onAddPayment) return;
+    setPaying(true);
+    try {
+      await onAddPayment(String(payDialog.year), {
+        amount: Number(payAmount),
+        paidDate: payDate,
+        receiver: "",
+        receiptNumber: payReceiptNo,
+        receiptUrl: payReceiptUrl,
+      });
+      setPayDialog(null);
+      setPayAmount("");
+      setPayReceiptNo("");
+      setPayReceiptUrl("");
+    } finally {
+      setPaying(false);
+    }
+  };
 
   return (
-    <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-      <div className="p-3 border-b border-border/50">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-primary" />
-          এককালীন বাৎসরিক চাঁদা
-        </h3>
-        {/* Summary row */}
-        <div className="flex items-center gap-3 mt-2">
-          <div className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-success" />
-            <span className="text-[10px] text-muted-foreground">পরিশোধিত: <span className="font-semibold text-success">৳{totalPaid.toLocaleString("bn-BD")}</span></span>
-          </div>
-          {totalUnpaid > 0 && (
+    <>
+      <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+        {/* Header */}
+        <div className="p-3 border-b border-border/50">
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-primary" />
+            এককালীন বাৎসরিক চাঁদা
+          </h3>
+          <div className="flex items-center gap-3 mt-2">
             <div className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-destructive" />
-              <span className="text-[10px] text-muted-foreground">বকেয়া: <span className="font-semibold text-destructive">৳{totalUnpaid.toLocaleString("bn-BD")}</span></span>
+              <span className="h-2 w-2 rounded-full bg-success" />
+              <span className="text-[10px] text-muted-foreground">পরিশোধিত: <span className="font-semibold text-success">৳{totalPaid.toLocaleString("bn-BD")}</span></span>
             </div>
-          )}
+            {totalUnpaid > 0 && (
+              <div className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-destructive" />
+                <span className="text-[10px] text-muted-foreground">বকেয়া: <span className="font-semibold text-destructive">৳{totalUnpaid.toLocaleString("bn-BD")}</span></span>
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* Year List */}
+        <div className="divide-y divide-border/30">
+          {years.map(year => {
+            const due = getDue(year);
+            const paid = getYearPaid(due);
+            const target = due?.totalAmount || due?.amount || 0;
+            const remaining = Math.max(0, target - paid);
+            const isFullPaid = target > 0 && paid >= target;
+            const isPartial = paid > 0 && !isFullPaid;
+            const isExpanded = expandedYear === year;
+            const payments = due?.payments || [];
+
+            return (
+              <div key={year}>
+                {/* Year Row */}
+                <button
+                  onClick={() => setExpandedYear(isExpanded ? null : year)}
+                  className={`w-full px-4 py-3 text-left transition-colors ${
+                    isFullPaid ? "bg-success/5" : isPartial ? "bg-warning/5" : "bg-destructive/5"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                        isFullPaid ? "bg-success/15" : isPartial ? "bg-warning/15" : "bg-destructive/15"
+                      }`}>
+                        {isFullPaid ? <CheckCircle2 className="h-4 w-4 text-success" /> :
+                         isPartial ? <Clock className="h-4 w-4 text-warning" /> :
+                         <XCircle className="h-4 w-4 text-destructive" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-foreground">{year}</p>
+                        <p className={`text-[10px] font-medium ${
+                          isFullPaid ? "text-success" : isPartial ? "text-warning" : "text-destructive"
+                        }`}>
+                          {isFullPaid ? "সম্পূর্ণ পরিশোধিত" : isPartial ? `আংশিক পরিশোধিত` : "বকেয়া"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        {target > 0 && (
+                          <p className="text-[10px] text-muted-foreground">মোট: ৳{target.toLocaleString("bn-BD")}</p>
+                        )}
+                        <p className="text-sm font-bold text-foreground">
+                          {paid > 0 ? `৳${paid.toLocaleString("bn-BD")}` : "—"}
+                        </p>
+                        {remaining > 0 && (
+                          <p className="text-[10px] text-destructive font-medium">বাকি: ৳{remaining.toLocaleString("bn-BD")}</p>
+                        )}
+                      </div>
+                      {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                    </div>
+                  </div>
+                </button>
+
+                {/* Expanded: Payment History */}
+                {isExpanded && (
+                  <div className="bg-secondary/20 px-4 py-3 space-y-2">
+                    {payments.length > 0 ? (
+                      <>
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">পেমেন্ট হিস্ট্রি ({payments.length} কিস্তি)</p>
+                        {payments.map((p, i) => (
+                          <div key={p.id || i} className="rounded-lg bg-card p-2.5 border border-border/30">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-success/10">
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                                </div>
+                                <div>
+                                  <p className="text-xs font-semibold text-foreground">৳{p.amount.toLocaleString("bn-BD")}</p>
+                                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                                    <span className="flex items-center gap-0.5">
+                                      <Calendar className="h-2.5 w-2.5" /> {p.paidDate}
+                                    </span>
+                                    {p.receiptNumber && (
+                                      <span className="flex items-center gap-0.5">
+                                        <Hash className="h-2.5 w-2.5" /> {p.receiptNumber}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {p.receiver && (
+                                  <span className="text-[9px] text-muted-foreground flex items-center gap-0.5">
+                                    <User className="h-2.5 w-2.5" /> {p.receiver}
+                                  </span>
+                                )}
+                                {p.receiptUrl && (
+                                  <button
+                                    onClick={() => onImageView?.(p.receiptUrl, `রিসিপ্ট #${p.receiptNumber || i + 1}`)}
+                                    className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 hover:bg-primary/20 transition-colors"
+                                  >
+                                    <Image className="h-3 w-3 text-primary" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground text-center py-2">কোনো পেমেন্ট রেকর্ড নেই</p>
+                    )}
+
+                    {/* Add Payment Button (Admin only) */}
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full h-8 text-xs"
+                        onClick={() => {
+                          setPayDialog({ year, due });
+                          setPayAmount("");
+                          setPayDate(new Date().toISOString().split("T")[0]);
+                          setPayReceiptNo("");
+                          setPayReceiptUrl("");
+                        }}
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        পেমেন্ট যোগ করুন
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {years.length === 0 && (
+          <p className="text-xs text-muted-foreground text-center py-6">কোনো রেকর্ড নেই</p>
+        )}
       </div>
 
-      <div className="divide-y divide-border/30">
-        {years.map(year => {
-          const due = getDue(year);
-          const isPaid = due?.status === "paid";
-          const isPending = due?.status === "pending";
-          const isUnpaid = !due || due.status === "unpaid";
-
-          return (
-            <div key={year} className={`px-4 py-3 ${isPaid ? "bg-success/5" : isPending ? "bg-warning/5" : "bg-destructive/5"}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    isPaid ? "bg-success/15" : isPending ? "bg-warning/15" : "bg-destructive/15"
-                  }`}>
-                    {isPaid ? <CheckCircle2 className="h-4.5 w-4.5 text-success" /> :
-                     isPending ? <Clock className="h-4.5 w-4.5 text-warning" /> :
-                     <XCircle className="h-4.5 w-4.5 text-destructive" />}
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-foreground">{year}</p>
-                    <p className={`text-[10px] font-medium ${
-                      isPaid ? "text-success" : isPending ? "text-warning" : "text-destructive"
-                    }`}>
-                      {isPaid ? "পরিশোধিত" : isPending ? "অপেক্ষমাণ" : "বকেয়া"}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-foreground">৳{due?.amount?.toLocaleString("bn-BD") || "—"}</p>
-                </div>
-              </div>
-
-              {/* Details for paid/pending */}
-              {due && (isPaid || isPending) && (
-                <div className="mt-2 ml-11.5 grid grid-cols-2 gap-x-4 gap-y-1">
-                  {due.paidDate && (
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-[10px] text-muted-foreground">তারিখ: <span className="font-medium text-foreground">{due.paidDate}</span></span>
-                    </div>
-                  )}
-                  {due.receiver && (
-                    <div className="flex items-center gap-1">
-                      <User className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-[10px] text-muted-foreground">গ্রহীতা: <span className="font-medium text-foreground">{due.receiver}</span></span>
-                    </div>
-                  )}
-                  {due.receiptUrl && (
-                    <div className="flex items-center gap-1">
-                      <Receipt className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-[10px] text-primary font-medium cursor-pointer">রিসিপ্ট দেখুন</span>
-                    </div>
-                  )}
+      {/* Payment Dialog */}
+      {payDialog && (
+        <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
+          <DialogContent className="max-w-xs">
+            <DialogHeader>
+              <DialogTitle className="text-sm">{payDialog.year} - পেমেন্ট যোগ</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              {payDialog.due && (
+                <div className="rounded-lg bg-secondary/30 p-2.5 text-center">
+                  <p className="text-[10px] text-muted-foreground">মোট চাঁদা</p>
+                  <p className="text-sm font-bold text-foreground">৳{(payDialog.due.totalAmount || payDialog.due.amount || 0).toLocaleString("bn-BD")}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    জমা: ৳{getYearPaid(payDialog.due).toLocaleString("bn-BD")} | বাকি: ৳{Math.max(0, (payDialog.due.totalAmount || payDialog.due.amount || 0) - getYearPaid(payDialog.due)).toLocaleString("bn-BD")}
+                  </p>
                 </div>
               )}
+              <div className="space-y-1">
+                <Label className="text-xs">পরিমাণ (৳) *</Label>
+                <Input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="টাকার পরিমাণ" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">তারিখ *</Label>
+                <Input type="date" value={payDate} onChange={e => setPayDate(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">রিসিপ্ট নম্বর</Label>
+                <Input value={payReceiptNo} onChange={e => setPayReceiptNo(e.target.value)} placeholder="যেমন: R-001" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">রিসিপ্ট ছবি URL</Label>
+                <Input value={payReceiptUrl} onChange={e => setPayReceiptUrl(e.target.value)} placeholder="Google Drive ছবির লিংক" />
+              </div>
+              <Button
+                className="w-full"
+                disabled={paying || !payAmount}
+                onClick={handlePaySubmit}
+              >
+                {paying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                {paying ? "সংরক্ষণ হচ্ছে..." : "পেমেন্ট সংরক্ষণ করুন"}
+              </Button>
             </div>
-          );
-        })}
-      </div>
-
-      {years.length === 0 && (
-        <p className="text-xs text-muted-foreground text-center py-6">কোনো রেকর্ড নেই</p>
+          </DialogContent>
+        </Dialog>
       )}
-    </div>
+    </>
   );
 };
 

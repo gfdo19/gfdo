@@ -41,15 +41,26 @@ export interface MonthlyDue {
   receiptUrl: string;
 }
 
+export interface AnnualDuePayment {
+  id: string;
+  amount: number;
+  paidDate: string;
+  receiver: string;
+  receiptNumber: string;
+  receiptUrl: string;
+}
+
 export interface AnnualDue {
   id: string;
   memberId: string;
   year: string;
-  amount: number;
-  status: "paid" | "unpaid" | "pending";
+  totalAmount: number; // Total amount for the year (set by admin)
+  amount: number; // Total paid so far (backward compat)
+  status: "paid" | "unpaid" | "pending" | "partial";
   paidDate: string;
   receiver: string;
   receiptUrl: string;
+  payments?: AnnualDuePayment[]; // Installment history
 }
 
 export interface SpecialDue {

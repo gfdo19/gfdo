@@ -350,6 +350,39 @@ const MemberProfile = () => {
                 annualDues={annualDues}
                 memberGroup={member.group}
                 groups={groups}
+                isAdmin={admin}
+                memberId={id || ""}
+                onAddPayment={async (year, payment) => {
+                  const due = annualDues.find(d => String(d.year) === year);
+                  if (due) {
+                    const { addAnnualDuePayment } = await import("@/lib/googleSheets");
+                    await addAnnualDuePayment(due.id, payment);
+                  } else {
+                    const { addAnnualDue } = await import("@/lib/googleSheets");
+                    await addAnnualDue({
+                      memberId: id!,
+                      year,
+                      totalAmount: payment.amount,
+                      amount: payment.amount,
+                      status: "partial",
+                      paidDate: payment.paidDate,
+                      receiver: payment.receiver,
+                      receiptUrl: payment.receiptUrl,
+                      payments: [{
+                        id: "",
+                        amount: payment.amount,
+                        paidDate: payment.paidDate,
+                        receiver: payment.receiver,
+                        receiptNumber: payment.receiptNumber,
+                        receiptUrl: payment.receiptUrl,
+                      }],
+                    });
+                  }
+                  queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
+                  queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  toast({ title: "সংরক্ষিত!", description: `${year} বাৎসরিক চাঁদা আপডেট হয়েছে` });
+                }}
+                onImageView={(url, title) => setShowImageDialog({ url, title })}
               />
 
               <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
