@@ -243,6 +243,29 @@ export const deleteBankTransaction = (id: string): Promise<{ success: boolean }>
 export const approveBankTransaction = (id: string): Promise<any> =>
   apiCall("approveBankTransaction", { id });
 
+// ===== Payment Requests =====
+export const getPaymentRequests = (memberId?: string): Promise<import("./types").PaymentRequest[]> =>
+  apiCall<import("./types").PaymentRequest[]>("getPaymentRequests", { memberId });
+
+export const addPaymentRequest = (request: Omit<import("./types").PaymentRequest, "id" | "createdAt" | "status" | "reviewedAt" | "reviewedBy" | "adminNote">): Promise<import("./types").PaymentRequest> =>
+  apiCall<import("./types").PaymentRequest>("addPaymentRequest", { request });
+
+export const approvePaymentRequest = (id: string, data: {
+  monthlyAmount?: number;
+  perMonthAmount?: number;
+  annualAmount?: number;
+  grandTotal?: number;
+  adminNote?: string;
+  reviewedBy: string;
+}): Promise<import("./types").PaymentRequest> =>
+  apiCall<import("./types").PaymentRequest>("approvePaymentRequest", { id, data });
+
+export const rejectPaymentRequest = (id: string, data: {
+  adminNote: string;
+  reviewedBy: string;
+}): Promise<import("./types").PaymentRequest> =>
+  apiCall<import("./types").PaymentRequest>("rejectPaymentRequest", { id, data });
+
 // ===== Dashboard Summary =====
 export const getDashboardSummary = (): Promise<{
   totalMembers: number;

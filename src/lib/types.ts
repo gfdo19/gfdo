@@ -106,12 +106,19 @@ export interface Investment {
   approvedBy: string;
 }
 
+export interface MonthlyRate {
+  fromMonth: string; // e.g. "জানুয়ারি ২০২৫"
+  toMonth: string;   // e.g. "জুন ২০২৫"
+  amount: number;    // per month amount
+}
+
 export interface Group {
   id: string;
   name: string;
   startDate: string;
   description: string;
   annualDueAmount: number; // প্রতি বছর এককালীন চাঁদার পরিমাণ
+  monthlyRates?: MonthlyRate[]; // মাস রেঞ্জ ভিত্তিক চাঁদার পরিমাণ
   createdAt: string;
 }
 
@@ -160,6 +167,31 @@ export interface PaymentRecord {
   receiver: string;
   paidDate: string;
   createdAt: string;
+}
+
+export type PaymentMethod = "bkash" | "nagad" | "rocket" | "bank" | "cash";
+
+export type PaymentRequestStatus = "pending" | "approved" | "rejected";
+
+export interface PaymentRequest {
+  id: string;
+  memberId: string;
+  memberName: string;
+  assignedAdmin: string; // admin who should approve
+  monthFrom: string;
+  monthTo: string;
+  monthCount: number;
+  monthlyAmount: number;
+  perMonthAmount: number;
+  annualAmount: number;
+  grandTotal: number;
+  paymentMethod: PaymentMethod;
+  paymentProofUrl: string;
+  status: PaymentRequestStatus;
+  adminNote: string;
+  createdAt: string;
+  reviewedAt: string;
+  reviewedBy: string;
 }
 
 export interface LoginResult {

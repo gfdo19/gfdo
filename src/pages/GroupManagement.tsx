@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getGroups, addGroup, deleteGroup, getMembers, isConfigured } from "@/lib/googleSheets";
+import { getGroups, addGroup, updateGroup, deleteGroup, getMembers, isConfigured } from "@/lib/googleSheets";
 import { isAdministrator, isAdmin } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import BottomNav from "@/components/BottomNav";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import type { MonthlyRate } from "@/lib/types";
+
+const BANGLA_MONTHS_FULL = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
 const GroupManagement = () => {
   const navigate = useNavigate();
@@ -24,6 +27,9 @@ const GroupManagement = () => {
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: "", startDate: "", description: "", annualDueAmount: "" });
+  const [monthlyRates, setMonthlyRates] = useState<{ fromMonth: string; toMonth: string; amount: string }[]>([]);
+  const [editRatesGroupId, setEditRatesGroupId] = useState<string | null>(null);
+  const [editRates, setEditRates] = useState<{ fromMonth: string; toMonth: string; amount: string }[]>([]);
 
   const { data: groups = [], isLoading } = useQuery({
     queryKey: ["groups"],
@@ -45,7 +51,7 @@ const GroupManagement = () => {
     members.filter(m => m.group === groupName).length;
 
   const addMutation = useMutation({
-    mutationFn: (group: { name: string; startDate: string; description: string; annualDueAmount: number }) => addGroup(group),
+    mutationFn: (group: Omit<import("@/lib/types").Group, "id" | "createdAt">) => addGroup(group),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
       queryClient.invalidateQueries({ queryKey: ["members"] });
@@ -74,7 +80,71 @@ const GroupManagement = () => {
       toast({ title: "ত্রুটি", description: "দলের নাম ও শুরুর তারিখ আবশ্যক", variant: "destructive" });
       return;
     }
-    addMutation.mutate({ ...form, annualDueAmount: Number(form.annualDueAmount) || 0 });
+    const rates: MonthlyRate[] = monthlyRates
+      .filter(r => r.fromMonth && r.toMonth && Number(r.amount) > 0)
+      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth, amount: Number(r.amount) }));
+    addMutation.mutate({ ...form, annualDueAmount: Number(form.annualDueAmount) || 0, monthlyRates: rates });
+  };
+
+  const generateMonthOptions = (startDate: string) => {
+    if (!startDate) return [];
+    const start = new Date(startDate);
+    const now = new Date();
+    const options: string[] = [];
+    let current = new Date(start.getFullYear(), start.getMonth(), 1);
+    while (current <= now) {
+      options.push(`${BANGLA_MONTHS_FULL[current.getMonth()]} ${current.getFullYear()}`);
+      current.setMonth(current.getMonth() + 1);
+    }
+    // Also add future months (next 12)
+    for (let i = 0; i < 12; i++) {
+      options.push(`${BANGLA_MONTHS_FULL[current.getMonth()]} ${current.getFullYear()}`);
+      current.setMonth(current.getMonth() + 1);
+    }
+    return options;
+  };
+
+  const addRateRow = () => {
+    setMonthlyRates(prev => [...prev, { fromMonth: "", toMonth: "", amount: "" }]);
+  };
+
+  const updateRateRow = (index: number, field: string, value: string) => {
+    setMonthlyRates(prev => prev.map((r, i) => i === index ? { ...r, [field]: value } : r));
+  };
+
+  const removeRateRow = (index: number) => {
+    setMonthlyRates(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => updateGroup(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
+      toast({ title: "সফল!", description: "মাসিক চাঁদার হার আপডেট হয়েছে" });
+      setEditRatesGroupId(null);
+    },
+    onError: (err) => {
+      toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "আপডেট করা যায়নি", variant: "destructive" });
+    },
+  });
+
+  const handleSaveRates = () => {
+    if (!editRatesGroupId) return;
+    const rates: MonthlyRate[] = editRates
+      .filter(r => r.fromMonth && r.toMonth && Number(r.amount) > 0)
+      .map(r => ({ fromMonth: r.fromMonth, toMonth: r.toMonth, amount: Number(r.amount) }));
+    updateMutation.mutate({ id: editRatesGroupId, data: { monthlyRates: rates } });
+  };
+
+  const openEditRates = (group: any) => {
+    setEditRatesGroupId(group.id);
+    setEditRates(
+      (group.monthlyRates || []).map((r: MonthlyRate) => ({
+        fromMonth: r.fromMonth,
+        toMonth: r.toMonth,
+        amount: String(r.amount),
+      }))
+    );
   };
 
   if (!canManage) {
@@ -166,6 +236,62 @@ const GroupManagement = () => {
                     এই দলের সদস্যদের প্রতি বছর এককালীন চাঁদার পরিমাণ
                   </p>
                 </div>
+
+                {/* Monthly Rates in create form */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-semibold">মাসিক চাঁদার হার (মাস রেঞ্জ ভিত্তিক)</Label>
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={addRateRow}>
+                      <Plus className="h-3 w-3 mr-1" /> রেঞ্জ যোগ
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    বিভিন্ন মাস রেঞ্জে ভিন্ন চাঁদার পরিমাণ সেট করুন
+                  </p>
+                  {monthlyRates.map((rate, idx) => {
+                    const monthOpts = form.startDate ? generateMonthOptions(form.startDate) : [];
+                    return (
+                      <div key={idx} className="flex items-end gap-1.5 rounded-md border border-border/50 p-2 bg-secondary/20">
+                        <div className="flex-1 space-y-1">
+                          <Label className="text-[10px]">থেকে</Label>
+                          <select
+                            className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                            value={rate.fromMonth}
+                            onChange={(e) => updateRateRow(idx, "fromMonth", e.target.value)}
+                          >
+                            <option value="">নির্বাচন</option>
+                            {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        </div>
+                        <div className="flex-1 space-y-1">
+                          <Label className="text-[10px]">পর্যন্ত</Label>
+                          <select
+                            className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                            value={rate.toMonth}
+                            onChange={(e) => updateRateRow(idx, "toMonth", e.target.value)}
+                          >
+                            <option value="">নির্বাচন</option>
+                            {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        </div>
+                        <div className="w-20 space-y-1">
+                          <Label className="text-[10px]">৳/মাস</Label>
+                          <Input
+                            type="number"
+                            className="h-8 text-xs"
+                            placeholder="টাকা"
+                            value={rate.amount}
+                            onChange={(e) => updateRateRow(idx, "amount", e.target.value)}
+                          />
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => removeRateRow(idx)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+
                 <Button onClick={handleAdd} className="w-full h-11" disabled={addMutation.isPending}>
                   {addMutation.isPending ? (
                     <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> তৈরি হচ্ছে...</>
@@ -212,22 +338,41 @@ const GroupManagement = () => {
                       এককালীন: ৳{group.annualDueAmount?.toLocaleString("bn-BD")}/বছর
                     </Badge>
                   )}
+                  {(group.monthlyRates && group.monthlyRates.length > 0) && (
+                    <div className="mt-1.5 space-y-0.5">
+                      {group.monthlyRates.map((r, i) => (
+                        <Badge key={i} variant="secondary" className="text-[9px] mr-1">
+                          {r.fromMonth} → {r.toMonth}: ৳{r.amount}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                   {group.description && (
                     <p className="text-[10px] text-muted-foreground mt-1.5">{group.description}</p>
                   )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-destructive hover:text-destructive"
-                  onClick={() => {
-                    if (confirm("এই দলটি মুছে ফেলতে চান?")) {
-                      deleteMutation.mutate(group.id);
-                    }
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <div className="flex flex-col gap-1 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs h-7"
+                    onClick={() => openEditRates(group)}
+                  >
+                    মাসিক হার
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-destructive hover:text-destructive"
+                    onClick={() => {
+                      if (confirm("এই দলটি মুছে ফেলতে চান?")) {
+                        deleteMutation.mutate(group.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
 
               {/* Members in this group */}
@@ -257,6 +402,72 @@ const GroupManagement = () => {
           )}
         </div>
       </div>
+
+      {/* Edit Monthly Rates Dialog */}
+      {editRatesGroupId && (
+        <Dialog open={!!editRatesGroupId} onOpenChange={() => setEditRatesGroupId(null)}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto max-w-md">
+            <DialogHeader>
+              <DialogTitle>মাসিক চাঁদার হার সেট করুন</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 pt-2">
+              <p className="text-xs text-muted-foreground">
+                মাস রেঞ্জ অনুযায়ী প্রতি মাসে কত টাকা চাঁদা নেওয়া হবে তা সেট করুন।
+              </p>
+              {editRates.map((rate, idx) => {
+                const group = groups.find(g => g.id === editRatesGroupId);
+                const monthOpts = group ? generateMonthOptions(group.startDate) : [];
+                return (
+                  <div key={idx} className="flex items-end gap-1.5 rounded-md border border-border/50 p-2 bg-secondary/20">
+                    <div className="flex-1 space-y-1">
+                      <Label className="text-[10px]">থেকে</Label>
+                      <select
+                        className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                        value={rate.fromMonth}
+                        onChange={(e) => setEditRates(prev => prev.map((r, i) => i === idx ? { ...r, fromMonth: e.target.value } : r))}
+                      >
+                        <option value="">নির্বাচন</option>
+                        {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <Label className="text-[10px]">পর্যন্ত</Label>
+                      <select
+                        className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                        value={rate.toMonth}
+                        onChange={(e) => setEditRates(prev => prev.map((r, i) => i === idx ? { ...r, toMonth: e.target.value } : r))}
+                      >
+                        <option value="">নির্বাচন</option>
+                        {monthOpts.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div className="w-20 space-y-1">
+                      <Label className="text-[10px]">৳/মাস</Label>
+                      <Input
+                        type="number"
+                        className="h-8 text-xs"
+                        placeholder="টাকা"
+                        value={rate.amount}
+                        onChange={(e) => setEditRates(prev => prev.map((r, i) => i === idx ? { ...r, amount: e.target.value } : r))}
+                      />
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => setEditRates(prev => prev.filter((_, i) => i !== idx))}>
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                );
+              })}
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setEditRates(prev => [...prev, { fromMonth: "", toMonth: "", amount: "" }])}>
+                <Plus className="h-3 w-3 mr-1" /> নতুন রেঞ্জ যোগ করুন
+              </Button>
+              <Button className="w-full h-11" onClick={handleSaveRates} disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                সংরক্ষণ করুন
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <BottomNav />
     </div>

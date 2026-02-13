@@ -10,7 +10,7 @@ interface FileUploadProps {
   currentUrl?: string;
   onUploadComplete: (url: string) => void;
   memberId: string;
-  fileType: "photo" | "nid" | "nomineeNid" | "agreement" | "receipt";
+  fileType: "photo" | "nid" | "nomineeNid" | "agreement" | "receipt" | "payment-proof";
   disabled?: boolean;
 }
 

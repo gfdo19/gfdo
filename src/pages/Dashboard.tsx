@@ -1,4 +1,4 @@
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
@@ -391,6 +391,13 @@ const Dashboard = () => {
             </div>
             <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকর্ড</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">চাঁদা আদায় রেকর্ড করুন</p>
+          </button>
+          <button onClick={() => navigate("/payment-requests")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
+              <Send className="h-5 w-5 text-accent" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকোয়েস্ট</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">সদস্যদের অনুরোধ</p>
           </button>
           <button onClick={() => navigate("/finances")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10 mb-2">
