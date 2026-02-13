@@ -128,7 +128,10 @@ const Login = () => {
               </Button>
             </form>
             <p className="mt-4 text-center text-xs text-muted-foreground">
-              সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন
+              পাসওয়ার্ড ভুলে গেছেন? অ্যাডমিনের সাথে যোগাযোগ করুন
+            </p>
+            <p className="mt-1 text-center text-xs text-muted-foreground">
+              📞 অ্যাডমিন: <a href="tel:" className="font-semibold text-primary underline">ফোন করুন</a>
             </p>
           </div>
 
