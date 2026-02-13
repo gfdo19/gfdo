@@ -53,6 +53,7 @@ function initSheets() {
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
    getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"]);
+  getOrCreateSheet("payment_requests", ["id", "memberId", "memberName", "assignedAdmin", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "grandTotal", "paymentMethod", "paymentProofUrl", "status", "adminNote", "createdAt", "reviewedAt", "reviewedBy"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -452,6 +453,10 @@ function doPost(e) {
        case "approveBankTransaction": result = handleApproveBankTransaction(body.id); break;
        case "deleteBankTransaction": result = handleDeleteRow("bank_transactions", body.id); break;
       case "getDashboardSummary": result = handleDashboardSummary(); break;
+      case "getPaymentRequests": result = handleGetPaymentRequests(body.memberId); break;
+      case "addPaymentRequest": result = handleAddPaymentRequest(body.request); break;
+      case "approvePaymentRequest": result = handleApprovePaymentRequest(body.id, body.data); break;
+      case "rejectPaymentRequest": result = handleRejectPaymentRequest(body.id, body.data); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -1302,6 +1307,72 @@ function handleAddPaymentRecord(record) {
   // JSON পার্স করে রিটার্ন
   data.specialAmounts = record.specialAmounts || {};
   return data;
+}
+
+// ===== পেমেন্ট রিকোয়েস্ট =====
+function handleGetPaymentRequests(memberId) {
+  var all = sheetToArray("payment_requests");
+  if (memberId) {
+    return all.filter(function(r) { return String(r.memberId) === String(memberId); });
+  }
+  return all;
+}
+
+function handleAddPaymentRequest(request) {
+  var sheet = getSpreadsheet().getSheetByName("payment_requests");
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  var data = {
+    id: id,
+    memberId: request.memberId || "",
+    memberName: request.memberName || "",
+    assignedAdmin: request.assignedAdmin || "",
+    monthFrom: request.monthFrom || "",
+    monthTo: request.monthTo || "",
+    monthCount: Number(request.monthCount) || 0,
+    monthlyAmount: Number(request.monthlyAmount) || 0,
+    perMonthAmount: Number(request.perMonthAmount) || 0,
+    annualAmount: Number(request.annualAmount) || 0,
+    grandTotal: Number(request.grandTotal) || 0,
+    paymentMethod: request.paymentMethod || "",
+    paymentProofUrl: request.paymentProofUrl || "",
+    status: "pending",
+    adminNote: "",
+    createdAt: new Date().toISOString(),
+    reviewedAt: "",
+    reviewedBy: ""
+  };
+  
+  var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
+  sheet.appendRow(row);
+  return data;
+}
+
+function handleApprovePaymentRequest(id, updateData) {
+  var updates = {
+    status: "approved",
+    reviewedAt: new Date().toISOString(),
+    reviewedBy: updateData.reviewedBy || "",
+    adminNote: updateData.adminNote || ""
+  };
+  if (updateData.monthlyAmount !== undefined) updates.monthlyAmount = Number(updateData.monthlyAmount);
+  if (updateData.perMonthAmount !== undefined) updates.perMonthAmount = Number(updateData.perMonthAmount);
+  if (updateData.annualAmount !== undefined) updates.annualAmount = Number(updateData.annualAmount);
+  if (updateData.grandTotal !== undefined) updates.grandTotal = Number(updateData.grandTotal);
+  
+  return handleUpdateRow("payment_requests", id, updates);
+}
+
+function handleRejectPaymentRequest(id, updateData) {
+  var updates = {
+    status: "rejected",
+    reviewedAt: new Date().toISOString(),
+    reviewedBy: updateData.reviewedBy || "",
+    adminNote: updateData.adminNote || ""
+  };
+  
+  return handleUpdateRow("payment_requests", id, updates);
 }
 
 function handleDeletePaymentRecord(id) {
