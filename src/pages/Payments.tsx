@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,6 +156,47 @@ const Payments = () => {
     if (fromIdx < 0 || toIdx < 0) return 0;
     return toIdx - fromIdx + 1;
   }, [monthFrom, monthTo, monthOptions]);
+
+  // Auto-calculate monthly amount based on group rates
+  const getMonthlyRateForMonth = (monthLabel: string, rates?: { fromMonth: string; toMonth: string; amount: number }[]): number => {
+    if (!rates || rates.length === 0) return 0;
+    for (const rate of rates) {
+      const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
+      if (hasToMonth) {
+        if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) return rate.amount;
+      } else {
+        if (monthLabel >= rate.fromMonth) return rate.amount;
+      }
+    }
+    return rates[rates.length - 1]?.amount || 0;
+  };
+
+  const autoCalculatedAmount = useMemo(() => {
+    if (!monthFrom || !monthTo || !selectedMemberId) return 0;
+    const member = members.find(m => m.id === selectedMemberId);
+    if (!member) return 0;
+    const group = groups.find(g => g.name === member.group);
+    if (!group?.monthlyRates || group.monthlyRates.length === 0) {
+      // Fallback to settings monthlyAmount
+      const rate = settings?.monthlyAmount ? Number(settings.monthlyAmount) : 0;
+      return rate * selectedMonthCount;
+    }
+    const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
+    const toIdx = monthOptions.findIndex(m => m.label === monthTo);
+    if (fromIdx < 0 || toIdx < 0) return 0;
+    let total = 0;
+    for (let i = fromIdx; i <= toIdx; i++) {
+      total += getMonthlyRateForMonth(monthOptions[i].label, group.monthlyRates);
+    }
+    return total;
+  }, [monthFrom, monthTo, selectedMemberId, members, groups, settings, monthOptions, selectedMonthCount]);
+
+  // Auto-fill monthly amount when months change
+  useEffect(() => {
+    if (autoCalculatedAmount > 0 && monthFrom && monthTo) {
+      setMonthlyAmount(String(autoCalculatedAmount));
+    }
+  }, [autoCalculatedAmount, monthFrom, monthTo]);
 
   const perMonthAmount = useMemo(() => {
     if (!monthlyAmount || selectedMonthCount === 0) return 0;
@@ -419,10 +460,10 @@ const Payments = () => {
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">মোট টাকা (৳)</Label>
+                          <Label className="text-xs">মোট টাকা (৳) {autoCalculatedAmount > 0 && <span className="text-muted-foreground font-normal">(স্বয়ংক্রিয়)</span>}</Label>
                           <Input
                             type="number"
-                            placeholder={settings?.monthlyAmount ? `যেমন: ${Number(settings.monthlyAmount) * selectedMonthCount}` : "0"}
+                            placeholder="0"
                             value={monthlyAmount}
                             onChange={(e) => setMonthlyAmount(e.target.value)}
                             className="h-9"
