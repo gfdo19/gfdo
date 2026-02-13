@@ -47,6 +47,7 @@ const Payments = () => {
   const [specialAmounts, setSpecialAmounts] = useState<Record<string, string>>({});
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
+  const [selectedReceiver, setSelectedReceiver] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -123,6 +124,16 @@ const Payments = () => {
   const payableMembers = isAdminOnly
     ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId))
     : members.filter(m => m.active !== false && m.role !== "administrator");
+
+  // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
+  const adminMembers = members.filter(m => m.role === "admin" || m.role === "administrator");
+
+  // Auto-set receiver for non-administrator admins
+  useEffect(() => {
+    if (isAdminOnly && user) {
+      setSelectedReceiver(user.id);
+    }
+  }, [isAdminOnly, user]);
 
   // Generate month options for selected member
   const monthOptions: MonthOption[] = useMemo(() => {
@@ -289,6 +300,7 @@ const Payments = () => {
     setSpecialAmounts({});
     setReceiptUrl("");
     setReceiptNumber("");
+    if (!isAdminOnly) setSelectedReceiver("");
   };
 
   const handleSubmitPayment = async () => {
@@ -298,6 +310,10 @@ const Payments = () => {
     }
     if (!selectedMemberId) {
       toast({ title: "সদস্য বাছাই করুন", variant: "destructive" });
+      return;
+    }
+    if (!selectedReceiver) {
+      toast({ title: "গ্রহণকারী অ্যাডমিন বাছাই করুন", variant: "destructive" });
       return;
     }
 
@@ -312,7 +328,8 @@ const Payments = () => {
 
     setIsSubmitting(true);
     const today = new Date().toISOString().split("T")[0];
-    const receiverName = user?.name || "অ্যাডমিন";
+    const receiverMember = members.find(m => m.id === selectedReceiver);
+    const receiverName = receiverMember?.name || user?.name || "অ্যাডমিন";
     const member = members.find(m => m.id === selectedMemberId);
 
     try {
@@ -501,6 +518,26 @@ const Payments = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  {/* Receiver (Admin) Select */}
+                  <div className="space-y-1.5">
+                    <Label className="text-sm font-semibold">গ্রহণকারী অ্যাডমিন *</Label>
+                    {isAdminOnly ? (
+                      <Input value={user?.name || ""} disabled className="h-9 bg-muted" />
+                    ) : (
+                      <Select value={selectedReceiver} onValueChange={setSelectedReceiver}>
+                        <SelectTrigger><SelectValue placeholder="অ্যাডমিন বাছাই করুন" /></SelectTrigger>
+                        <SelectContent>
+                          {adminMembers.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {m.name} ({m.memberId})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <p className="text-[11px] text-muted-foreground">যে অ্যাডমিন টাকা গ্রহণ করেছেন তাকে সিলেক্ট করুন</p>
                   </div>
 
                   {selectedMemberId && (
