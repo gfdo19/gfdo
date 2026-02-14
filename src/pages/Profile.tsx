@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp } from "lucide-react";
+import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useQuery } from "@tanstack/react-query";
-import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups } from "@/lib/googleSheets";
-import { getAuth, clearAuth, isAdmin } from "@/lib/auth";
+import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember } from "@/lib/googleSheets";
+import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
+import { supabase } from "@/integrations/supabase/client";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import StatCard from "@/components/StatCard";
@@ -17,6 +20,9 @@ import PaymentRequestForm from "@/components/PaymentRequestForm";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+const SAMITI_CODE_KEY = "samiti_code";
 
 const statusMap = {
   paid: { icon: CheckCircle2, label: "পরিশোধিত", color: "text-success" },
@@ -24,9 +30,247 @@ const statusMap = {
   unpaid: { icon: XCircle, label: "বাকি", color: "text-destructive" },
 };
 
-const Profile = () => {
+// ============ Administrator Profile ============
+const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => void }) => {
+  const [activeEditor, setActiveEditor] = useState<"admin" | "samiti" | null>(null);
+
+  // Admin editor state
+  const [adminName, setAdminName] = useState(user.name);
+  const [adminPhone, setAdminPhone] = useState(user.phone || "");
+  const [adminEmail, setAdminEmail] = useState(user.email || "");
+  const [adminUsername, setAdminUsername] = useState(user.username || "");
+  const [adminPassword, setAdminPassword] = useState(user.password || "");
+  const [showPassword, setShowPassword] = useState(false);
+  const [savingAdmin, setSavingAdmin] = useState(false);
+
+  // Samiti editor state
+  const currentCode = localStorage.getItem(SAMITI_CODE_KEY) || "";
+  const [samitiName, setSamitiName] = useState("");
+  const [samitiCode, setSamitiCode] = useState(currentCode);
+  const [scriptUrl, setScriptUrlVal] = useState(getScriptUrl());
+  const [savingSamiti, setSavingSamiti] = useState(false);
+  const [samitiLoaded, setSamitiLoaded] = useState(false);
+
+  // Load samiti data from registry
+  const { data: samitiData } = useQuery({
+    queryKey: ["samitiRegistry", currentCode],
+    queryFn: async () => {
+      if (!currentCode) return null;
+      const { data } = await supabase
+        .from("samiti_registry")
+        .select("*")
+        .eq("code", currentCode)
+        .maybeSingle();
+      return data;
+    },
+    enabled: !!currentCode,
+  });
+
+  // Set samiti fields when data loads
+  if (samitiData && !samitiLoaded) {
+    setSamitiName(samitiData.name);
+    setSamitiCode(samitiData.code);
+    setScriptUrlVal(samitiData.script_url);
+    setSamitiLoaded(true);
+  }
+
+  const handleSaveAdmin = async () => {
+    setSavingAdmin(true);
+    try {
+      // Update in Google Sheets
+      if (isConfigured()) {
+        await updateMember(user.id, {
+          name: adminName,
+          phone: adminPhone,
+          email: adminEmail,
+          username: adminUsername,
+          password: adminPassword,
+        });
+      }
+      // Update local auth
+      const updatedUser = { ...user, name: adminName, phone: adminPhone, email: adminEmail, username: adminUsername, password: adminPassword };
+      saveAuth(updatedUser);
+      toast.success("অ্যাডমিনিস্ট্রেটর তথ্য আপডেট হয়েছে");
+      setActiveEditor(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "আপডেট করতে সমস্যা হয়েছে");
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handleSaveSamiti = async () => {
+    if (!samitiName.trim() || !samitiCode.trim() || !scriptUrl.trim()) {
+      toast.error("সব তথ্য পূরণ করুন");
+      return;
+    }
+    setSavingSamiti(true);
+    try {
+      if (samitiData) {
+        const { error } = await supabase
+          .from("samiti_registry")
+          .update({ name: samitiName.trim(), code: samitiCode.toUpperCase().trim(), script_url: scriptUrl.trim() })
+          .eq("id", samitiData.id);
+        if (error) throw new Error(error.message);
+      }
+      // Update local
+      setScriptUrl(scriptUrl.trim());
+      localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase().trim());
+      toast.success("সমিতির তথ্য আপডেট হয়েছে");
+      setActiveEditor(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "আপডেট করতে সমস্যা হয়েছে");
+    } finally {
+      setSavingSamiti(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      <PageHeader title="অ্যাডমিনিস্ট্রেটর" />
+
+      <div className="mx-auto max-w-lg px-4 -mt-3">
+        {/* Profile Card */}
+        <div className="mb-4 rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
+          <div className="flex items-center gap-4">
+            {user.photo ? (
+              <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
+            ) : (
+              <div className="flex h-16 w-16 items-center justify-center rounded-full gradient-primary text-xl font-bold text-primary-foreground">
+                {user.avatar || user.name.charAt(0)}
+              </div>
+            )}
+            <div>
+              <h2 className="text-lg font-bold text-foreground">{user.name}</h2>
+              <p className="text-sm text-muted-foreground">{user.phone}</p>
+              <p className="text-xs text-primary font-medium">অ্যাডমিনিস্ট্রেটর</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Editor Buttons */}
+        {!activeEditor && (
+          <div className="space-y-3 animate-fade-in">
+            <button
+              onClick={() => setActiveEditor("admin")}
+              className="w-full flex items-center gap-4 rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/30 transition-all"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+                <Edit3 className="h-5 w-5 text-primary" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold text-foreground">অ্যাডমিনিস্ট্রেটর এডিটর</p>
+                <p className="text-xs text-muted-foreground">নাম, ফোন, ইমেইল, ইউজারনেম, পাসওয়ার্ড পরিবর্তন</p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setActiveEditor("samiti")}
+              className="w-full flex items-center gap-4 rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/30 transition-all"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10">
+                <Building2 className="h-5 w-5 text-accent" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold text-foreground">সমিতি এডিটর</p>
+                <p className="text-xs text-muted-foreground">সমিতির নাম, কোড, Script URL পরিবর্তন</p>
+              </div>
+            </button>
+          </div>
+        )}
+
+        {/* Admin Editor */}
+        {activeEditor === "admin" && (
+          <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Edit3 className="h-4 w-4 text-primary" />
+                অ্যাডমিনিস্ট্রেটর এডিটর
+              </h3>
+              <button onClick={() => setActiveEditor(null)} className="text-xs text-muted-foreground hover:text-foreground">বাতিল</button>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">নাম</Label>
+                <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">ফোন নম্বর</Label>
+                <Input value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">ইমেইল</Label>
+                <Input value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">ইউজারনেম</Label>
+                <Input value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">পাসওয়ার্ড</Label>
+                <div className="relative">
+                  <Input type={showPassword ? "text" : "password"} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} className="h-10 pr-10" />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+              <Button onClick={handleSaveAdmin} className="w-full h-10" disabled={savingAdmin}>
+                {savingAdmin ? "সেভ হচ্ছে..." : <><Save className="h-4 w-4 mr-2" /> সেভ করুন</>}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Samiti Editor */}
+        {activeEditor === "samiti" && (
+          <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-accent" />
+                সমিতি এডিটর
+              </h3>
+              <button onClick={() => setActiveEditor(null)} className="text-xs text-muted-foreground hover:text-foreground">বাতিল</button>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">সমিতির নাম</Label>
+                <Input value={samitiName} onChange={(e) => setSamitiName(e.target.value)} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">সমিতি কোড</Label>
+                <Input value={samitiCode} onChange={(e) => setSamitiCode(e.target.value.toUpperCase())} className="h-10 font-mono uppercase" />
+                <p className="text-[10px] text-muted-foreground">সদস্যরা এই কোড দিয়ে লগইন করবে</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Google Apps Script URL</Label>
+                <Input value={scriptUrl} onChange={(e) => setScriptUrlVal(e.target.value)} className="h-10 text-xs" />
+              </div>
+              <Button onClick={handleSaveSamiti} className="w-full h-10" disabled={savingSamiti}>
+                {savingSamiti ? "সেভ হচ্ছে..." : <><Save className="h-4 w-4 mr-2" /> সেভ করুন</>}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Logout */}
+        <button
+          onClick={onLogout}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-destructive/10 py-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20"
+        >
+          <LogOut className="h-4 w-4" />
+          লগআউট
+        </button>
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+};
+
+// ============ Member/Admin Profile (original) ============
+const MemberAdminProfile = ({ user }: { user: any }) => {
   const navigate = useNavigate();
-  const user = getAuth();
   const configured = isConfigured();
   const adminOnly = isAdmin() && user?.role === "admin";
   const [activeTab, setActiveTab] = useState<"monthly" | "annual" | "special">("monthly");
@@ -40,52 +284,44 @@ const Profile = () => {
     enabled: configured && adminOnly,
   });
 
-  // Admin's assigned members
   const adminMembers = allMembers.filter(m => m.assignedAdmin === user?.id);
 
-  // Summary data for current user
   const { data: summary } = useQuery({
     queryKey: ["memberSummary", user?.id],
     queryFn: () => getMemberSummary(user!.id),
     enabled: configured && !!user?.id,
   });
 
-  // Monthly dues for current user
   const { data: monthlyDues = [], isLoading } = useQuery({
     queryKey: ["memberMonthlyDues", user?.id],
     queryFn: () => getMonthlyDues(user!.id),
     enabled: configured && !!user?.id,
   });
 
-  // Annual dues for current user
   const { data: annualDues = [] } = useQuery({
     queryKey: ["memberAnnualDues", user?.id],
     queryFn: () => getAnnualDues(user!.id),
     enabled: configured && !!user?.id,
   });
 
-  // Special dues for current user
   const { data: specialDues = [] } = useQuery({
     queryKey: ["memberSpecialDues", user?.id],
     queryFn: () => getSpecialDues(user!.id),
     enabled: configured && !!user?.id,
   });
 
-  // Special due definitions
   const { data: specialDueDefinitions = [] } = useQuery({
     queryKey: ["specialDueDefinitions"],
     queryFn: getSpecialDueDefinitions,
     enabled: configured,
   });
 
-  // Groups
   const { data: groups = [] } = useQuery({
     queryKey: ["groups"],
     queryFn: getGroups,
     enabled: configured,
   });
 
-  // Payment records for admin's members
   const { data: adminPaymentRecords = [] } = useQuery({
     queryKey: ["adminPaymentRecords", user?.id],
     queryFn: async () => {
@@ -95,7 +331,6 @@ const Profile = () => {
     enabled: configured && adminOnly && adminMembers.length > 0,
   });
 
-  // Calculate admin summary
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
       totalCollected: acc.totalCollected + record.grandTotal,
@@ -115,11 +350,6 @@ const Profile = () => {
     setViewImageUrl(getDriveImageUrl(url));
     setViewImageTitle(title);
   };
-
-  if (!user) {
-    navigate("/");
-    return null;
-  }
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -211,7 +441,6 @@ const Profile = () => {
         {/* Tab Content */}
         {activeTab === "monthly" && (
           <div className="space-y-4 animate-fade-in">
-            {/* Monthly Dues Grid (read-only) */}
             {user.group && groups.length > 0 && (
               <MonthlyDuesGrid
                 monthlyDues={monthlyDues}
@@ -221,16 +450,13 @@ const Profile = () => {
               />
             )}
 
-            {/* Payment History List */}
             <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
               <h3 className="mb-3 text-sm font-semibold text-foreground">চাঁদার ইতিহাস</h3>
-
               {isLoading && (
                 <div className="flex items-center justify-center py-6">
                   <Loader2 className="h-5 w-5 animate-spin text-primary" />
                 </div>
               )}
-
               {!isLoading && (
                 <div className="space-y-2.5">
                   {monthlyDues.map((p) => {
@@ -265,26 +491,13 @@ const Profile = () => {
 
         {activeTab === "annual" && (
           <div className="animate-fade-in">
-            <AnnualDuesCard
-              annualDues={annualDues}
-              memberGroup={user.group || ""}
-              groups={groups}
-              isAdmin={false}
-              memberId={user.id}
-              onImageView={handleImageView}
-            />
+            <AnnualDuesCard annualDues={annualDues} memberGroup={user.group || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
           </div>
         )}
 
         {activeTab === "special" && (
           <div className="animate-fade-in">
-            <SpecialDuesCard
-              specialDues={specialDues}
-              definitions={specialDueDefinitions}
-              isAdmin={false}
-              memberId={user.id}
-              onImageView={handleImageView}
-            />
+            <SpecialDuesCard specialDues={specialDues} definitions={specialDueDefinitions} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
           </div>
         )}
 
@@ -295,24 +508,10 @@ const Profile = () => {
               <TrendingUp className="h-4 w-4 text-primary" />
               অ্যাডমিন সারসংক্ষেপ
             </h3>
-
-            {/* Admin Stats */}
             <div className="grid grid-cols-2 gap-3">
-              <StatCard
-                icon={Users}
-                label="সদস্য"
-                value={adminMembers.length.toString()}
-                variant="primary"
-              />
-              <StatCard
-                icon={CheckCircle2}
-                label="সংগৃহীত"
-                value={`৳${adminSummary.totalCollected.toLocaleString("bn-BD")}`}
-                variant="accent"
-              />
+              <StatCard icon={Users} label="সদস্য" value={adminMembers.length.toString()} variant="primary" />
+              <StatCard icon={CheckCircle2} label="সংগৃহীত" value={`৳${adminSummary.totalCollected.toLocaleString("bn-BD")}`} variant="accent" />
             </div>
-
-            {/* Assigned Members List */}
             <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
               <h4 className="mb-3 text-sm font-semibold text-foreground">আপনার সদস্য</h4>
               <div className="space-y-2">
@@ -334,8 +533,6 @@ const Profile = () => {
                 )}
               </div>
             </div>
-
-            {/* Payment Records */}
             {adminPaymentRecords.length > 0 && (
               <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
                 <h4 className="mb-3 text-sm font-semibold text-foreground">পেমেন্ট রেকর্ড</h4>
@@ -396,6 +593,30 @@ const Profile = () => {
       <BottomNav />
     </div>
   );
+};
+
+// ============ Main Profile Component ============
+const Profile = () => {
+  const navigate = useNavigate();
+  const user = getAuth();
+
+  const handleLogout = () => {
+    clearAuth();
+    navigate("/");
+  };
+
+  if (!user) {
+    navigate("/");
+    return null;
+  }
+
+  // Administrator gets a completely different profile
+  if (user.role === "administrator") {
+    return <AdministratorProfile user={user} onLogout={handleLogout} />;
+  }
+
+  // Admin and Member get the original profile
+  return <MemberAdminProfile user={user} />;
 };
 
 export default Profile;

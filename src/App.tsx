@@ -19,6 +19,7 @@ import SpecialDuesManagement from "./pages/SpecialDuesManagement";
 import Notifications from "./pages/Notifications";
 import PaymentRequests from "./pages/PaymentRequests";
 import Install from "./pages/Install";
+import SamitiSetup from "./pages/SamitiSetup";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -50,6 +51,7 @@ const App = () => (
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/payment-requests" element={<PaymentRequests />} />
           <Route path="/install" element={<Install />} />
+          <Route path="/samiti-setup" element={<SamitiSetup />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

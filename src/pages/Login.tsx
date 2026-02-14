@@ -51,7 +51,7 @@ const Login = () => {
     if (samitiCode.toUpperCase() === "NEW") {
       if (username === SETUP_USERNAME && password === SETUP_PASSWORD) {
         // Navigate to settings for new samiti setup
-        navigate("/settings", { state: { newSamitiSetup: true } });
+        navigate("/samiti-setup");
         return;
       } else {
         toast({ title: "ত্রুটি", description: "ভুল তথ্য দেওয়া হয়েছে", variant: "destructive" });
