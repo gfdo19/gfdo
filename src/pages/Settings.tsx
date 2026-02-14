@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl } from "@/lib/googleSheets";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const Settings = () => {
@@ -26,12 +27,23 @@ const Settings = () => {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!url.trim()) {
       toast.error("Apps Script URL দিন");
       return;
     }
     setScriptUrl(url.trim());
+    
+    // Also update cloud registry
+    const samitiCode = localStorage.getItem("samiti_code");
+    if (samitiCode) {
+      try {
+        await supabase.from("samiti_registry").update({ script_url: url.trim() }).eq("code", samitiCode);
+      } catch {
+        // Cloud update failed, local is saved
+      }
+    }
+    
     setSaved(true);
     toast.success("সংযোগ সেভ হয়েছে!");
     setTimeout(() => setSaved(false), 2000);
