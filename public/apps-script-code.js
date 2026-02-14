@@ -30,7 +30,7 @@ function initSheets() {
   getOrCreateSheet("members", [
     "id", "memberId", "name", "phone", "email", "photo", "nidCard",
     "dateOfBirth", "group", "assignedAdmin", "designation",
-    "nomineeName", "nomineePhone", "nomineeNid", "nomineeRelationship",
+    "nomineeName", "nomineePhone", "nomineeNid", "nomineeNidUrl", "nomineeRelationship",
     "username", "password", "role", "avatar", "joinDate", "active", "agreementPaper"
   ]);
   
@@ -102,7 +102,11 @@ function initSheets() {
   migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
   migrateAddMissingColumns("groups", ["monthlyRates"]);
-  migrateAddMissingColumns("members", ["designation"]);
+  migrateAddMissingColumns("members", ["designation", "nomineeNidUrl"]);
+  
+  // JSON payments কে কলামে মাইগ্রেট
+  migratePaymentsJsonToColumns("annual_dues");
+  migratePaymentsJsonToColumns("special_dues");
 }
 
 // বিদ্যমান শিটে অনুপস্থিত কলাম যোগ করা
@@ -123,6 +127,182 @@ function migrateAddMissingColumns(sheetName, requiredColumns) {
       lastCol = newCol;
     }
   }
+}
+
+// ===== কলাম-ভিত্তিক পেমেন্ট সিস্টেম (annual_dues, special_dues) =====
+var PAYMENT_COL_FIELDS = ["amount", "paidDate", "receiver", "receiptNumber", "receiptUrl"];
+
+function getMaxPaymentIndex(headers) {
+  var maxIdx = 0;
+  for (var i = 0; i < headers.length; i++) {
+    var match = String(headers[i]).match(/^p(\d+)_/);
+    if (match) {
+      var idx = parseInt(match[1], 10);
+      if (idx > maxIdx) maxIdx = idx;
+    }
+  }
+  return maxIdx;
+}
+
+function readPaymentsFromColumns(rowData, headers) {
+  var maxIdx = getMaxPaymentIndex(headers);
+  var payments = [];
+  for (var n = 1; n <= maxIdx; n++) {
+    var amtCol = headers.indexOf("p" + n + "_amount");
+    if (amtCol === -1) continue;
+    var amt = Number(rowData[amtCol]) || 0;
+    if (amt === 0) continue;
+    var payment = { id: "p" + n, amount: amt };
+    for (var f = 0; f < PAYMENT_COL_FIELDS.length; f++) {
+      var field = PAYMENT_COL_FIELDS[f];
+      if (field === "amount") continue;
+      var col = headers.indexOf("p" + n + "_" + field);
+      payment[field] = col !== -1 ? (rowData[col] !== undefined ? rowData[col] : "") : "";
+    }
+    payments.push(payment);
+  }
+  return payments;
+}
+
+function writePaymentToColumns(sheet, rowIndex, headers, payment, paymentIndex) {
+  for (var f = 0; f < PAYMENT_COL_FIELDS.length; f++) {
+    var colName = "p" + paymentIndex + "_" + PAYMENT_COL_FIELDS[f];
+    if (headers.indexOf(colName) === -1) {
+      var newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue(colName);
+      sheet.getRange(1, newCol).setFontWeight("bold");
+      headers.push(colName);
+    }
+  }
+  var values = {
+    amount: Number(payment.amount) || 0,
+    paidDate: payment.paidDate || "",
+    receiver: payment.receiver || "",
+    receiptNumber: payment.receiptNumber || "",
+    receiptUrl: payment.receiptUrl || ""
+  };
+  for (var field in values) {
+    var col = headers.indexOf("p" + paymentIndex + "_" + field);
+    if (col !== -1) {
+      sheet.getRange(rowIndex, col + 1).setValue(values[field]);
+    }
+  }
+}
+
+function migratePaymentsJsonToColumns(sheetName) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() <= 1) return;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var paymentsCol = headers.indexOf("payments");
+  if (paymentsCol === -1) return;
+  var amountCol = headers.indexOf("amount");
+  
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  
+  for (var i = 0; i < data.length; i++) {
+    var existingColPayments = readPaymentsFromColumns(data[i], headers);
+    if (existingColPayments.length > 0) continue;
+    
+    var paymentsJson = data[i][paymentsCol];
+    var payments = [];
+    
+    if (paymentsJson && String(paymentsJson).trim() !== "" && String(paymentsJson).trim() !== "[]") {
+      try {
+        payments = JSON.parse(String(paymentsJson));
+        if (!Array.isArray(payments)) payments = [];
+      } catch(e) { payments = []; }
+    }
+    
+    if (payments.length === 0 && amountCol !== -1 && Number(data[i][amountCol]) > 0) {
+      payments = [{
+        amount: Number(data[i][amountCol]),
+        paidDate: data[i][headers.indexOf("paidDate")] || "",
+        receiver: data[i][headers.indexOf("receiver")] || "",
+        receiptNumber: "",
+        receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
+      }];
+    }
+    
+    if (payments.length === 0) continue;
+    
+    for (var p = 0; p < payments.length; p++) {
+      writePaymentToColumns(sheet, i + 2, headers, payments[p], p + 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    }
+    
+    sheet.getRange(i + 2, paymentsCol + 1).setValue("");
+  }
+}
+
+function readDuesWithPayments(sheetName, memberId) {
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  
+  var results = [];
+  for (var i = 0; i < data.length; i++) {
+    var row = {};
+    for (var h = 0; h < headers.length; h++) {
+      if (String(headers[h]).match(/^p\d+_/)) continue;
+      if (headers[h] === "payments") continue;
+      row[headers[h]] = data[i][h];
+    }
+    
+    var payments = readPaymentsFromColumns(data[i], headers);
+    
+    if (payments.length === 0) {
+      var paymentsCol = headers.indexOf("payments");
+      if (paymentsCol !== -1 && data[i][paymentsCol]) {
+        try {
+          var parsed = JSON.parse(String(data[i][paymentsCol]));
+          if (Array.isArray(parsed)) payments = parsed;
+        } catch(e) {}
+      }
+    }
+    
+    row.payments = payments;
+    results.push(row);
+  }
+  
+  if (memberId) {
+    results = results.filter(function(r) { return String(r.memberId) === String(memberId); });
+  }
+  
+  return results;
+}
+
+function handleLookupReceipt(receiptNumber) {
+  if (!receiptNumber) return { found: false };
+  var rn = String(receiptNumber).trim();
+  
+  var records = sheetToArray("payment_records");
+  var found = records.find(function(r) { 
+    return String(r.receiptNumber || "").trim() === rn && r.receiptUrl; 
+  });
+  if (found) return { found: true, receiptUrl: found.receiptUrl };
+  
+  var annualDues = readDuesWithPayments("annual_dues");
+  for (var i = 0; i < annualDues.length; i++) {
+    var aPayments = annualDues[i].payments || [];
+    for (var p = 0; p < aPayments.length; p++) {
+      if (String(aPayments[p].receiptNumber || "").trim() === rn && aPayments[p].receiptUrl) {
+        return { found: true, receiptUrl: aPayments[p].receiptUrl };
+      }
+    }
+  }
+  
+  var specialDues = readDuesWithPayments("special_dues");
+  for (var j = 0; j < specialDues.length; j++) {
+    var sPayments = specialDues[j].payments || [];
+    for (var q = 0; q < sPayments.length; q++) {
+      if (String(sPayments[q].receiptNumber || "").trim() === rn && sPayments[q].receiptUrl) {
+        return { found: true, receiptUrl: sPayments[q].receiptUrl };
+      }
+    }
+  }
+  
+  return { found: false };
 }
 
 function generateId() {
@@ -458,6 +638,7 @@ function doPost(e) {
       case "addPaymentRequest": result = handleAddPaymentRequest(body.request); break;
       case "approvePaymentRequest": result = handleApprovePaymentRequest(body.id, body.data); break;
       case "rejectPaymentRequest": result = handleRejectPaymentRequest(body.id, body.data); break;
+      case "lookupReceipt": result = handleLookupReceipt(body.receiptNumber); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -645,6 +826,9 @@ function filterByMember(sheetName, memberId) {
   if (sheetName === "monthly_dues") {
     return getMonthlyDuesColumnBased(memberId);
   }
+  if (sheetName === "annual_dues" || sheetName === "special_dues") {
+    return readDuesWithPayments(sheetName, memberId);
+  }
   var all = sheetToArray(sheetName);
   if (!memberId) return all;
   return all.filter(function(r) { return r.memberId === memberId; });
@@ -697,7 +881,7 @@ function handleUpdateRow(sheetName, id, updates) {
   throw new Error("ডাটা পাওয়া যায়নি");
 }
 
-// ===== এককালীন চাঁদা পেমেন্ট যোগ =====
+// ===== এককালীন চাঁদা পেমেন্ট যোগ (কলাম-ভিত্তিক) =====
 function handleAddAnnualDuePayment(dueId, payment) {
   var sheet = getSpreadsheet().getSheetByName("annual_dues");
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -706,77 +890,82 @@ function handleAddAnnualDuePayment(dueId, payment) {
   
   var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
   var idCol = headers.indexOf("id");
-  var paymentsCol = headers.indexOf("payments");
   var amountCol = headers.indexOf("amount");
   
   for (var i = 0; i < data.length; i++) {
-    if (String(data[i][idCol]) === String(dueId)) {
-      // Parse existing payments
-      var existingPayments = [];
-      if (paymentsCol !== -1 && data[i][paymentsCol]) {
-        try {
-          var parsed = JSON.parse(String(data[i][paymentsCol]));
-          if (Array.isArray(parsed)) existingPayments = parsed;
-        } catch(e) { existingPayments = []; }
-      }
-      
-      // পুরনো amount থাকলে কিন্তু payments খালি থাকলে, লেগাসি পেমেন্ট এন্ট্রি তৈরি
-      var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
-      if (existingPayments.length === 0 && existingAmount > 0) {
-        existingPayments.push({
-          id: generateId(),
-          amount: existingAmount,
-          paidDate: data[i][headers.indexOf("paidDate")] || "",
-          receiver: data[i][headers.indexOf("receiver")] || "",
-          receiptNumber: "",
-          receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
-        });
-      }
-      
-      // Add new payment
-      var newPayment = {
-        id: generateId(),
-        amount: Number(payment.amount),
-        paidDate: payment.paidDate || "",
-        receiver: payment.receiver || "",
-        receiptNumber: payment.receiptNumber || "",
-        receiptUrl: payment.receiptUrl || ""
-      };
-      existingPayments.push(newPayment);
-      
-      // Calculate total paid
-      var totalPaid = existingPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
-      
-      // Update payments and amount
-      if (paymentsCol !== -1) {
-        sheet.getRange(i + 2, paymentsCol + 1).setValue(JSON.stringify(existingPayments));
-      }
-      if (amountCol !== -1) {
-        sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
-      }
-      
-      // Update status
-      var totalAmountCol = headers.indexOf("totalAmount");
-      var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
-      var statusCol = headers.indexOf("status");
-      if (statusCol !== -1) {
-        var newStatus = totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
-        sheet.getRange(i + 2, statusCol + 1).setValue(newStatus);
-      }
-      
-      // Update paidDate
-      var paidDateCol = headers.indexOf("paidDate");
-      if (paidDateCol !== -1) {
-        sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate || "");
-      }
-      
-      // Return updated record
-      var result = {};
-      headers.forEach(function(h, idx) { result[h] = data[i][idx]; });
-      result.payments = existingPayments;
-      result.amount = totalPaid;
-      return result;
+    if (String(data[i][idCol]) !== String(dueId)) continue;
+    
+    var existingPayments = readPaymentsFromColumns(data[i], headers);
+    
+    // JSON fallback migration
+    var paymentsCol = headers.indexOf("payments");
+    if (existingPayments.length === 0 && paymentsCol !== -1 && data[i][paymentsCol]) {
+      try {
+        var parsed = JSON.parse(String(data[i][paymentsCol]));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          for (var p = 0; p < parsed.length; p++) {
+            writePaymentToColumns(sheet, i + 2, headers, parsed[p], p + 1);
+            headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+          }
+          existingPayments = parsed;
+          sheet.getRange(i + 2, paymentsCol + 1).setValue("");
+        }
+      } catch(e) {}
     }
+    
+    // Legacy amount recovery
+    var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
+    if (existingPayments.length === 0 && existingAmount > 0) {
+      writePaymentToColumns(sheet, i + 2, headers, {
+        amount: existingAmount,
+        paidDate: data[i][headers.indexOf("paidDate")] || "",
+        receiver: data[i][headers.indexOf("receiver")] || "",
+        receiptNumber: "",
+        receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
+      }, 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      existingPayments = [{ amount: existingAmount }];
+    }
+    
+    // Write new payment
+    var nextIdx = existingPayments.length + 1;
+    writePaymentToColumns(sheet, i + 2, headers, {
+      amount: Number(payment.amount),
+      paidDate: payment.paidDate || "",
+      receiver: payment.receiver || "",
+      receiptNumber: payment.receiptNumber || "",
+      receiptUrl: payment.receiptUrl || ""
+    }, nextIdx);
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    
+    // Recalculate
+    var updatedRow = sheet.getRange(i + 2, 1, 1, sheet.getLastColumn()).getValues()[0];
+    var allPayments = readPaymentsFromColumns(updatedRow, headers);
+    var totalPaid = allPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
+    
+    if (amountCol !== -1) sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
+    
+    var totalAmountCol = headers.indexOf("totalAmount");
+    var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
+    var statusCol = headers.indexOf("status");
+    if (statusCol !== -1) {
+      sheet.getRange(i + 2, statusCol + 1).setValue(
+        totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid"
+      );
+    }
+    
+    var paidDateCol = headers.indexOf("paidDate");
+    if (paidDateCol !== -1) sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate || "");
+    
+    var result = {};
+    for (var h = 0; h < headers.length; h++) {
+      if (String(headers[h]).match(/^p\d+_/)) continue;
+      if (headers[h] === "payments") continue;
+      result[headers[h]] = sheet.getRange(i + 2, h + 1).getValue();
+    }
+    result.payments = allPayments;
+    result.amount = totalPaid;
+    return result;
   }
   throw new Error("ডাটা পাওয়া যায়নি");
 }
@@ -1104,7 +1293,7 @@ function handleDeleteRow(sheetName, id) {
   throw new Error("ডাটা পাওয়া যায়নি");
 }
 
-// ===== বিশেষ চাঁদা পেমেন্ট যোগ =====
+// ===== বিশেষ চাঁদা পেমেন্ট যোগ (কলাম-ভিত্তিক) =====
 function handleAddSpecialDuePayment(dueId, payment) {
   var sheet = getSpreadsheet().getSheetByName("special_dues");
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -1113,68 +1302,78 @@ function handleAddSpecialDuePayment(dueId, payment) {
   
   var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
   var idCol = headers.indexOf("id");
-  var paymentsCol = headers.indexOf("payments");
   var amountCol = headers.indexOf("amount");
   
   for (var i = 0; i < data.length; i++) {
-    if (String(data[i][idCol]) === String(dueId)) {
-      var existingPayments = [];
-      if (paymentsCol !== -1 && data[i][paymentsCol]) {
-        try { 
-          var parsed = JSON.parse(String(data[i][paymentsCol]));
-          if (Array.isArray(parsed)) existingPayments = parsed;
-        } catch(e) {}
-      }
-      
-      // পুরনো amount থাকলে কিন্তু payments খালি থাকলে, লেগাসি পেমেন্ট এন্ট্রি তৈরি
-      var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
-      if (existingPayments.length === 0 && existingAmount > 0) {
-        existingPayments.push({
-          id: generateId(),
-          amount: existingAmount,
-          paidDate: data[i][headers.indexOf("paidDate")] || "",
-          receiver: data[i][headers.indexOf("receiver")] || "",
-          receiptNumber: "",
-          receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
-        });
-      }
-      
-      var newPayment = {
-        id: generateId(),
-        amount: Number(payment.amount),
-        paidDate: payment.paidDate || "",
-        receiver: payment.receiver || "",
-        receiptNumber: payment.receiptNumber || "",
-        receiptUrl: payment.receiptUrl || ""
-      };
-      existingPayments.push(newPayment);
-      
-      var totalPaid = existingPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
-      
-      if (paymentsCol !== -1) sheet.getRange(i + 2, paymentsCol + 1).setValue(JSON.stringify(existingPayments));
-      if (amountCol !== -1) sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
-      
-      var totalAmountCol = headers.indexOf("totalAmount");
-      var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
-      var statusCol = headers.indexOf("status");
-      if (statusCol !== -1) {
-        var newStatus = totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
-        sheet.getRange(i + 2, statusCol + 1).setValue(newStatus);
-      }
-      
-      var paidDateCol = headers.indexOf("paidDate");
-      if (paidDateCol !== -1) sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate);
-      
-      // Return updated row
-      var updatedData = sheet.getRange(i + 2, 1, 1, headers.length).getValues()[0];
-      var result = {};
-      headers.forEach(function(h, idx) {
-        if (h === "payments" && updatedData[idx]) {
-          try { result[h] = JSON.parse(String(updatedData[idx])); } catch(e) { result[h] = []; }
-        } else { result[h] = updatedData[idx]; }
-      });
-      return result;
+    if (String(data[i][idCol]) !== String(dueId)) continue;
+    
+    var existingPayments = readPaymentsFromColumns(data[i], headers);
+    
+    var paymentsCol = headers.indexOf("payments");
+    if (existingPayments.length === 0 && paymentsCol !== -1 && data[i][paymentsCol]) {
+      try {
+        var parsed = JSON.parse(String(data[i][paymentsCol]));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          for (var p = 0; p < parsed.length; p++) {
+            writePaymentToColumns(sheet, i + 2, headers, parsed[p], p + 1);
+            headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+          }
+          existingPayments = parsed;
+          sheet.getRange(i + 2, paymentsCol + 1).setValue("");
+        }
+      } catch(e) {}
     }
+    
+    var existingAmount = amountCol !== -1 ? Number(data[i][amountCol]) || 0 : 0;
+    if (existingPayments.length === 0 && existingAmount > 0) {
+      writePaymentToColumns(sheet, i + 2, headers, {
+        amount: existingAmount,
+        paidDate: data[i][headers.indexOf("paidDate")] || "",
+        receiver: data[i][headers.indexOf("receiver")] || "",
+        receiptNumber: "",
+        receiptUrl: data[i][headers.indexOf("receiptUrl")] || ""
+      }, 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      existingPayments = [{ amount: existingAmount }];
+    }
+    
+    var nextIdx = existingPayments.length + 1;
+    writePaymentToColumns(sheet, i + 2, headers, {
+      amount: Number(payment.amount),
+      paidDate: payment.paidDate || "",
+      receiver: payment.receiver || "",
+      receiptNumber: payment.receiptNumber || "",
+      receiptUrl: payment.receiptUrl || ""
+    }, nextIdx);
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    
+    var updatedRow = sheet.getRange(i + 2, 1, 1, sheet.getLastColumn()).getValues()[0];
+    var allPayments = readPaymentsFromColumns(updatedRow, headers);
+    var totalPaid = allPayments.reduce(function(sum, p) { return sum + Number(p.amount); }, 0);
+    
+    if (amountCol !== -1) sheet.getRange(i + 2, amountCol + 1).setValue(totalPaid);
+    
+    var totalAmountCol = headers.indexOf("totalAmount");
+    var totalTarget = totalAmountCol !== -1 ? Number(data[i][totalAmountCol]) : 0;
+    var statusCol = headers.indexOf("status");
+    if (statusCol !== -1) {
+      sheet.getRange(i + 2, statusCol + 1).setValue(
+        totalPaid >= totalTarget && totalTarget > 0 ? "paid" : totalPaid > 0 ? "partial" : "unpaid"
+      );
+    }
+    
+    var paidDateCol = headers.indexOf("paidDate");
+    if (paidDateCol !== -1) sheet.getRange(i + 2, paidDateCol + 1).setValue(payment.paidDate || "");
+    
+    var result = {};
+    for (var h = 0; h < headers.length; h++) {
+      if (String(headers[h]).match(/^p\d+_/)) continue;
+      if (headers[h] === "payments") continue;
+      result[headers[h]] = sheet.getRange(i + 2, h + 1).getValue();
+    }
+    result.payments = allPayments;
+    result.amount = totalPaid;
+    return result;
   }
   throw new Error("ডাটা পাওয়া যায়নি");
 }

@@ -1,13 +1,16 @@
 import { useState } from "react";
 import {
   Calendar, CheckCircle2, XCircle, Clock, Plus, Loader2, Save,
-  Image, Hash, User, ChevronDown, ChevronUp, AlertCircle, History
+  Image, Hash, User, ChevronDown, ChevronUp, AlertCircle, History, Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { SpecialDue, SpecialDueDefinition } from "@/lib/types";
+import FileUpload from "@/components/FileUpload";
+import { lookupReceipt } from "@/lib/googleSheets";
+import { useToast } from "@/hooks/use-toast";
 
 interface SpecialDuesCardProps {
   specialDues: SpecialDue[];
@@ -35,6 +38,8 @@ const SpecialDuesCard = ({
   const [payReceiptNo, setPayReceiptNo] = useState("");
   const [payReceiptUrl, setPayReceiptUrl] = useState("");
   const [paying, setPaying] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const { toast } = useToast();
 
   // Build card data from definitions
   const dueCards = definitions.map(def => {
@@ -56,6 +61,24 @@ const SpecialDuesCard = ({
   const totalAllPaid = dueCards.reduce((s, d) => s + d.totalPaid, 0);
   const totalAllDue = definitions.reduce((s, d) => s + d.amount, 0);
   const totalUnpaid = Math.max(0, totalAllDue - totalAllPaid);
+
+  const handleReceiptLookup = async () => {
+    if (!payReceiptNo.trim()) return;
+    setLookingUp(true);
+    try {
+      const result = await lookupReceipt(payReceiptNo.trim());
+      if (result.found && result.receiptUrl) {
+        setPayReceiptUrl(result.receiptUrl);
+        toast({ title: "রিসিপ্ট পাওয়া গেছে", description: "রিসিপ্ট ছবি স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে।" });
+      } else {
+        toast({ title: "পাওয়া যায়নি", description: "এই রিসিপ্ট নম্বরে কোনো ছবি সংরক্ষিত নেই।", variant: "destructive" });
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setLookingUp(false);
+    }
+  };
 
   const handlePaySubmit = async (title: string) => {
     if (!onAddPayment) return;
@@ -242,12 +265,27 @@ const SpecialDuesCard = ({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">রিসিপ্ট নম্বর</Label>
-                <Input value={payReceiptNo} onChange={e => setPayReceiptNo(e.target.value)} placeholder="যেমন: R-001" />
+                <div className="flex gap-1">
+                  <Input value={payReceiptNo} onChange={e => setPayReceiptNo(e.target.value)} placeholder="যেমন: R-001" />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 h-10 px-2"
+                    disabled={!payReceiptNo.trim() || lookingUp}
+                    onClick={handleReceiptLookup}
+                  >
+                    {lookingUp ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">রিসিপ্ট ছবি URL</Label>
-                <Input value={payReceiptUrl} onChange={e => setPayReceiptUrl(e.target.value)} placeholder="Google Drive ছবির লিংক" />
-              </div>
+              <FileUpload
+                label="রিসিপ্ট ছবি আপলোড"
+                currentUrl={payReceiptUrl}
+                onUploadComplete={(url) => setPayReceiptUrl(url)}
+                memberId={memberId}
+                fileType="receipt"
+              />
               <Button
                 className="w-full"
                 disabled={paying || !payAmount}
