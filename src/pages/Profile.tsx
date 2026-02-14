@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin } from "@/lib/auth";
+import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
@@ -162,10 +163,14 @@ const Profile = () => {
             </div>
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
               <p className="text-lg font-bold text-destructive">৳{(() => {
+                const userGroup = groups.find(g => g.name === user?.group);
+                const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) : 0;
+                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
                 const annualDue = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
                 const specialDue = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
-                const monthlyDue = monthlyDues.filter(d => d.status !== "paid").reduce((sum, d) => sum + (d.amount || 0), 0);
-                return (annualDue + specialDue + monthlyDue).toLocaleString("bn-BD");
+                return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
               })()}</p>
               <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
             </div>

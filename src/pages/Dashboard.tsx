@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
 import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
+import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
@@ -175,8 +176,18 @@ const Dashboard = () => {
               <p className="text-xs text-muted-foreground mt-1">মোট জমা</p>
             </div>
             <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
-              <p className="text-2xl font-bold text-destructive">{unpaidMonthly > 0 ? `${unpaidMonthly} মাস` : "নেই"}</p>
-              <p className="text-xs text-muted-foreground mt-1">বকেয়া</p>
+              <p className="text-2xl font-bold text-destructive">{(() => {
+                const userGroup = groups2.find(g => g.name === user?.group);
+                const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) : 0;
+                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+                const annualDueRem = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+                const specialDueRem = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+                const totalDue = monthlyDueRemaining + annualDueRem + specialDueRem;
+                return totalDue > 0 ? formatTaka(totalDue) : "নেই";
+              })()}</p>
+              <p className="text-xs text-muted-foreground mt-1">মোট বকেয়া</p>
             </div>
           </div>
 
