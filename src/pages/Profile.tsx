@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentR
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
-import { supabase } from "@/integrations/supabase/client";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import StatCard from "@/components/StatCard";
@@ -23,6 +22,7 @@ import {
 import { toast } from "sonner";
 
 const SAMITI_CODE_KEY = "samiti_code";
+const SAMITI_REGISTRY_KEY = "samiti_registry_local";
 
 const statusMap = {
   paid: { icon: CheckCircle2, label: "পরিশোধিত", color: "text-success" },
@@ -51,28 +51,15 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
   const [savingSamiti, setSavingSamiti] = useState(false);
   const [samitiLoaded, setSamitiLoaded] = useState(false);
 
-  // Load samiti data from registry
-  const { data: samitiData } = useQuery({
-    queryKey: ["samitiRegistry", currentCode],
-    queryFn: async () => {
-      if (!currentCode) return null;
-      const { data } = await supabase
-        .from("samiti_registry")
-        .select("*")
-        .eq("code", currentCode)
-        .maybeSingle();
-      return data;
-    },
-    enabled: !!currentCode,
-  });
-
-  // Set samiti fields when data loads
-  if (samitiData && !samitiLoaded) {
-    setSamitiName(samitiData.name);
-    setSamitiCode(samitiData.code);
-    setScriptUrlVal(samitiData.script_url);
-    setSamitiLoaded(true);
-  }
+  // Samiti data loaded from local state
+  useEffect(() => {
+    if (!samitiLoaded) {
+      setSamitiName(localStorage.getItem("samiti_name_local") || "আমার সমিতি");
+      setSamitiCode(currentCode);
+      setScriptUrlVal(getScriptUrl());
+      setSamitiLoaded(true);
+    }
+  }, [currentCode, samitiLoaded]);
 
   const handleSaveAdmin = async () => {
     setSavingAdmin(true);
@@ -106,13 +93,11 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
     }
     setSavingSamiti(true);
     try {
-      if (samitiData) {
-        const { error } = await supabase
-          .from("samiti_registry")
-          .update({ name: samitiName.trim(), code: samitiCode.toUpperCase().trim(), script_url: scriptUrl.trim() })
-          .eq("id", samitiData.id);
-        if (error) throw new Error(error.message);
-      }
+      // Update local registry
+      const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
+      localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
+      localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
+      localStorage.setItem("samiti_name_local", samitiName.trim());
       // Update local
       setScriptUrl(scriptUrl.trim());
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase().trim());

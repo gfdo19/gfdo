@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { setScriptUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const SAMITI_CODE_KEY = "samiti_code";
+const SAMITI_REGISTRY_KEY = "samiti_registry_local";
 
 const SamitiSetup = () => {
   const navigate = useNavigate();
@@ -50,22 +50,10 @@ const SamitiSetup = () => {
 
     setSaving(true);
     try {
-      // Register samiti in database
-      const { error } = await supabase.from("samiti_registry").insert({
-        code: samitiCode.toUpperCase().trim(),
-        name: samitiName.trim(),
-        script_url: scriptUrl.trim(),
-      });
-
-      if (error) {
-        if (error.code === "23505") {
-          toast.error("এই সমিতি কোড ইতিমধ্যে ব্যবহৃত হয়েছে");
-        } else {
-          toast.error("সমিতি রেজিস্ট্রেশনে সমস্যা: " + error.message);
-        }
-        setSaving(false);
-        return;
-      }
+      // Save samiti in local registry
+      const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
+      localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
+      localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
 
       // Set the script URL locally
       setScriptUrl(scriptUrl.trim());

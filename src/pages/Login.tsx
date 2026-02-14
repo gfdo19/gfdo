@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { login, isConfigured, setScriptUrl } from "@/lib/googleSheets";
+import { login, isConfigured, setScriptUrl, getScriptUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
 const SAMITI_CODE_KEY = "samiti_code";
+const SAMITI_REGISTRY_KEY = "samiti_registry_local"; // Local fallback registry
 const SETUP_USERNAME = "setup";
 const SETUP_PASSWORD = "New@somity!";
 
@@ -59,30 +59,30 @@ const Login = () => {
       }
     }
 
-    // Normal login: resolve samiti code to script URL
+    // Normal login
     setLoading(true);
     try {
-      // Look up samiti code from database
-      const { data: samiti, error: samitiError } = await supabase
-        .from("samiti_registry")
-        .select("script_url, name")
-        .eq("code", samitiCode.toUpperCase())
-        .maybeSingle();
-
-      if (samitiError) {
-        toast({ title: "ত্রুটি", description: "সমিতি কোড খোঁজায় সমস্যা হয়েছে", variant: "destructive" });
-        setLoading(false);
-        return;
+      // Look up samiti code locally or from environment
+      let scriptUrl = getScriptUrl();
+      
+      if (!scriptUrl) {
+        // Check local registry (mapping of code -> url saved on this device)
+        const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
+        scriptUrl = localRegistry[samitiCode.toUpperCase()];
       }
 
-      if (!samiti) {
-        toast({ title: "ত্রুটি", description: "এই সমিতি কোড পাওয়া যায়নি", variant: "destructive" });
+      if (!scriptUrl) {
+        toast({ 
+          title: "URL পাওয়া যায়নি", 
+          description: "এই ডিভাইসে এই সমিতির URL সেট করা নেই। অ্যাডমিনিস্ট্রেটর হিসেবে লগইন করে সেট করুন।", 
+          variant: "destructive" 
+        });
         setLoading(false);
         return;
       }
 
       // Set the script URL and save samiti code
-      setScriptUrl(samiti.script_url);
+      setScriptUrl(scriptUrl);
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
       // Now login via Google Sheets
