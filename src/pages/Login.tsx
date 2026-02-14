@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { login, isConfigured, setScriptUrl, getScriptUrl } from "@/lib/googleSheets";
+import { login, isConfigured, setScriptUrl, getScriptUrl, lookupSamiti, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
 const SAMITI_CODE_KEY = "samiti_code";
@@ -68,14 +68,10 @@ const Login = () => {
         scriptUrl = localRegistry[samitiCode.toUpperCase()];
       }
 
-      // Look up from cloud registry if not found locally
-      if (!scriptUrl) {
+      // Look up from Registry Sheet if not found locally
+      if (!scriptUrl && getRegistryUrl()) {
         try {
-          const { data } = await supabase
-            .from("samiti_registry")
-            .select("script_url")
-            .eq("code", samitiCode.toUpperCase())
-            .maybeSingle();
+          const data = await lookupSamiti(samitiCode.toUpperCase());
           if (data?.script_url) {
             scriptUrl = data.script_url;
             // Cache locally for future use
@@ -83,10 +79,11 @@ const Login = () => {
             reg[samitiCode.toUpperCase()] = scriptUrl;
             localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(reg));
           }
-        } catch {
-          // Cloud lookup failed
+        } catch (err) {
+          console.error("Registry lookup failed:", err);
         }
       }
+
 
       if (!scriptUrl) {
         toast({ 

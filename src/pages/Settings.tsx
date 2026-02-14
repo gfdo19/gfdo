@@ -4,13 +4,13 @@ import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Ch
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { getScriptUrl, setScriptUrl } from "@/lib/googleSheets";
-import { supabase } from "@/integrations/supabase/client";
+import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti } from "@/lib/googleSheets";
 import { toast } from "sonner";
 
 const Settings = () => {
   const navigate = useNavigate();
   const [url, setUrl] = useState(getScriptUrl());
+  const [registryUrl, setRegistryUrlInput] = useState(getRegistryUrl());
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -33,14 +33,19 @@ const Settings = () => {
       return;
     }
     setScriptUrl(url.trim());
+    setRegistryUrl(registryUrl.trim());
     
-    // Also update cloud registry
+    // Also update registry sheet if configured
     const samitiCode = localStorage.getItem("samiti_code");
-    if (samitiCode) {
+    if (samitiCode && registryUrl.trim()) {
       try {
-        await supabase.from("samiti_registry").update({ script_url: url.trim() }).eq("code", samitiCode);
-      } catch {
-        // Cloud update failed, local is saved
+        await registerSamiti({
+          code: samitiCode,
+          name: "GFDO Samiti", // Default name
+          script_url: url.trim(),
+        });
+      } catch (err) {
+        console.error("Registry update failed:", err);
       }
     }
     
@@ -58,40 +63,53 @@ const Settings = () => {
           </button>
           <div>
             <h1 className="text-xl font-bold text-primary-foreground">সেটিংস</h1>
-            <p className="text-sm text-primary-foreground/70">Google Sheets সংযোগ</p>
+            <p className="text-sm text-primary-foreground/70">সংযোগ কনফিগার করুন</p>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-lg px-4 -mt-3">
-        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
-          <div className="flex items-center gap-3 mb-5">
+      <div className="mx-auto max-w-lg px-4 -mt-3 pb-8">
+        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in space-y-5">
+          <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
               <Link className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-foreground">Google Apps Script URL</h2>
-              <p className="text-xs text-muted-foreground">আপনার ডিপ্লয় করা Web App URL পেস্ট করুন</p>
+              <h2 className="text-base font-semibold text-foreground">সংযোগ কনফিগারেশন</h2>
+              <p className="text-xs text-muted-foreground">Google Sheets সংযোগ তথ্য</p>
             </div>
           </div>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="script-url">Web App URL</Label>
+              <Label htmlFor="script-url" className="text-sm font-semibold">Database Apps Script URL</Label>
               <Input
                 id="script-url"
                 placeholder="https://script.google.com/macros/s/..."
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                className="h-11 text-sm"
+                className="h-11 text-xs"
               />
+              <p className="text-[10px] text-muted-foreground">আপনার সমিতির নিজস্ব ডেটাবেস URL।</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="registry-url" className="text-sm font-semibold">Central Registry URL (ঐচ্ছিক)</Label>
+              <Input 
+                id="registry-url" 
+                placeholder="https://script.google.com/macros/s/..." 
+                value={registryUrl} 
+                onChange={(e) => setRegistryUrlInput(e.target.value)} 
+                className="h-11 text-xs" 
+              />
+              <p className="text-[10px] text-muted-foreground">এটি সেন্ট্রাল রেজিস্ট্রি (কোড লুকআপ) URL।</p>
             </div>
 
             <Button onClick={handleSave} className="w-full h-11 font-semibold" disabled={saved}>
               {saved ? (
                 <><CheckCircle2 className="h-4 w-4 mr-2" /> সেভ হয়েছে</>
               ) : (
-                <><Save className="h-4 w-4 mr-2" /> সংযোগ সেভ করুন</>
+                <><Save className="h-4 w-4 mr-2" /> সকল পরিবর্তন সেভ করুন</>
               )}
             </Button>
           </div>
@@ -115,47 +133,6 @@ const Settings = () => {
             <li className="flex gap-2">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span>
               <span>নিচের কোড কপি করে Apps Script এর Code.gs ফাইলে পেস্ট করুন</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span>
-              <span>Project Settings (⚙️) → "Show appsscript.json manifest file" চেক করুন</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span>
-              <span>appsscript.json ফাইলে নিচের কোড পেস্ট করুন (সম্পূর্ণ বদলে দিন):</span>
-            </li>
-          </ol>
-
-          <pre className="mt-2 rounded-lg bg-muted/50 p-3 text-[10px] text-muted-foreground overflow-x-auto border border-border/50 leading-relaxed">
-{`{
-  "timeZone": "Asia/Dhaka",
-  "dependencies": {},
-  "exceptionLogging": "STACKDRIVER",
-  "runtimeVersion": "V8",
-  "webapp": {
-    "executeAs": "USER_DEPLOYING",
-    "access": "ANYONE_ANONYMOUS"
-  },
-  "oauthScopes": [
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
-    "https://www.googleapis.com/auth/script.external_request"
-  ]
-}`}
-          </pre>
-
-          <ol start={6} className="mt-3 space-y-2 text-xs text-muted-foreground leading-relaxed">
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span>
-              <span>Deploy → <strong>New deployment</strong> → Web app → Anyone can access → Deploy</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span>
-              <span>Authorize access এ ক্লিক করে পারমিশন দিন</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৮</span>
-              <span>Web App URL কপি করে উপরে পেস্ট করুন</span>
             </li>
           </ol>
 
