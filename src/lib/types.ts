@@ -9,17 +9,33 @@ export interface NomineeInfo {
   relationship: string;
 }
 
+export type MemberDesignation = "সাধারণ সদস্য" | "সভাপতি" | "সহসভাপতি" | "সেক্রেটারি" | "যুগ্ম সেক্রেটারি" | "কোষাধ্যক্ষ" | "উপদেষ্টা" | "প্রতিষ্ঠাতা পরিচালক" | "পরিচালক" | "সাংগঠনিক সম্পাদক";
+
+export const DESIGNATION_OPTIONS: MemberDesignation[] = [
+  "সাধারণ সদস্য",
+  "সভাপতি",
+  "সহসভাপতি",
+  "সেক্রেটারি",
+  "যুগ্ম সেক্রেটারি",
+  "কোষাধ্যক্ষ",
+  "উপদেষ্টা",
+  "প্রতিষ্ঠাতা পরিচালক",
+  "পরিচালক",
+  "সাংগঠনিক সম্পাদক",
+];
+
 export interface Member {
   id: string;
-  memberId: string; // Unique 4-digit ID like "0001", "0002"
+  memberId: string;
   name: string;
   phone: string;
   email: string;
-  photo: string; // URL to photo in Google Drive
-  nidCard: string; // URL to NID image in Google Drive
+  photo: string;
+  nidCard: string;
   dateOfBirth: string;
   group: string;
-  assignedAdmin: string; // ID of the admin this member is under
+  assignedAdmin: string;
+  designation?: string; // উপাধি - সভাপতি, সেক্রেটারি ইত্যাদি
   nominee: NomineeInfo;
   username: string;
   password: string;
@@ -27,7 +43,7 @@ export interface Member {
   avatar: string;
   joinDate: string;
   active: boolean;
-  agreementPaper: string; // URL to agreement paper image (for admin role)
+  agreementPaper: string;
 }
 
 export interface MonthlyDue {

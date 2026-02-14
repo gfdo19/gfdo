@@ -9,6 +9,7 @@ import { getMembers, getGroups, addMember, isConfigured } from "@/lib/googleShee
 import { isAdmin, isAdministrator, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, UserRole } from "@/lib/types";
+import { DESIGNATION_OPTIONS } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import {
@@ -35,7 +36,8 @@ const mockMembers: Member[] = [
 const emptyForm = {
   name: "", phone: "", email: "", dateOfBirth: "", group: "",
   username: "", password: "", role: "member" as UserRole,
-  assignedAdmin: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
+  assignedAdmin: "", designation: "সাধারণ সদস্য",
+  nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
 };
 
 const roleLabels: Record<UserRole, string> = {
@@ -160,6 +162,7 @@ const Members = () => {
       dateOfBirth: form.dateOfBirth,
       group: form.group,
       assignedAdmin: form.assignedAdmin,
+      designation: form.designation || "সাধারণ সদস্য",
       nominee: {
         name: form.nomineeName,
         phone: form.nomineePhone,
@@ -270,6 +273,18 @@ const Members = () => {
                             </Select>
                           </div>
                         )}
+
+                        <div className="space-y-1">
+                          <Label>উপাধি</Label>
+                          <Select value={form.designation} onValueChange={(v) => updateForm("designation", v)}>
+                            <SelectTrigger><SelectValue placeholder="উপাধি নির্বাচন করুন" /></SelectTrigger>
+                            <SelectContent>
+                              {DESIGNATION_OPTIONS.map((d) => (
+                                <SelectItem key={d} value={d}>{d}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
                         {form.role === "member" && (
                           <div className="space-y-1">
@@ -383,15 +398,18 @@ const Members = () => {
                 {member.avatar || member.name.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-semibold text-foreground">{member.name}</p>
-                  <RoleIcon role={member.role} />
-                </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono text-[10px] bg-muted px-1 rounded">#{member.memberId}</span>
-                  <Phone className="h-3 w-3" />
-                  <span>{member.phone}</span>
-                </div>
+                 <div className="flex items-center gap-1.5">
+                   <p className="text-sm font-semibold text-foreground">{member.name}</p>
+                   <RoleIcon role={member.role} />
+                 </div>
+                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                   <span className="font-mono text-[10px] bg-muted px-1 rounded">#{member.memberId}</span>
+                   {member.designation && member.designation !== "সাধারণ সদস্য" && (
+                     <span className="text-[10px] font-medium text-primary">{member.designation}</span>
+                   )}
+                   <Phone className="h-3 w-3" />
+                   <span>{member.phone}</span>
+                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
