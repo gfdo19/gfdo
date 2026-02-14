@@ -116,37 +116,116 @@ const Settings = () => {
         </div>
 
         {/* Setup Guide */}
-        <div className="mt-4 rounded-xl bg-card p-5 shadow-sm border border-border/50">
-          <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+        <div className="mt-4 rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <SettingsIcon className="h-4 w-4 text-primary" />
-            সেটআপ গাইড
+            পূর্ণাঙ্গ সেটআপ গাইড
           </h3>
-          <ol className="space-y-2 text-xs text-muted-foreground leading-relaxed">
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span>
-              <span><a href="https://sheets.google.com" target="_blank" rel="noreferrer" className="text-primary underline">Google Sheets</a> এ একটি নতুন স্প্রেডশিট তৈরি করুন</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span>
-              <span>Extensions → Apps Script এ যান</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span>
-              <span>নিচের কোড কপি করে Apps Script এর Code.gs ফাইলে পেস্ট করুন</span>
-            </li>
-          </ol>
 
-          <Button
-            onClick={handleCopyCode}
-            variant="outline"
-            className="w-full mt-4 h-10 text-sm font-semibold"
-          >
-            {copied ? (
-              <><Check className="h-4 w-4 mr-2" /> কোড কপি হয়েছে!</>
-            ) : (
-              <><Copy className="h-4 w-4 mr-2" /> Apps Script কোড কপি করুন</>
-            )}
-          </Button>
+          {/* ধাপ ১ */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span>
+              Google Sheets তৈরি করুন
+            </h4>
+            <p className="text-[11px] text-muted-foreground leading-relaxed pl-7">
+              <a href="https://sheets.google.com" target="_blank" rel="noreferrer" className="text-primary underline">sheets.google.com</a> এ গিয়ে একটি <strong>নতুন স্প্রেডশিট</strong> তৈরি করুন। নাম দিন যেমন: "আমার সমিতি ডেটাবেস"।
+            </p>
+          </div>
+
+          {/* ধাপ ২ */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span>
+              Apps Script ওপেন করুন
+            </h4>
+            <p className="text-[11px] text-muted-foreground leading-relaxed pl-7">
+              স্প্রেডশিটের মেনু থেকে <strong>Extensions → Apps Script</strong> এ ক্লিক করুন। একটি নতুন স্ক্রিপ্ট এডিটর খুলবে।
+            </p>
+          </div>
+
+          {/* ধাপ ৩ */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span>
+              কোড পেস্ট করুন
+            </h4>
+            <p className="text-[11px] text-muted-foreground leading-relaxed pl-7">
+              নিচের বাটন থেকে কোড কপি করুন। Apps Script এডিটরে <strong>Code.gs</strong> ফাইলের সব পুরনো কোড মুছে নতুন কোড পেস্ট করুন। তারপর <strong>Ctrl+S</strong> দিয়ে সেভ করুন।
+            </p>
+            <div className="pl-7">
+              <Button
+                onClick={handleCopyCode}
+                variant="outline"
+                size="sm"
+                className="w-full h-9 text-xs font-semibold"
+              >
+                {copied ? (
+                  <><Check className="h-3.5 w-3.5 mr-1.5" /> কোড কপি হয়েছে!</>
+                ) : (
+                  <><Copy className="h-3.5 w-3.5 mr-1.5" /> Apps Script কোড কপি করুন</>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* ধাপ ৪ */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span>
+              appsscript.json কনফিগার করুন
+            </h4>
+            <p className="text-[11px] text-muted-foreground leading-relaxed pl-7">
+              Apps Script এডিটরে বাম পাশে <strong>⚙️ Project Settings</strong> এ গিয়ে <strong>"Show 'appsscript.json' manifest file in editor"</strong> চেকবক্সে টিক দিন। তারপর <strong>appsscript.json</strong> ফাইলে গিয়ে সব মুছে নিচের কোড পেস্ট করুন:
+            </p>
+            <div className="pl-7">
+              <pre className="bg-muted/50 rounded-lg p-3 text-[10px] text-foreground overflow-x-auto border border-border/50 leading-relaxed">
+{`{
+  "timeZone": "Asia/Dhaka",
+  "dependencies": {},
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "webapp": {
+    "access": "ANYONE_ANONYMOUS",
+    "executeAs": "USER_DEPLOYING"
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/script.external_request"
+  ]
+}`}
+              </pre>
+            </div>
+          </div>
+
+          {/* ধাপ ৫ */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span>
+              ডিপ্লয় করুন
+            </h4>
+            <ol className="text-[11px] text-muted-foreground leading-relaxed pl-7 space-y-1 list-decimal list-inside">
+              <li>উপরে <strong>Deploy → New deployment</strong> ক্লিক করুন</li>
+              <li>Type হিসেবে <strong>"Web app"</strong> সিলেক্ট করুন</li>
+              <li>Description লিখুন (যেমন: "v1")</li>
+              <li><strong>"Who has access"</strong> এ <strong>"Anyone"</strong> সিলেক্ট করুন</li>
+              <li><strong>Deploy</strong> ক্লিক করুন ও পারমিশন <strong>Allow</strong> করুন</li>
+              <li>প্রাপ্ত <strong>Web App URL</strong> কপি করে উপরের "Database Apps Script URL" ফিল্ডে পেস্ট করুন</li>
+            </ol>
+          </div>
+
+          {/* সতর্কতা */}
+          <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 space-y-1.5">
+            <p className="text-[11px] font-bold text-destructive flex items-center gap-1.5">
+              ⚠️ গুরুত্বপূর্ণ সতর্কতা
+            </p>
+            <ul className="text-[10px] text-destructive/80 leading-relaxed space-y-1 list-disc list-inside">
+              <li>কোডে কোনো পরিবর্তন করলে সবসময় <strong>New deployment</strong> তৈরি করুন — "Manage deployments" করলে নতুন পারমিশন কাজ করবে না।</li>
+              <li>নতুন ডিপ্লয়মেন্টে <strong>নতুন URL</strong> পাবেন — সেটি অবশ্যই এখানে আপডেট করুন।</li>
+              <li>ফাইল আপলোড (ছবি, NID) কাজ করতে হলে <strong>appsscript.json</strong> এ Drive স্কোপ থাকা বাধ্যতামূলক।</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
