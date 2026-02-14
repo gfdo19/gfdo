@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle } from "lucide-react";
+import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle, Lock as LockIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -203,35 +203,18 @@ const SamitiSetup = () => {
           <div className="space-y-4 animate-fade-in">
             <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50">
               <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <SettingsIcon className="h-4 w-4 text-primary" />
-                ১. সেন্ট্রাল রেজিস্ট্রি সেটআপ (ঐচ্ছিক)
+                <LockIcon className="h-4 w-4 text-primary" />
+                ১. সেন্ট্রাল রেজিস্ট্রি
               </h3>
               <p className="text-[11px] text-muted-foreground mb-4">
-                এটি করলে সদস্যরা অ্যাপে শুধু সমিতি কোড দিয়েই লগইন করতে পারবে। একাধিক সমিতির তথ্য এক জায়গায় জমা হবে।
+                সমিতি কোড দিয়ে লগইন করার জন্য সেন্ট্রাল রেজিস্ট্রি স্বয়ংক্রিয়ভাবে সংযুক্ত আছে।
               </p>
               
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="registry-url" className="text-xs">Registry Apps Script URL</Label>
-                  <Input 
-                    id="registry-url" 
-                    placeholder="https://script.google.com/macros/s/..." 
-                    value={registryUrl} 
-                    onChange={(e) => setRegistryUrlState(e.target.value)} 
-                    className="h-10 text-xs" 
-                  />
-                </div>
-                
-                <div className="rounded-lg bg-muted/30 p-3 border border-border/50">
-                  <p className="text-[10px] font-medium mb-2 text-foreground">কিভাবে করবেন:</p>
-                  <ul className="text-[10px] text-muted-foreground space-y-1 list-disc pl-3">
-                    <li>একটি নতুন Google Sheet তৈরি করুন।</li>
-                    <li>Extensions → Apps Script এ গিয়ে নিচের কোডটি বসিয়ে Deploy করুন।</li>
-                    <li>প্রাপ্ত URL টি উপরে বসান।</li>
-                  </ul>
-                  <Button onClick={handleCopyRegistryCode} variant="outline" size="sm" className="w-full mt-3 h-8 text-[10px]">
-                    {registryCopied ? "রেজিস্ট্রি কোড কপি হয়েছে!" : "রেজিস্ট্রি কোড কপি করুন"}
-                  </Button>
+              <div className="rounded-lg bg-muted/30 p-3 border border-border/50 flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-primary shrink-0" />
+                <div>
+                  <p className="text-[10px] font-medium text-foreground">রেজিস্ট্রি সংযুক্ত ✅</p>
+                  <p className="text-[10px] text-muted-foreground">সেন্ট্রাল রেজিস্ট্রি URL সুরক্ষিত এবং পরিবর্তনযোগ্য নয়। শুধুমাত্র ওনার সেটিংস থেকে পরিবর্তন করতে পারবেন।</p>
                 </div>
               </div>
 
