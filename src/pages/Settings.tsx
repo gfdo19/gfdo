@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check } from "lucide-react";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti } from "@/lib/googleSheets";
 import { toast } from "sonner";
+
+const OWNER_PASSWORD_KEY = "registry_owner_password";
+const DEFAULT_OWNER_PASSWORD = "Owner@Registry!2024";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -13,6 +16,10 @@ const Settings = () => {
   const [registryUrl, setRegistryUrlInput] = useState(getRegistryUrl());
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [registryUnlocked, setRegistryUnlocked] = useState(false);
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleCopyCode = async () => {
     try {
@@ -93,16 +100,99 @@ const Settings = () => {
               <p className="text-[10px] text-muted-foreground">আপনার সমিতির নিজস্ব ডেটাবেস URL।</p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="registry-url" className="text-sm font-semibold">Central Registry URL (ঐচ্ছিক)</Label>
-              <Input 
-                id="registry-url" 
-                placeholder="https://script.google.com/macros/s/..." 
-                value={registryUrl} 
-                onChange={(e) => setRegistryUrlInput(e.target.value)} 
-                className="h-11 text-xs" 
-              />
-              <p className="text-[10px] text-muted-foreground">এটি সেন্ট্রাল রেজিস্ট্রি (কোড লুকআপ) URL।</p>
+            {/* Registry URL - Password Protected */}
+            <div className="space-y-2 rounded-lg border border-border/50 p-3 bg-muted/20">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-primary" />
+                  Central Registry URL
+                </Label>
+                {registryUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={() => { setRegistryUnlocked(false); setShowPasswordInput(false); setOwnerPassword(""); }}
+                    className="text-[10px] text-destructive underline"
+                  >
+                    লক করুন
+                  </button>
+                ) : null}
+              </div>
+
+              {registryUnlocked ? (
+                <>
+                  <Input
+                    id="registry-url"
+                    placeholder="https://script.google.com/macros/s/..."
+                    value={registryUrl}
+                    onChange={(e) => setRegistryUrlInput(e.target.value)}
+                    className="h-11 text-xs"
+                  />
+                  <p className="text-[10px] text-muted-foreground">🔓 আনলক অবস্থায় আছে। পরিবর্তন করতে পারেন।</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[10px] text-muted-foreground">
+                    🔒 এই URL সুরক্ষিত। দেখতে বা পরিবর্তন করতে ওনার পাসওয়ার্ড দিন।
+                  </p>
+                  {showPasswordInput ? (
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          placeholder="ওনার পাসওয়ার্ড দিন"
+                          value={ownerPassword}
+                          onChange={(e) => setOwnerPassword(e.target.value)}
+                          className="h-9 text-xs pr-8"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
+                              if (ownerPassword === savedPw) {
+                                setRegistryUnlocked(true);
+                                toast.success("রেজিস্ট্রি আনলক হয়েছে");
+                              } else {
+                                toast.error("ভুল পাসওয়ার্ড!");
+                              }
+                              setOwnerPassword("");
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        >
+                          {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="h-9 text-xs"
+                        onClick={() => {
+                          const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
+                          if (ownerPassword === savedPw) {
+                            setRegistryUnlocked(true);
+                            toast.success("রেজিস্ট্রি আনলক হয়েছে");
+                          } else {
+                            toast.error("ভুল পাসওয়ার্ড!");
+                          }
+                          setOwnerPassword("");
+                        }}
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 mr-1" /> আনলক
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full h-9 text-xs"
+                      onClick={() => setShowPasswordInput(true)}
+                    >
+                      <Lock className="h-3.5 w-3.5 mr-1.5" /> আনলক করুন
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
 
             <Button onClick={handleSave} className="w-full h-11 font-semibold" disabled={saved}>

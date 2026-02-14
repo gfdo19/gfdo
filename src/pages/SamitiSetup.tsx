@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsIcon } from "lucide-react";
+import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { setScriptUrl, registerSamiti, setRegistryUrl, getRegistryUrl } from "@/lib/googleSheets";
+import { setScriptUrl, registerSamiti, setRegistryUrl, getRegistryUrl, checkSamitiCode, generateSamitiCode } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { toast } from "sonner";
 
@@ -27,6 +27,8 @@ const SamitiSetup = () => {
   const [copied, setCopied] = useState(false);
   const [registryCopied, setRegistryCopied] = useState(false);
   const [step, setStep] = useState<"registry" | "script" | "setup">("registry");
+  const [codeStatus, setCodeStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
+  const [generatingCode, setGeneratingCode] = useState(false);
 
 
   const handleCopyCode = async () => {
@@ -55,10 +57,45 @@ const SamitiSetup = () => {
     }
   };
 
+  const handleCheckCode = async (code: string) => {
+    if (!code.trim() || code.length < 3) {
+      setCodeStatus("idle");
+      return;
+    }
+    setCodeStatus("checking");
+    try {
+      const result = await checkSamitiCode(code.toUpperCase().trim());
+      setCodeStatus(result.exists ? "taken" : "available");
+      if (result.exists) {
+        toast.error(`এই কোড "${code}" আগে থেকেই ব্যবহৃত (${result.name || "অজ্ঞাত"})। অন্য কোড দিন।`);
+      }
+    } catch {
+      setCodeStatus("idle");
+    }
+  };
+
+  const handleGenerateCode = async () => {
+    setGeneratingCode(true);
+    try {
+      const result = await generateSamitiCode();
+      setSamitiCode(result.code);
+      setCodeStatus("available");
+      toast.success(`ইউনিক কোড জেনারেট হয়েছে: ${result.code}`);
+    } catch {
+      toast.error("কোড জেনারেট করতে সমস্যা হয়েছে");
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
   const handleSave = async () => {
 
     if (!samitiName.trim() || !samitiCode.trim() || !scriptUrl.trim()) {
       toast.error("সমিতির নাম, কোড এবং Script URL দিন");
+      return;
+    }
+    if (codeStatus === "taken") {
+      toast.error("এই সমিতি কোড আগে থেকেই নেওয়া আছে। অন্য কোড ব্যবহার করুন।");
       return;
     }
     if (!adminName.trim() || !adminUsername.trim() || !adminPassword.trim()) {
@@ -296,8 +333,49 @@ const SamitiSetup = () => {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="samiti-code" className="text-xs">সমিতি কোড (ইউনিক)</Label>
-                  <Input id="samiti-code" placeholder="যেমন: GFDO (বড় হাতের ইংরেজি)" value={samitiCode} onChange={(e) => setSamitiCode(e.target.value.toUpperCase())} className="h-10 font-mono uppercase" />
-                  <p className="text-[10px] text-muted-foreground">এই কোড দিয়ে সদস্যরা লগইন করবে</p>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        id="samiti-code"
+                        placeholder="যেমন: GFDO"
+                        value={samitiCode}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase();
+                          setSamitiCode(val);
+                          setCodeStatus("idle");
+                        }}
+                        onBlur={() => handleCheckCode(samitiCode)}
+                        className={`h-10 font-mono uppercase pr-8 ${
+                          codeStatus === "taken" ? "border-destructive" : 
+                          codeStatus === "available" ? "border-green-500" : ""
+                        }`}
+                      />
+                      {codeStatus === "checking" && (
+                        <RefreshCw className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground animate-spin" />
+                      )}
+                      {codeStatus === "available" && (
+                        <CheckCircle className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-green-500" />
+                      )}
+                      {codeStatus === "taken" && (
+                        <AlertTriangle className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-destructive" />
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-10 text-[10px] shrink-0 px-3"
+                      onClick={handleGenerateCode}
+                      disabled={generatingCode}
+                    >
+                      {generatingCode ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : "অটো"}
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {codeStatus === "taken" ? "⚠️ এই কোড আগে থেকেই নেওয়া আছে!" : 
+                     codeStatus === "available" ? "✅ এই কোড পাওয়া যাচ্ছে" :
+                     "এই কোড দিয়ে সদস্যরা লগইন করবে। অটো বাটনে ক্লিক করে ইউনিক কোড পান।"}
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="script-url" className="text-xs">Google Apps Script URL</Label>
