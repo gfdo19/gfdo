@@ -18,7 +18,7 @@ export const setRegistryUrl = (url: string) => {
 };
 
 export const getRegistryUrl = () => {
-  return localStorage.getItem("REGISTRY_SCRIPT_URL") || import.meta.env.VITE_REGISTRY_URL || "";
+  return localStorage.getItem("REGISTRY_SCRIPT_URL") || import.meta.env.VITE_REGISTRY_URL || "https://script.google.com/macros/s/AKfycbxWzeRTi_-R-42ou0Hf4h3C_yl-VGQ2IdavFIOf4kI-M1EZ9CkvdgvcnK6Qvhae98HG/exec";
 };
 
 export const isConfigured = () => {
