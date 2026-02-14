@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { setScriptUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const SAMITI_CODE_KEY = "samiti_code";
@@ -54,6 +55,17 @@ const SamitiSetup = () => {
       const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
       localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
       localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
+
+      // Also save to cloud registry so other devices can find it
+      try {
+        await supabase.from("samiti_registry").upsert({
+          code: samitiCode.toUpperCase().trim(),
+          name: samitiName.trim(),
+          script_url: scriptUrl.trim(),
+        }, { onConflict: "code" });
+      } catch {
+        // Cloud save failed, local is enough for now
+      }
 
       // Set the script URL locally
       setScriptUrl(scriptUrl.trim());
