@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle, Lock as LockIcon } from "lucide-react";
+import { Save, CheckCircle2, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle, Lock as LockIcon, Eye, EyeOff, ShieldCheck, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -26,9 +26,16 @@ const SamitiSetup = () => {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [registryCopied, setRegistryCopied] = useState(false);
-  const [step, setStep] = useState<"registry" | "script" | "setup">("registry");
+  const [step, setStep] = useState<"script" | "setup">("script");
   const [codeStatus, setCodeStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const [generatingCode, setGeneratingCode] = useState(false);
+  const [showRegistryPopup, setShowRegistryPopup] = useState(false);
+  const [registryPassword, setRegistryPassword] = useState("");
+  const [registryUnlocked, setRegistryUnlocked] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
+
+  const OWNER_PASSWORD_KEY = "registry_owner_password";
+  const DEFAULT_OWNER_PASSWORD = "Owner@Registry!2024";
 
 
   const handleCopyCode = async () => {
@@ -174,20 +181,12 @@ const SamitiSetup = () => {
         {/* Step Tabs */}
         <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           <button
-            onClick={() => setStep("registry")}
-            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-medium transition-all ${
-              step === "registry" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
-            }`}
-          >
-            ১. রেজিস্ট্রি সেটআপ
-          </button>
-          <button
             onClick={() => setStep("script")}
             className={`shrink-0 rounded-xl px-4 py-2 text-xs font-medium transition-all ${
               step === "script" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
             }`}
           >
-            ২. ডাটাবেস স্ক্রিপ্ট
+            ১. ডাটাবেস স্ক্রিপ্ট
           </button>
           <button
             onClick={() => setStep("setup")}
@@ -195,43 +194,114 @@ const SamitiSetup = () => {
               step === "setup" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
             }`}
           >
-            ৩. সমিতি তথ্য
+            ২. সমিতি তথ্য
           </button>
         </div>
 
-        {step === "registry" && (
-          <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50">
-              <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <LockIcon className="h-4 w-4 text-primary" />
-                ১. সেন্ট্রাল রেজিস্ট্রি
-              </h3>
-              <p className="text-[11px] text-muted-foreground mb-4">
-                সমিতি কোড দিয়ে লগইন করার জন্য সেন্ট্রাল রেজিস্ট্রি স্বয়ংক্রিয়ভাবে সংযুক্ত আছে।
-              </p>
-              
-              <div className="rounded-lg bg-muted/30 p-3 border border-border/50 flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-primary shrink-0" />
-                <div>
-                  <p className="text-[10px] font-medium text-foreground">রেজিস্ট্রি সংযুক্ত ✅</p>
-                  <p className="text-[10px] text-muted-foreground">সেন্ট্রাল রেজিস্ট্রি URL সুরক্ষিত এবং পরিবর্তনযোগ্য নয়। শুধুমাত্র ওনার সেটিংস থেকে পরিবর্তন করতে পারবেন।</p>
-                </div>
+        {/* Registry Popup */}
+        {showRegistryPopup && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+            <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-2xl border border-border/50 animate-fade-in">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <LockIcon className="h-4 w-4 text-primary" />
+                  সেন্ট্রাল রেজিস্ট্রি সেটিংস
+                </h3>
+                <button onClick={() => { setShowRegistryPopup(false); setRegistryUnlocked(false); setRegistryPassword(""); }} className="text-muted-foreground hover:text-foreground">
+                  <X className="h-4 w-4" />
+                </button>
               </div>
 
-              <Button onClick={() => setStep("script")} className="w-full mt-4 h-10 text-sm font-semibold">
-                পরের ধাপে যান →
-              </Button>
+              {!registryUnlocked ? (
+                <div className="space-y-3">
+                  <p className="text-[11px] text-muted-foreground">রেজিস্ট্রি দেখতে বা পরিবর্তন করতে ওনার পাসওয়ার্ড দিন।</p>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        type={showRegPassword ? "text" : "password"}
+                        placeholder="ওনার পাসওয়ার্ড"
+                        value={registryPassword}
+                        onChange={(e) => setRegistryPassword(e.target.value)}
+                        className="h-9 text-xs pr-8"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
+                            if (registryPassword === savedPw) {
+                              setRegistryUnlocked(true);
+                              toast.success("আনলক হয়েছে");
+                            } else {
+                              toast.error("ভুল পাসওয়ার্ড!");
+                            }
+                            setRegistryPassword("");
+                          }
+                        }}
+                      />
+                      <button type="button" onClick={() => setShowRegPassword(!showRegPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        {showRegPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                    <Button size="sm" className="h-9 text-xs" onClick={() => {
+                      const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
+                      if (registryPassword === savedPw) {
+                        setRegistryUnlocked(true);
+                        toast.success("আনলক হয়েছে");
+                      } else {
+                        toast.error("ভুল পাসওয়ার্ড!");
+                      }
+                      setRegistryPassword("");
+                    }}>
+                      <ShieldCheck className="h-3.5 w-3.5 mr-1" /> আনলক
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Registry Apps Script URL</Label>
+                    <Input
+                      placeholder="https://script.google.com/macros/s/..."
+                      value={registryUrl}
+                      onChange={(e) => setRegistryUrlState(e.target.value)}
+                      className="h-10 text-xs"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-muted/30 p-3 border border-border/50">
+                    <p className="text-[10px] font-medium mb-2 text-foreground">কিভাবে করবেন:</p>
+                    <ul className="text-[10px] text-muted-foreground space-y-1 list-disc pl-3">
+                      <li>একটি নতুন Google Sheet তৈরি করুন।</li>
+                      <li>Extensions → Apps Script এ গিয়ে নিচের কোডটি বসিয়ে Deploy করুন।</li>
+                      <li>প্রাপ্ত URL টি উপরে বসান।</li>
+                    </ul>
+                    <Button onClick={handleCopyRegistryCode} variant="outline" size="sm" className="w-full mt-3 h-8 text-[10px]">
+                      {registryCopied ? "রেজিস্ট্রি কোড কপি হয়েছে!" : "রেজিস্ট্রি কোড কপি করুন"}
+                    </Button>
+                  </div>
+                  <Button onClick={() => {
+                    setRegistryUrl(registryUrl);
+                    toast.success("রেজিস্ট্রি URL সেভ হয়েছে");
+                    setShowRegistryPopup(false);
+                    setRegistryUnlocked(false);
+                  }} className="w-full h-9 text-xs font-semibold">
+                    <Save className="h-3.5 w-3.5 mr-1.5" /> সেভ করুন
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         )}
-
 
         {step === "script" && (
           <div className="space-y-4 animate-fade-in">
             {/* Setup Guide */}
             <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50">
               <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <SettingsIcon className="h-4 w-4 text-primary" />
+                <button
+                  onClick={() => setShowRegistryPopup(true)}
+                  className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
+                  title="রেজিস্ট্রি সেটিংস"
+                >
+                  <SettingsIcon className="h-3.5 w-3.5 text-primary" />
+                </button>
                 Google Apps Script সেটআপ গাইড
               </h3>
               <ol className="space-y-2 text-xs text-muted-foreground leading-relaxed">
