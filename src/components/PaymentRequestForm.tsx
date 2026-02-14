@@ -32,24 +32,31 @@ interface MonthOption {
   monthIndex: number;
 }
 
-const getMonthlyRateForMonth = (monthLabel: string, rates?: MonthlyRate[]): number => {
-  if (!rates || rates.length === 0) return 0;
-  // Find which rate range this month falls into
-  for (const rate of rates) {
-    const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
-    if (hasToMonth) {
-      // Bounded range
-      if (monthLabel >= rate.fromMonth && monthLabel <= rate.toMonth) {
-        return rate.amount;
-      }
-    } else {
-      // Open-ended range (চলমান) - applies from fromMonth onwards
-      if (monthLabel >= rate.fromMonth) {
-        return rate.amount;
-      }
+// Convert Bangla month label (e.g., "জানুয়ারি 2024") to numeric value for correct chronological comparison
+const monthLabelToNumeric = (label: string): number => {
+  for (let mi = 0; mi < BANGLA_MONTHS_FULL.length; mi++) {
+    if (label.startsWith(BANGLA_MONTHS_FULL[mi])) {
+      const yearStr = label.replace(BANGLA_MONTHS_FULL[mi], "").trim();
+      const year = parseInt(yearStr, 10) || 0;
+      return year * 12 + mi;
     }
   }
-  // If no range matches, use the last rate
+  return 0;
+};
+
+const getMonthlyRateForMonth = (monthLabel: string, rates?: MonthlyRate[]): number => {
+  if (!rates || rates.length === 0) return 0;
+  const monthNum = monthLabelToNumeric(monthLabel);
+  for (const rate of rates) {
+    const fromNum = monthLabelToNumeric(rate.fromMonth);
+    const hasToMonth = rate.toMonth && rate.toMonth.trim() !== "";
+    if (hasToMonth) {
+      const toNum = monthLabelToNumeric(rate.toMonth);
+      if (monthNum >= fromNum && monthNum <= toNum) return rate.amount;
+    } else {
+      if (monthNum >= fromNum) return rate.amount;
+    }
+  }
   return rates[rates.length - 1]?.amount || 0;
 };
 
