@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, getInvestments, addInvestment, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction } from "@/lib/googleSheets";
+import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction } from "@/lib/googleSheets";
+import InvestmentManagement from "@/components/InvestmentManagement";
 import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
@@ -43,12 +44,10 @@ const Finances = () => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"overview" | "expenses" | "investments" | "bank">("overview");
   const [showExpenseForm, setShowExpenseForm] = useState(false);
-  const [showInvestmentForm, setShowInvestmentForm] = useState(false);
   const [showBankForm, setShowBankForm] = useState(false);
   const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [expenseForm, setExpenseForm] = useState({ description: "", amount: "", category: "সাধারণ", date: new Date().toISOString().split("T")[0] });
-  const [investmentForm, setInvestmentForm] = useState({ description: "", amount: "", type: "ব্যবসা", date: new Date().toISOString().split("T")[0] });
   const [bankForm, setBankForm] = useState({ type: "deposit", amount: "", date: new Date().toISOString().split("T")[0], description: "", receiptUrl: "", bankName: "", accountInfo: "", adminId: "" });
 
   const { data: finance, isLoading } = useQuery({
@@ -63,11 +62,6 @@ const Finances = () => {
     enabled: configured,
   });
 
-  const { data: investments = [] } = useQuery({
-    queryKey: ["investments"],
-    queryFn: getInvestments,
-    enabled: configured,
-  });
 
   const { data: bankTransactions = [] } = useQuery({
     queryKey: ["bankTransactions"],
@@ -108,26 +102,6 @@ const Finances = () => {
     onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "খরচ যোগ করা যায়নি", variant: "destructive" }),
   });
 
-  const addInvestmentMutation = useMutation({
-    mutationFn: () => addInvestment({
-      description: investmentForm.description,
-      amount: Number(investmentForm.amount),
-      date: investmentForm.date,
-      type: investmentForm.type,
-      status: "active",
-      returnAmount: 0,
-      returnDate: "",
-      approvedBy: user?.name || "",
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["investments"] });
-      queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
-      toast({ title: "সফল!", description: "ইনভেস্টমেন্ট রেকর্ড করা হয়েছে" });
-      setShowInvestmentForm(false);
-      setInvestmentForm({ description: "", amount: "", type: "ব্যবসা", date: new Date().toISOString().split("T")[0] });
-    },
-    onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "ইনভেস্টমেন্ট যোগ করা যায়নি", variant: "destructive" }),
-  });
 
   const addBankMutation = useMutation({
     mutationFn: () => {
@@ -188,7 +162,7 @@ const Finances = () => {
   const filteredExpenses = isAdminOnly
     ? expenses.filter(e => e.approvedBy === user?.name)
     : expenses;
-  const filteredInvestments = isAdminOnly ? [] : investments; // Admin can't see investments
+  
 
   const bankDeposits = filteredBankTransactions.filter(t => t.type === "deposit").reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const bankWithdrawals = filteredBankTransactions.filter(t => t.type === "withdrawal").reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -701,107 +675,11 @@ const Finances = () => {
             )}
 
             {activeTab === "investments" && (
-              <div className="space-y-3 animate-fade-in">
-                {/* Add Investment Button */}
-                {canManage && (
-                  <Dialog open={showInvestmentForm} onOpenChange={setShowInvestmentForm}>
-                    <DialogTrigger asChild>
-                      <Button className="w-full">
-                        <Plus className="h-4 w-4 mr-2" /> ইনভেস্টমেন্ট যোগ করুন
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>নতুন ইনভেস্টমেন্ট রেকর্ড</DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-3 pt-2">
-                        <div className="space-y-1.5">
-                          <Label>বিবরণ</Label>
-                          <Input placeholder="ইনভেস্টমেন্টের বিবরণ" value={investmentForm.description} onChange={(e) => setInvestmentForm({ ...investmentForm, description: e.target.value })} />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1.5">
-                            <Label>পরিমাণ (৳)</Label>
-                            <Input type="number" placeholder="০" value={investmentForm.amount} onChange={(e) => setInvestmentForm({ ...investmentForm, amount: e.target.value })} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label>তারিখ</Label>
-                            <Input type="date" value={investmentForm.date} onChange={(e) => setInvestmentForm({ ...investmentForm, date: e.target.value })} />
-                          </div>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label>ধরন</Label>
-                          <Select value={investmentForm.type} onValueChange={(v) => setInvestmentForm({ ...investmentForm, type: v })}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="ব্যবসা">ব্যবসা</SelectItem>
-                              <SelectItem value="সঞ্চয়পত্র">সঞ্চয়পত্র</SelectItem>
-                              <SelectItem value="FDR">FDR</SelectItem>
-                              <SelectItem value="জমি/সম্পত্তি">জমি/সম্পত্তি</SelectItem>
-                              <SelectItem value="অন্যান্য">অন্যান্য</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <Button onClick={() => addInvestmentMutation.mutate()} className="w-full h-11" disabled={addInvestmentMutation.isPending || !investmentForm.description || !investmentForm.amount}>
-                          {addInvestmentMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</> : "ইনভেস্টমেন্ট সেভ করুন"}
-                        </Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                )}
-
-                {/* Investment Summary */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-primary/10 p-3 text-center border border-primary/20">
-                    <p className="text-lg font-bold text-primary">{formatTaka(f.totalInvestment || 0)}</p>
-                    <p className="text-[10px] text-muted-foreground">মোট ইনভেস্ট</p>
-                  </div>
-                  <div className="rounded-xl bg-success/10 p-3 text-center border border-success/20">
-                    <p className="text-lg font-bold text-success">{formatTaka(f.totalReturn || 0)}</p>
-                    <p className="text-[10px] text-muted-foreground">মোট রিটার্ন</p>
-                  </div>
-                </div>
-
-                {/* Investment List */}
-                <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-                  <div className="p-3 border-b border-border/50">
-                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                      <PiggyBank className="h-4 w-4 text-primary" />
-                      ইনভেস্টমেন্ট তালিকা
-                    </h3>
-                  </div>
-                  {investments.length === 0 ? (
-                    <p className="text-xs text-muted-foreground text-center py-8">কোনো ইনভেস্টমেন্ট নেই</p>
-                  ) : (
-                    <div className="divide-y divide-border/30">
-                      {investments.map((inv) => (
-                        <div key={inv.id} className="flex items-center justify-between px-4 py-3">
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{inv.description}</p>
-                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                              <span>{inv.date}</span>
-                              <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 font-medium">{inv.type}</span>
-                              <span className={`rounded-full px-1.5 py-0.5 font-medium ${
-                                inv.status === "active" ? "bg-success/10 text-success" :
-                                inv.status === "completed" ? "bg-muted text-muted-foreground" :
-                                "bg-destructive/10 text-destructive"
-                              }`}>
-                                {inv.status === "active" ? "চলমান" : inv.status === "completed" ? "সম্পন্ন" : "বাতিল"}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-bold text-foreground">৳{Number(inv.amount).toLocaleString("bn-BD")}</p>
-                            {Number(inv.returnAmount) > 0 && (
-                              <p className="text-[10px] text-success font-medium">রিটার্ন: ৳{Number(inv.returnAmount).toLocaleString("bn-BD")}</p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
+              <InvestmentManagement
+                canManage={canManage}
+                totalInvestment={f.totalInvestment || 0}
+                totalReturn={f.totalReturn || 0}
+              />
             )}
           </>
         )}

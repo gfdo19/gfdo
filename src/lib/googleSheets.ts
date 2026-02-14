@@ -143,6 +143,15 @@ export const addInvestment = (investment: Omit<Investment, "id">): Promise<Inves
 export const updateInvestment = (id: string, investment: Partial<Investment>): Promise<Investment> =>
   apiCall<Investment>("updateInvestment", { id, investment });
 
+export const addInvestmentPayment = (investmentId: string, payment: {
+  amount: number;
+  paidDate: string;
+  receiptUrl: string;
+  note: string;
+  type: "installment" | "return";
+}): Promise<Investment> =>
+  apiCall<Investment>("addInvestmentPayment", { investmentId, payment });
+
 // ===== File Upload =====
 export const uploadFile = (
   base64Data: string,

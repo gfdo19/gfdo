@@ -111,15 +111,39 @@ export interface Expense {
   approvedBy: string;
 }
 
+export interface InvestmentPayment {
+  id: string;
+  amount: number;
+  paidDate: string;
+  receiptUrl: string;
+  note: string;
+  type: "installment" | "return"; // কিস্তি জমা বা রিটার্ন
+}
+
 export interface Investment {
   id: string;
   description: string;
-  amount: number;
+  amount: number; // মোট ইনভেস্ট পরিমাণ
   date: string;
-  type: string; // "ব্যবসা" | "সঞ্চয়পত্র" | "FDR" | "অন্যান্য"
+  type: string; // "ব্যবসা" | "সঞ্চয়পত্র" | "FDR" | "জমি/সম্পত্তি" | "অন্যান্য"
   status: "active" | "completed" | "cancelled";
+  // গ্রহীতার তথ্য
+  recipientName: string;
+  recipientPhone: string;
+  recipientAddress: string;
+  recipientNidUrl: string;
+  agreementUrl: string;
+  // কিস্তি তথ্য
+  totalInstallments: number;
+  installmentAmount: number;
+  // রিটার্ন
   returnAmount: number;
   returnDate: string;
+  profitAmount: number;
+  lossAmount: number;
+  // পেমেন্ট হিস্ট্রি
+  totalPaid: number; // মোট জমা হয়েছে
+  payments?: InvestmentPayment[];
   approvedBy: string;
 }
 
