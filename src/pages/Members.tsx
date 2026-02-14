@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMembers, getGroups, addMember, isConfigured } from "@/lib/googleSheets";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import { isAdmin, isAdministrator, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, UserRole } from "@/lib/types";
@@ -394,9 +395,13 @@ const Members = () => {
               onClick={() => navigate(`/members/${member.id}`)}
               className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-sm border border-border/50 animate-fade-in cursor-pointer hover:border-primary/30 transition-colors"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-primary text-sm font-bold text-primary-foreground">
-                {member.avatar || member.name.charAt(0)}
-              </div>
+              {member.photo ? (
+                <img src={getDriveImageUrl(member.photo)} alt={member.name} className="h-10 w-10 rounded-full object-cover border border-primary/20" />
+              ) : (
+                <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-primary text-sm font-bold text-primary-foreground">
+                  {member.avatar || member.name.charAt(0)}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                  <div className="flex items-center gap-1.5">
                    <p className="text-sm font-semibold text-foreground">{member.name}</p>
