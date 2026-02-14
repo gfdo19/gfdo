@@ -417,7 +417,53 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                       {inv.status === "active" ? "চলমান" : inv.status === "completed" ? "সম্পন্ন" : "বাতিল"}
                     </span>
                     <span className="rounded-full bg-primary/10 text-primary px-2 py-1 text-xs font-medium">{inv.type}</span>
-                    <span className="text-xs text-muted-foreground">{inv.date}</span>
+                  </div>
+
+                  {/* Basic Info */}
+                  <div className="rounded-lg border border-border p-3 space-y-1.5">
+                    <p className="text-xs font-semibold text-foreground mb-2">ইনভেস্টমেন্ট তথ্য</p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                      <div>
+                        <span className="text-muted-foreground">বিবরণ:</span>
+                        <p className="font-medium text-foreground">{inv.description}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">তারিখ:</span>
+                        <p className="font-medium text-foreground">{inv.date}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">মোট পরিমাণ:</span>
+                        <p className="font-medium text-foreground">{formatTaka(Number(inv.amount))}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">ধরন:</span>
+                        <p className="font-medium text-foreground">{inv.type}</p>
+                      </div>
+                      {Number(inv.totalInstallments) > 0 && (
+                        <>
+                          <div>
+                            <span className="text-muted-foreground">মোট কিস্তি:</span>
+                            <p className="font-medium text-foreground">{inv.totalInstallments} টি</p>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">প্রতি কিস্তি:</span>
+                            <p className="font-medium text-foreground">{formatTaka(Number(inv.installmentAmount))}</p>
+                          </div>
+                        </>
+                      )}
+                      {inv.approvedBy && (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground">অনুমোদনকারী:</span>
+                          <p className="font-medium text-foreground">{inv.approvedBy}</p>
+                        </div>
+                      )}
+                      {inv.returnDate && (
+                        <div>
+                          <span className="text-muted-foreground">রিটার্ন তারিখ:</span>
+                          <p className="font-medium text-foreground">{inv.returnDate}</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Financial Summary */}
@@ -428,22 +474,18 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                     </div>
                     <div className="rounded-lg bg-accent/10 p-3 text-center">
                       <p className="text-sm font-bold text-accent">{formatTaka(totalPaid)}</p>
-                      <p className="text-[9px] text-muted-foreground">মোট জমা</p>
+                      <p className="text-[9px] text-muted-foreground">কিস্তি জমা</p>
                     </div>
-                    {totalReturnPaid > 0 && (
-                      <div className="rounded-lg bg-success/10 p-3 text-center">
-                        <p className="text-sm font-bold text-success">{formatTaka(totalReturnPaid)}</p>
-                        <p className="text-[9px] text-muted-foreground">রিটার্ন</p>
-                      </div>
-                    )}
-                    {(profit > 0 || loss > 0) && (
-                      <div className={`rounded-lg p-3 text-center ${profit > 0 ? "bg-success/10" : "bg-destructive/10"}`}>
-                        <p className={`text-sm font-bold ${profit > 0 ? "text-success" : "text-destructive"}`}>
-                          {profit > 0 ? `+${formatTaka(profit)}` : `-${formatTaka(loss)}`}
-                        </p>
-                        <p className="text-[9px] text-muted-foreground">{profit > 0 ? "লাভ" : "ক্ষতি"}</p>
-                      </div>
-                    )}
+                    <div className="rounded-lg bg-success/10 p-3 text-center">
+                      <p className="text-sm font-bold text-success">{formatTaka(totalReturnPaid)}</p>
+                      <p className="text-[9px] text-muted-foreground">মোট রিটার্ন</p>
+                    </div>
+                    <div className={`rounded-lg p-3 text-center ${profit > 0 ? "bg-success/10" : loss > 0 ? "bg-destructive/10" : "bg-muted"}`}>
+                      <p className={`text-sm font-bold ${profit > 0 ? "text-success" : loss > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                        {profit > 0 ? `+${formatTaka(profit)}` : loss > 0 ? `-${formatTaka(loss)}` : formatTaka(0)}
+                      </p>
+                      <p className="text-[9px] text-muted-foreground">{profit > 0 ? "লাভ" : loss > 0 ? "ক্ষতি" : "লাভ/ক্ষতি"}</p>
+                    </div>
                   </div>
 
                   {/* Installment Progress */}
@@ -464,38 +506,55 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                   )}
 
                   {/* Recipient Info */}
-                  {inv.recipientName && (
-                    <div className="rounded-lg border border-border p-3 space-y-2">
-                      <p className="text-xs font-semibold text-foreground">গ্রহীতার তথ্য</p>
-                      <div className="space-y-1 text-xs text-muted-foreground">
-                        <p><span className="font-medium text-foreground">নাম:</span> {inv.recipientName}</p>
-                        {inv.recipientPhone && <p><span className="font-medium text-foreground">মোবাইল:</span> {inv.recipientPhone}</p>}
-                        {inv.recipientAddress && <p><span className="font-medium text-foreground">ঠিকানা:</span> {inv.recipientAddress}</p>}
-                      </div>
-                      <div className="flex gap-2 mt-2">
-                        {inv.recipientNidUrl && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs"
-                            onClick={() => setViewImageUrl(getDriveImageUrl(inv.recipientNidUrl))}
-                          >
-                            <Eye className="h-3 w-3 mr-1" /> NID দেখুন
-                          </Button>
-                        )}
-                        {inv.agreementUrl && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs"
-                            onClick={() => setViewImageUrl(getDriveImageUrl(inv.agreementUrl))}
-                          >
-                            <Eye className="h-3 w-3 mr-1" /> এগ্রিমেন্ট দেখুন
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  <div className="rounded-lg border border-border p-3 space-y-2">
+                    <p className="text-xs font-semibold text-foreground">গ্রহীতার তথ্য</p>
+                    {inv.recipientName ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                          <div>
+                            <span className="text-muted-foreground">নাম:</span>
+                            <p className="font-medium text-foreground">{inv.recipientName}</p>
+                          </div>
+                          {inv.recipientPhone && (
+                            <div>
+                              <span className="text-muted-foreground">মোবাইল:</span>
+                              <p className="font-medium text-foreground">{inv.recipientPhone}</p>
+                            </div>
+                          )}
+                          {inv.recipientAddress && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">ঠিকানা:</span>
+                              <p className="font-medium text-foreground">{inv.recipientAddress}</p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex gap-2 mt-2">
+                          {inv.recipientNidUrl && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-xs"
+                              onClick={() => setViewImageUrl(getDriveImageUrl(inv.recipientNidUrl))}
+                            >
+                              <Eye className="h-3 w-3 mr-1" /> NID দেখুন
+                            </Button>
+                          )}
+                          {inv.agreementUrl && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-xs"
+                              onClick={() => setViewImageUrl(getDriveImageUrl(inv.agreementUrl))}
+                            >
+                              <Eye className="h-3 w-3 mr-1" /> এগ্রিমেন্ট দেখুন
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">গ্রহীতার তথ্য দেওয়া হয়নি</p>
+                    )}
+                  </div>
 
                   {/* Action Buttons */}
                   {canManage && inv.status === "active" && (
@@ -567,9 +626,6 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                     </div>
                   )}
 
-                  {inv.approvedBy && (
-                    <p className="text-[10px] text-muted-foreground text-right">অনুমোদনকারী: {inv.approvedBy}</p>
-                  )}
                 </div>
               </>
             );
