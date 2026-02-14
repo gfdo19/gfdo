@@ -213,23 +213,20 @@ const Payments = () => {
       }
     }
 
-    // বাৎসরিক বকেয়া: গ্রুপ শুরু থেকে গত বছর পর্যন্ত (চলতি বছর বাদ)
+    // বাৎসরিক বকেয়া: গ্রুপ শুরু থেকে চলতি বছর পর্যন্ত
     const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
     let annualDue = 0;
     if (group) {
       const groupStartYear = new Date(group.startDate).getFullYear();
       const joinYear = member.joinDate ? new Date(member.joinDate).getFullYear() : groupStartYear;
       const startYear = Math.max(groupStartYear, joinYear);
-      // যোগদানের বছর যদি মাঝপথে হয় তাহলে পরের বছর থেকে
       const effectiveStartYear = member.joinDate && new Date(member.joinDate).getMonth() > 0 ? startYear + 1 : startYear;
-      const lastYear = new Date().getFullYear() - 1; // চলতি বছর বাদ
+      const currentYear = new Date().getFullYear();
       const annualRate = group.annualDueAmount || 0;
       
-      // মোট প্রত্যাশিত বাৎসরিক চাঁদা
-      const totalExpectedYears = Math.max(0, lastYear - effectiveStartYear + 1);
+      const totalExpectedYears = Math.max(0, currentYear - effectiveStartYear + 1);
       const totalExpected = totalExpectedYears * annualRate;
       
-      // মোট জমা (সকল রেকর্ড থেকে)
       let totalPaid = 0;
       for (const ad of memberAnnualDues) {
         const paid = ad.payments 
@@ -683,14 +680,28 @@ const Payments = () => {
                         </div>
                       )}
 
-                      {/* Receipt Number with Lookup */}
+                      {/* Receipt Number with Auto-Lookup */}
                       <div className="space-y-1.5">
                         <Label className="text-sm font-semibold">রিসিপ্ট নম্বর</Label>
                         <div className="flex gap-1">
                           <Input
                             placeholder="রিসিপ্ট/ভাউচার নম্বর"
                             value={receiptNumber}
-                            onChange={(e) => setReceiptNumber(e.target.value)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setReceiptNumber(val);
+                            }}
+                            onBlur={async () => {
+                              const trimmed = receiptNumber.trim();
+                              if (!trimmed) return;
+                              try {
+                                const result = await lookupReceipt(trimmed);
+                                if (result.found && result.receiptUrl) {
+                                  setReceiptUrl(result.receiptUrl);
+                                  toast({ title: "রিসিপ্ট পাওয়া গেছে", description: "রিসিপ্ট ছবি স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে।" });
+                                }
+                              } catch {}
+                            }}
                             className="h-9"
                           />
                           <Button
