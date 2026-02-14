@@ -589,6 +589,55 @@ const MemberProfile = () => {
                 </div>
               )}
             </div>
+
+            {/* Special Dues Payment History */}
+            {(() => {
+              const specialPayments = specialDues.flatMap(sd => {
+                const payments = Array.isArray(sd.payments) ? sd.payments : (() => { try { return JSON.parse(sd.payments as any) || []; } catch { return []; } })();
+                return payments.map((p: any) => ({
+                  ...p,
+                  dueTitle: sd.title,
+                  totalAmount: sd.totalAmount,
+                }));
+              }).sort((a: any, b: any) => (b.paidDate || "").localeCompare(a.paidDate || ""));
+
+              if (specialPayments.length === 0) return null;
+
+              return (
+                <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+                  <div className="p-3 border-b border-border/50">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-accent" />
+                      বিশেষ এককালীন চাঁদা রিসিপ্ট ({specialPayments.length})
+                    </h3>
+                  </div>
+                  <div className="divide-y divide-border/30">
+                    {specialPayments.map((sp: any, idx: number) => (
+                      <div key={idx} className="px-4 py-3">
+                        <div className="flex items-start justify-between mb-1">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground">{sp.dueTitle}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {sp.paidDate ? formatBDShortDate(sp.paidDate) : "—"} • গ্রহীতা: {sp.receiver || "—"}
+                              {sp.receiptNumber ? ` • রিসিপ্ট #${sp.receiptNumber}` : ""}
+                            </p>
+                          </div>
+                          <p className="text-sm font-bold text-success">৳{Number(sp.amount || 0).toLocaleString("bn-BD")}</p>
+                        </div>
+                        {sp.receiptUrl && (
+                          <button
+                            onClick={() => setShowImageDialog({ url: sp.receiptUrl, title: `${sp.dueTitle} রিসিপ্ট` })}
+                            className="mt-1 text-[11px] text-primary hover:underline flex items-center gap-1"
+                          >
+                            <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
