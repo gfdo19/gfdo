@@ -7,10 +7,11 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { login, isConfigured, setScriptUrl, getScriptUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
 const SAMITI_CODE_KEY = "samiti_code";
-const SAMITI_REGISTRY_KEY = "samiti_registry_local"; // Local fallback registry
+const SAMITI_REGISTRY_KEY = "samiti_registry_local";
 const SETUP_USERNAME = "setup";
 const SETUP_PASSWORD = "New@somity!";
 
@@ -24,7 +25,6 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showCodeField, setShowCodeField] = useState(true);
 
-  // Load saved samiti code from localStorage
   useEffect(() => {
     const savedCode = localStorage.getItem(SAMITI_CODE_KEY);
     if (savedCode) {
@@ -50,7 +50,6 @@ const Login = () => {
     // Secret NEW samiti setup flow
     if (samitiCode.toUpperCase() === "NEW") {
       if (username === SETUP_USERNAME && password === SETUP_PASSWORD) {
-        // Navigate to settings for new samiti setup
         navigate("/samiti-setup");
         return;
       } else {
@@ -62,30 +61,46 @@ const Login = () => {
     // Normal login
     setLoading(true);
     try {
-      // Look up samiti code locally or from environment
       let scriptUrl = getScriptUrl();
       
       if (!scriptUrl) {
-        // Check local registry (mapping of code -> url saved on this device)
         const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
         scriptUrl = localRegistry[samitiCode.toUpperCase()];
       }
 
+      // Look up from cloud registry if not found locally
+      if (!scriptUrl) {
+        try {
+          const { data } = await supabase
+            .from("samiti_registry")
+            .select("script_url")
+            .eq("code", samitiCode.toUpperCase())
+            .maybeSingle();
+          if (data?.script_url) {
+            scriptUrl = data.script_url;
+            // Cache locally for future use
+            const reg = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
+            reg[samitiCode.toUpperCase()] = scriptUrl;
+            localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(reg));
+          }
+        } catch {
+          // Cloud lookup failed
+        }
+      }
+
       if (!scriptUrl) {
         toast({ 
-          title: "URL পাওয়া যায়নি", 
-          description: "এই ডিভাইসে এই সমিতির URL সেট করা নেই। অ্যাডমিনিস্ট্রেটর হিসেবে লগইন করে সেট করুন।", 
+          title: "URL পাওয়া যায়নি", 
+          description: "এই সমিতি কোডটি পাওয়া যায়নি। সঠিক কোড দিন অথবা অ্যাডমিনের সাথে যোগাযোগ করুন।", 
           variant: "destructive" 
         });
         setLoading(false);
         return;
       }
 
-      // Set the script URL and save samiti code
       setScriptUrl(scriptUrl);
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
-      // Now login via Google Sheets
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
@@ -114,7 +129,6 @@ const Login = () => {
           <div className="rounded-2xl bg-card p-6 shadow-xl">
             <h2 className="mb-5 text-center text-lg font-semibold text-foreground">লগইন করুন</h2>
             <form onSubmit={handleLogin} className="space-y-4">
-              {/* Samiti Code */}
               {showCodeField ? (
                 <div className="space-y-2">
                   <Label htmlFor="samitiCode">সমিতি কোড</Label>
