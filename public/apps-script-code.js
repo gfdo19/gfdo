@@ -441,6 +441,35 @@ function generateId() {
   return Utilities.getUuid().substring(0, 8);
 }
 
+// ===== বাংলা মাসের লেবেল থেকে নিউমেরিক ভ্যালু =====
+var BANGLA_MONTHS = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+
+function monthLabelToNumeric(label) {
+  if (!label) return 0;
+  var parts = String(label).trim().split(/\s+/);
+  if (parts.length < 2) return 0;
+  var monthName = parts[0];
+  var year = parseInt(parts[1], 10) || 0;
+  var monthIdx = BANGLA_MONTHS.indexOf(monthName);
+  if (monthIdx === -1) return 0;
+  return year * 12 + monthIdx;
+}
+
+function getMonthlyRateForMonth(monthLabel, monthlyRates) {
+  if (!monthlyRates || !Array.isArray(monthlyRates) || monthlyRates.length === 0) return 0;
+  var monthNum = monthLabelToNumeric(monthLabel);
+  if (monthNum === 0) return Number(monthlyRates[0].amount) || 0;
+  
+  for (var i = monthlyRates.length - 1; i >= 0; i--) {
+    var fromNum = monthLabelToNumeric(monthlyRates[i].fromMonth);
+    var toNum = monthlyRates[i].toMonth ? monthLabelToNumeric(monthlyRates[i].toMonth) : 999999;
+    if (monthNum >= fromNum && monthNum <= toNum) {
+      return Number(monthlyRates[i].amount) || 0;
+    }
+  }
+  return Number(monthlyRates[0].amount) || 0;
+}
+
 // ===== মাইগ্রেশন: রো-ভিত্তিক → কলাম-ভিত্তিক =====
 function migrateMonthlyDuesToColumnBased() {
   var sheet = getSpreadsheet().getSheetByName("monthly_dues");
@@ -1141,8 +1170,8 @@ function handleMemberSummary(memberId) {
 function handleFinanceSummary() {
   var members = sheetToArray("members");
   var monthly = getMonthlyDuesColumnBased();
-  var annual = sheetToArray("annual_dues");
-  var special = sheetToArray("special_dues");
+  var annual = readDuesWithPayments("annual_dues");
+  var special = readDuesWithPayments("special_dues");
   var expenses = sheetToArray("expenses");
   var investments = getInvestmentsWithPayments();
   var bankTxns = sheetToArray("bank_transactions");
@@ -1150,8 +1179,24 @@ function handleFinanceSummary() {
   // মোট আয় (paid শুধু)
   var totalIncome = 0;
   monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { totalIncome += Number(m.amount) || 0; });
-  annual.forEach(function(a) { totalIncome += Number(a.amount) || 0; });
-  special.forEach(function(s) { totalIncome += Number(s.amount) || 0; });
+  
+  // annual ও special এর ক্ষেত্রে payments থেকে মোট paid হিসাব
+  annual.forEach(function(a) {
+    var payments = a.payments || [];
+    if (payments.length > 0) {
+      payments.forEach(function(p) { totalIncome += Number(p.amount) || 0; });
+    } else {
+      totalIncome += Number(a.amount) || 0;
+    }
+  });
+  special.forEach(function(s) {
+    var payments = s.payments || [];
+    if (payments.length > 0) {
+      payments.forEach(function(p) { totalIncome += Number(p.amount) || 0; });
+    } else {
+      totalIncome += Number(s.amount) || 0;
+    }
+  });
   
   var totalExpense = 0;
   expenses.forEach(function(e) { totalExpense += Number(e.amount) || 0; });
@@ -1208,8 +1253,8 @@ function handleDashboardSummary() {
   var totalMembers = activeMembers.length;
   
   var monthly = getMonthlyDuesColumnBased();
-  var annual = sheetToArray("annual_dues");
-  var special = sheetToArray("special_dues");
+  var annual = readDuesWithPayments("annual_dues");
+  var special = readDuesWithPayments("special_dues");
   var expenses = sheetToArray("expenses");
   var investments = getInvestmentsWithPayments();
   var bankTxns = sheetToArray("bank_transactions");
@@ -1218,8 +1263,22 @@ function handleDashboardSummary() {
   // মোট জমা (সকল সদস্যের পেমেন্ট)
   var totalCollected = 0;
   monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { totalCollected += Number(m.amount) || 0; });
-  annual.forEach(function(a) { totalCollected += Number(a.amount) || 0; });
-  special.forEach(function(s) { totalCollected += Number(s.amount) || 0; });
+  annual.forEach(function(a) {
+    var payments = a.payments || [];
+    if (payments.length > 0) {
+      payments.forEach(function(p) { totalCollected += Number(p.amount) || 0; });
+    } else {
+      totalCollected += Number(a.amount) || 0;
+    }
+  });
+  special.forEach(function(s) {
+    var payments = s.payments || [];
+    if (payments.length > 0) {
+      payments.forEach(function(p) { totalCollected += Number(p.amount) || 0; });
+    } else {
+      totalCollected += Number(s.amount) || 0;
+    }
+  });
   
   // মোট খরচ
   var totalExpense = 0;
@@ -1245,24 +1304,42 @@ function handleDashboardSummary() {
   activeMembers.forEach(function(member) {
     var memberDue = 0;
     
-    // মাসিক বকেয়া
+    // মাসিক বকেয়া - গ্রুপ রেট ভিত্তিক
     var memberMonthly = monthly.filter(function(m) { return m.memberId === member.id || m.memberId === member.memberId; });
     var unpaidMonths = memberMonthly.filter(function(m) { return m.status === "unpaid"; });
-    memberDue += unpaidMonths.length * monthlyAmount;
+    // প্রতি unpaid মাসের জন্য সেই মাসের নির্ধারিত রেট ব্যবহার
+    var memberGroup = groups.find(function(g) { return g.name === member.group; });
+    unpaidMonths.forEach(function(m) {
+      var rate = monthlyAmount; // fallback
+      if (memberGroup && memberGroup.monthlyRates && Array.isArray(memberGroup.monthlyRates)) {
+        rate = getMonthlyRateForMonth(m.month, memberGroup.monthlyRates) || monthlyAmount;
+      }
+      memberDue += rate;
+    });
     
-    // বাৎসরিক বকেয়া
+    // বাৎসরিক বকেয়া - payments থেকে সঠিক paid হিসাব
     var memberAnnual = annual.filter(function(a) { return a.memberId === member.id || a.memberId === member.memberId; });
     memberAnnual.forEach(function(a) {
       var total = Number(a.totalAmount) || 0;
-      var paid = Number(a.amount) || 0;
+      var paid = 0;
+      if (a.payments && Array.isArray(a.payments) && a.payments.length > 0) {
+        a.payments.forEach(function(p) { paid += Number(p.amount) || 0; });
+      } else {
+        paid = Number(a.amount) || 0;
+      }
       if (total > paid) memberDue += (total - paid);
     });
     
-    // বিশেষ চাঁদা বকেয়া
+    // বিশেষ চাঁদা বকেয়া - payments থেকে সঠিক paid হিসাব
     var memberSpecial = special.filter(function(s) { return s.memberId === member.id || s.memberId === member.memberId; });
     memberSpecial.forEach(function(s) {
       var total = Number(s.totalAmount) || 0;
-      var paid = Number(s.amount) || 0;
+      var paid = 0;
+      if (s.payments && Array.isArray(s.payments) && s.payments.length > 0) {
+        s.payments.forEach(function(p) { paid += Number(p.amount) || 0; });
+      } else {
+        paid = Number(s.amount) || 0;
+      }
       if (total > paid) memberDue += (total - paid);
     });
     
@@ -1536,12 +1613,21 @@ function handleAddInvestmentPayment(investmentId, payment) {
     // Read existing column-based payments
     var existingPayments = readInvPaymentsFromColumns(data[i], headers);
     
-    // Fallback: JSON payments
+    // Fallback: JSON payments → প্রথমে কলামে মাইগ্রেট করুন
     var paymentsCol = headers.indexOf("payments");
     if (existingPayments.length === 0 && paymentsCol !== -1 && data[i][paymentsCol]) {
       try {
         var parsed = JSON.parse(String(data[i][paymentsCol]));
-        if (Array.isArray(parsed)) existingPayments = parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // JSON পেমেন্টগুলো কলামে লিখুন
+          for (var jp = 0; jp < parsed.length; jp++) {
+            writeInvPaymentToColumns(sheet, i + 2, headers, parsed[jp], jp + 1);
+            headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+          }
+          existingPayments = parsed;
+          // JSON কলাম ক্লিয়ার
+          sheet.getRange(i + 2, paymentsCol + 1).setValue("");
+        }
       } catch(e) {}
     }
     
@@ -1558,7 +1644,7 @@ function handleAddInvestmentPayment(investmentId, payment) {
     var nextIndex = existingPayments.length + 1;
     writeInvPaymentToColumns(sheet, i + 2, headers, newPayment, nextIndex);
     
-    // Clear old JSON payments column
+    // Clear old JSON payments column (safety)
     if (paymentsCol !== -1) {
       sheet.getRange(i + 2, paymentsCol + 1).setValue("");
     }
