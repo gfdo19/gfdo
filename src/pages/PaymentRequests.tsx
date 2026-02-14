@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Clock, CheckCircle2, XCircle, Loader2, Eye, Edit, Send, Receipt, Image
+  ArrowLeft, Clock, CheckCircle2, XCircle, Loader2, Eye, Edit, Send, Receipt, Image, Upload
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import {
   getMembers, isConfigured, addMonthlyDue, addAnnualDue, addAnnualDuePayment,
   getAnnualDues, addPaymentRecord, getGroups, sendNotification,
 } from "@/lib/googleSheets";
+import FileUpload from "@/components/FileUpload";
 import type { PaymentRequest } from "@/lib/types";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -62,6 +63,8 @@ const PaymentRequests = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [viewImageUrl, setViewImageUrl] = useState<string | null>(null);
   const [rejectConfirm, setRejectConfirm] = useState<PaymentRequest | null>(null);
+  const [receiptUrl, setReceiptUrl] = useState("");
+  const [receiptNumber, setReceiptNumber] = useState("");
 
   const { data: allRequests = [], isLoading } = useQuery({
     queryKey: ["paymentRequests"],
@@ -107,10 +110,16 @@ const PaymentRequests = () => {
     setEditMonthly(String(req.monthlyAmount || 0));
     setEditAnnual(String(req.annualAmount || 0));
     setAdminNote("");
+    setReceiptUrl("");
+    setReceiptNumber("");
   };
 
   const handleApprove = async () => {
     if (!reviewRequest) return;
+    if (!receiptUrl) {
+      toast({ title: "ত্রুটি", description: "অনুমোদনের আগে রিসিপ্টের ছবি আপলোড করুন।", variant: "destructive" });
+      return;
+    }
     setIsProcessing(true);
     const today = new Date().toISOString().split("T")[0];
     const receiverName = user?.name || "অ্যাডমিন";
@@ -145,7 +154,7 @@ const PaymentRequests = () => {
                 status: "paid",
                 paidDate: today,
                 receiver: receiverName,
-                receiptUrl: reviewRequest.paymentProofUrl,
+                receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
               });
             }
           }
@@ -162,8 +171,8 @@ const PaymentRequests = () => {
             amount: finalAnnual,
             paidDate: today,
             receiver: receiverName,
-            receiptNumber: "",
-            receiptUrl: reviewRequest.paymentProofUrl,
+            receiptNumber: receiptNumber,
+            receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
           });
         } else if (group) {
           const newDue = await addAnnualDue({
@@ -180,8 +189,8 @@ const PaymentRequests = () => {
             amount: finalAnnual,
             paidDate: today,
             receiver: receiverName,
-            receiptNumber: "",
-            receiptUrl: reviewRequest.paymentProofUrl,
+            receiptNumber: receiptNumber,
+            receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
           });
         }
       }
@@ -198,8 +207,8 @@ const PaymentRequests = () => {
         annualAmount: finalAnnual,
         specialAmounts: {},
         grandTotal: finalGrandTotal,
-        receiptNumber: "",
-        receiptUrl: reviewRequest.paymentProofUrl,
+        receiptNumber: receiptNumber,
+        receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
         receiver: receiverName,
         paidDate: today,
       });
@@ -437,6 +446,28 @@ const PaymentRequests = () => {
                   <Image className="h-4 w-4 mr-2" /> পেমেন্ট প্রুফ দেখুন
                 </Button>
               )}
+
+              {/* Receipt Upload - Required for approval */}
+              <div className="space-y-1.5 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <Label className="text-sm font-semibold text-primary">রিসিপ্টের ছবি আপলোড করুন *</Label>
+                <p className="text-[10px] text-muted-foreground mb-2">অনুমোদনের আগে রিসিপ্ট আপলোড বাধ্যতামূলক</p>
+                <FileUpload
+                  memberId={reviewRequest.memberId}
+                  fileType="receipt"
+                  onUploadComplete={(url) => setReceiptUrl(url)}
+                  currentUrl={receiptUrl}
+                  label="রিসিপ্ট আপলোড করুন"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-sm">রিসিপ্ট নম্বর (ঐচ্ছিক)</Label>
+                <Input
+                  value={receiptNumber}
+                  onChange={(e) => setReceiptNumber(e.target.value)}
+                  placeholder="রিসিপ্ট নম্বর"
+                />
+              </div>
 
               <div className="space-y-1.5">
                 <Label className="text-sm">মন্তব্য (ঐচ্ছিক)</Label>

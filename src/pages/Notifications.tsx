@@ -65,6 +65,8 @@ const Notifications = () => {
     if (n.target === "administrators" && currentUser.role === "administrator") return true;
     if (n.target === "admins" && (currentUser.role === "admin" || currentUser.role === "administrator")) return true;
     if (n.target === "members" && currentUser.role === "member") return true;
+    // Individual target (member ID match)
+    if (n.target === currentUser.id || n.target === currentUser.memberId) return true;
     return false;
   });
 

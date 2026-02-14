@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
 import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
@@ -108,6 +109,10 @@ const Dashboard = () => {
     else if (n.target === "administrators" && user.role !== "administrator") return false;
     else if (n.target === "admins" && user.role !== "admin" && user.role !== "administrator") return false;
     else if (n.target === "members" && user.role !== "member") return false;
+    else if (!["all", "administrators", "admins", "members"].includes(n.target)) {
+      // Individual target - check member ID match
+      if (n.target !== user.id && n.target !== user.memberId) return false;
+    }
     const readList = (n.readBy || "").split(",").map(s => s.trim()).filter(Boolean);
     return !readList.includes(user.id);
   }).length;
@@ -147,7 +152,7 @@ const Dashboard = () => {
           <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in mb-4">
             <div className="flex items-center gap-4">
               {user?.photo ? (
-                <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-2xl object-cover border-2 border-primary/20" />
+                <img src={getDriveImageUrl(user.photo)} alt={user.name} className="h-16 w-16 rounded-2xl object-cover border-2 border-primary/20" />
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl gradient-primary text-xl font-bold text-primary-foreground">
                   {user?.avatar || user?.name?.charAt(0) || "?"}
@@ -159,7 +164,9 @@ const Dashboard = () => {
                   {user?.memberId && (
                     <Badge variant="outline" className="text-[10px] font-mono">#{user.memberId}</Badge>
                   )}
-                  <Badge className="text-[10px]">{user?.group || "—"}</Badge>
+                  <Badge className="text-[10px]">
+                    {(user as any)?.designation && (user as any).designation !== "সাধারণ সদস্য" ? (user as any).designation : (user?.group || "—")}
+                  </Badge>
                 </div>
                 <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">
                   <Phone className="h-3 w-3" />
