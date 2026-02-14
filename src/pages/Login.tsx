@@ -1,55 +1,91 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { login, isConfigured } from "@/lib/googleSheets";
+import { login, isConfigured, setScriptUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
+
+const SAMITI_CODE_KEY = "samiti_code";
+const SETUP_USERNAME = "setup";
+const SETUP_PASSWORD = "New@somity!";
 
 const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
+  const [samitiCode, setSamitiCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showCodeField, setShowCodeField] = useState(true);
+
+  // Load saved samiti code from localStorage
+  useEffect(() => {
+    const savedCode = localStorage.getItem(SAMITI_CODE_KEY);
+    if (savedCode) {
+      setSamitiCode(savedCode);
+      setShowCodeField(false);
+    }
+  }, []);
+
+  const handleChangeSamiti = () => {
+    localStorage.removeItem(SAMITI_CODE_KEY);
+    setSamitiCode("");
+    setShowCodeField(true);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!username || !password) {
-      toast({ title: "ত্রুটি", description: "ইউজারনেম ও পাসওয়ার্ড দিন", variant: "destructive" });
+    if (!samitiCode || !username || !password) {
+      toast({ title: "ত্রুটি", description: "সমিতি কোড, ইউজারনেম ও পাসওয়ার্ড দিন", variant: "destructive" });
       return;
     }
 
-    // If Google Sheets not configured, use demo mode
-    if (!isConfigured()) {
-      if (username === "admin") {
-        saveAuth(createDefaultMember({
-          id: "demo-admin",
-          name: "অ্যাডমিনিস্ট্রেটর",
-          username: "admin",
-          role: "administrator",
-        }));
-        navigate("/dashboard");
+    // Secret NEW samiti setup flow
+    if (samitiCode.toUpperCase() === "NEW") {
+      if (username === SETUP_USERNAME && password === SETUP_PASSWORD) {
+        // Navigate to settings for new samiti setup
+        navigate("/settings", { state: { newSamitiSetup: true } });
+        return;
       } else {
-        saveAuth(createDefaultMember({
-          id: "demo-member",
-          name: "ডেমো সদস্য",
-          username,
-          role: "member",
-        }));
-        navigate("/dashboard");
+        toast({ title: "ত্রুটি", description: "ভুল তথ্য দেওয়া হয়েছে", variant: "destructive" });
+        return;
       }
-      return;
     }
 
-    // Real Google Sheets login
+    // Normal login: resolve samiti code to script URL
     setLoading(true);
     try {
+      // Look up samiti code from database
+      const { data: samiti, error: samitiError } = await supabase
+        .from("samiti_registry")
+        .select("script_url, name")
+        .eq("code", samitiCode.toUpperCase())
+        .maybeSingle();
+
+      if (samitiError) {
+        toast({ title: "ত্রুটি", description: "সমিতি কোড খোঁজায় সমস্যা হয়েছে", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      if (!samiti) {
+        toast({ title: "ত্রুটি", description: "এই সমিতি কোড পাওয়া যায়নি", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      // Set the script URL and save samiti code
+      setScriptUrl(samiti.script_url);
+      localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
+
+      // Now login via Google Sheets
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
@@ -70,15 +106,43 @@ const Login = () => {
       <div className="flex flex-1 flex-col items-center justify-center px-6">
          <div className="mb-8 flex flex-col items-center animate-fade-in">
            <img src={gfdoLogo} alt="GFDO Logo" className="mb-4 h-24 w-24 rounded-full shadow-lg" />
-           <h1 className="text-2xl font-bold text-primary-foreground">GFDO</h1>
-           <p className="mt-0.5 text-sm text-primary-foreground/90">Gudighata Friends Development Organization</p>
-           <p className="mt-2 text-xs text-primary-foreground/70">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
+           <h1 className="text-2xl font-bold text-primary-foreground">সমিতি ম্যানেজার</h1>
+           <p className="mt-0.5 text-sm text-primary-foreground/90">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
          </div>
 
         <div className="w-full max-w-sm animate-slide-up">
           <div className="rounded-2xl bg-card p-6 shadow-xl">
             <h2 className="mb-5 text-center text-lg font-semibold text-foreground">লগইন করুন</h2>
             <form onSubmit={handleLogin} className="space-y-4">
+              {/* Samiti Code */}
+              {showCodeField ? (
+                <div className="space-y-2">
+                  <Label htmlFor="samitiCode">সমিতি কোড</Label>
+                  <Input
+                    id="samitiCode"
+                    placeholder="সমিতির কোড দিন (যেমন: GFDO)"
+                    value={samitiCode}
+                    onChange={(e) => setSamitiCode(e.target.value.toUpperCase())}
+                    className="h-11 font-mono uppercase"
+                    disabled={loading}
+                  />
+                </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">সমিতি কোড</p>
+                    <p className="text-sm font-bold font-mono text-primary">{samitiCode}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleChangeSamiti}
+                    className="text-xs text-primary underline"
+                  >
+                    পরিবর্তন
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="username">ইউজারনেম / মোবাইল নম্বর / সদস্য আইডি</Label>
                 <Input
@@ -118,18 +182,7 @@ const Login = () => {
             <p className="mt-4 text-center text-xs text-muted-foreground">
               পাসওয়ার্ড ভুলে গেছেন? অ্যাডমিনের সাথে যোগাযোগ করুন
             </p>
-            <p className="mt-1 text-center text-xs text-muted-foreground">
-              📞 অ্যাডমিন: <a href="tel:" className="font-semibold text-primary underline">ফোন করুন</a>
-            </p>
           </div>
-
-          {!isConfigured() && (
-            <div className="mt-4 rounded-xl bg-primary-foreground/10 p-3 backdrop-blur-sm">
-              <p className="text-center text-xs text-primary-foreground/80">
-                ডেমো মোড: <span className="font-semibold">admin</span> দিয়ে অ্যাডমিন ড্যাশবোর্ড দেখুন
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>

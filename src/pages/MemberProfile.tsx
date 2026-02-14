@@ -13,6 +13,7 @@ import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSumm
 import { isAdmin, getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
+import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -237,6 +238,15 @@ const MemberProfile = () => {
              const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
              const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
 
+             // Calculate total monthly due using rate ranges
+             const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) : 0;
+             const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+             
+             // Annual & Special due remaining
+             const annualDueRemaining = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+             const specialDueRemaining = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+             const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
+
              return (
                <>
                  <div className="mt-4 grid grid-cols-3 gap-2">
@@ -263,6 +273,11 @@ const MemberProfile = () => {
                      <p className="text-sm font-bold text-accent">৳{totalSpecialPaid.toLocaleString("bn-BD")}</p>
                      <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
                    </div>
+                 </div>
+                 {/* Total Due */}
+                 <div className="mt-2 rounded-xl bg-destructive/10 p-2.5 text-center">
+                   <p className="text-base font-bold text-destructive">৳{totalDueRemaining.toLocaleString("bn-BD")}</p>
+                   <p className="text-[9px] text-muted-foreground">সমন্বিত মোট বকেয়া</p>
                  </div>
                </>
              );

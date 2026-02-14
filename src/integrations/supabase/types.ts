@@ -14,7 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      samiti_registry: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name: string
+          script_url: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+          script_url: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          script_url?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
