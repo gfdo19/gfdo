@@ -361,8 +361,7 @@ const MemberProfileEdit = () => {
                 }
               />
 
-              {(member.role === "admin" || member.role === "administrator") && (
-                <FileUpload
+              <FileUpload
                   label="এগ্রিমেন্ট পেপার"
                   currentUrl={member.agreementPaper}
                   memberId={member.memberId}
@@ -372,7 +371,6 @@ const MemberProfileEdit = () => {
                     handleInputChange("agreementPaper", url)
                   }
                 />
-              )}
             </TabsContent>
           </Tabs>
 
