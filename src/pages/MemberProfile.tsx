@@ -315,7 +315,7 @@ const MemberProfile = () => {
                 <Image className="h-4 w-4 text-primary" />
                 ডকুমেন্ট সমূহ
               </h3>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => member.photo && setShowImageDialog({ url: member.photo, title: "প্রোফাইল ছবি" })}
                   className="rounded-xl border border-dashed border-border p-3 text-center hover:border-primary/50 transition-colors"
@@ -345,6 +345,16 @@ const MemberProfile = () => {
                   </div>
                   <p className="text-[10px] font-medium text-foreground">এগ্রিমেন্ট</p>
                   <p className="text-[9px] text-muted-foreground">{member.agreementPaper ? "দেখুন" : "নেই"}</p>
+                </button>
+                <button
+                  onClick={() => member.nominee?.nidCard && setShowImageDialog({ url: member.nominee.nidCard, title: "নমিনির NID কার্ড" })}
+                  className="rounded-xl border border-dashed border-border p-3 text-center hover:border-primary/50 transition-colors"
+                >
+                  <div className={`mx-auto mb-1 flex h-10 w-10 items-center justify-center rounded-lg ${member.nominee?.nidCard ? "bg-success/10" : "bg-muted"}`}>
+                    {member.nominee?.nidCard ? <CheckCircle2 className="h-5 w-5 text-success" /> : <CreditCard className="h-5 w-5 text-muted-foreground" />}
+                  </div>
+                  <p className="text-[10px] font-medium text-foreground">নমিনি NID</p>
+                  <p className="text-[9px] text-muted-foreground">{member.nominee?.nidCard ? "দেখুন" : "নেই"}</p>
                 </button>
               </div>
             </div>
