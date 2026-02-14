@@ -195,7 +195,7 @@ const MemberProfile = () => {
                 <h2 className="text-lg font-bold text-foreground truncate">{member.name}</h2>
                 <Badge variant="outline" className="text-[10px] font-mono shrink-0">#{member.memberId}</Badge>
               </div>
-              <Badge className="mt-1 text-[10px]">{roleLabels[member.role] || "সদস্য"}</Badge>
+              <Badge className="mt-1 text-[10px]">{member.designation && member.designation !== "সাধারণ সদস্য" ? member.designation : roleLabels[member.role] || "সদস্য"}</Badge>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{member.phone}</span>
                 {member.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{member.email}</span>}

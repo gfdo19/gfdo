@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMember, updateMember, isConfigured, getGroups } from "@/lib/googleSheets";
 import { useToast } from "@/hooks/use-toast";
 import type { Member } from "@/lib/types";
+import { DESIGNATION_OPTIONS } from "@/lib/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FileUpload from "@/components/FileUpload";
@@ -69,6 +70,7 @@ const MemberProfileEdit = () => {
       email: member.email,
       dateOfBirth: member.dateOfBirth,
       group: member.group,
+      designation: member.designation || "সাধারণ সদস্য",
       photo: member.photo,
       nidCard: member.nidCard,
       agreementPaper: member.agreementPaper,
@@ -248,6 +250,25 @@ const MemberProfileEdit = () => {
                        <option key={g.id} value={g.name}>
                          {g.name}
                        </option>
+                     ))}
+                   </select>
+                 </div>
+               </div>
+
+               <div className="space-y-2">
+                 <Label htmlFor="designation" className="text-sm font-medium">
+                   উপাধি
+                 </Label>
+                 <div className="w-full">
+                   <select
+                     id="designation"
+                     value={(formData.designation as string) || "সাধারণ সদস্য"}
+                     onChange={(e) => handleInputChange("designation", e.target.value)}
+                     className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                     disabled={updateMutation.isPending}
+                   >
+                     {DESIGNATION_OPTIONS.map((d) => (
+                       <option key={d} value={d}>{d}</option>
                      ))}
                    </select>
                  </div>
