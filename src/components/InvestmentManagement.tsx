@@ -212,14 +212,14 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                 <FileUpload
                   label="গ্রহীতার NID কার্ড"
                   currentUrl={form.recipientNidUrl}
-                  onUploadComplete={(url) => setForm({ ...form, recipientNidUrl: url })}
+                  onUploadComplete={(url) => setForm(prev => ({ ...prev, recipientNidUrl: url }))}
                   memberId="investment"
                   fileType="nid"
                 />
                 <FileUpload
                   label="এগ্রিমেন্ট পেপার"
                   currentUrl={form.agreementUrl}
-                  onUploadComplete={(url) => setForm({ ...form, agreementUrl: url })}
+                  onUploadComplete={(url) => setForm(prev => ({ ...prev, agreementUrl: url }))}
                   memberId="investment"
                   fileType="agreement"
                 />
