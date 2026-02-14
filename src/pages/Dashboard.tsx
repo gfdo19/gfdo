@@ -1,3 +1,4 @@
+import type { Member } from "@/lib/types";
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -57,6 +58,37 @@ const Dashboard = () => {
     enabled: configured && isAdministratorUser,
   });
 
+  // Fetch all dues & groups for admin/administrator accurate calculation
+  const { data: allGroups = [] } = useQuery({
+    queryKey: ["groups"],
+    queryFn: getGroups,
+    enabled: configured && isAdminUser,
+  });
+
+  const { data: allMonthlyDues = [] } = useQuery({
+    queryKey: ["allMonthlyDues"],
+    queryFn: () => getMonthlyDues(),
+    enabled: configured && isAdminUser,
+  });
+
+  const { data: allAnnualDues = [] } = useQuery({
+    queryKey: ["allAnnualDues"],
+    queryFn: () => getAnnualDues(),
+    enabled: configured && isAdminUser,
+  });
+
+  const { data: allSpecialDues = [] } = useQuery({
+    queryKey: ["allSpecialDues"],
+    queryFn: () => getSpecialDues(),
+    enabled: configured && isAdminUser,
+  });
+
+  const { data: allSpecialDefs = [] } = useQuery({
+    queryKey: ["specialDueDefinitions"],
+    queryFn: getSpecialDueDefinitions,
+    enabled: configured && isAdminUser,
+  });
+
   // Member data (for regular members only)
   const { data: summary } = useQuery({
     queryKey: ["memberSummary", user?.id],
@@ -82,13 +114,13 @@ const Dashboard = () => {
     enabled: configured && !!user && !isAdminUser,
   });
 
-  const { data: groups2 = [] } = useQuery({
+  const { data: memberGroups = [] } = useQuery({
     queryKey: ["groups"],
     queryFn: getGroups,
     enabled: configured && !!user && !isAdminUser,
   });
 
-  const { data: specialDefs = [] } = useQuery({
+  const { data: memberSpecialDefs = [] } = useQuery({
     queryKey: ["specialDueDefinitions"],
     queryFn: getSpecialDueDefinitions,
     enabled: configured && !!user && !isAdminUser,
@@ -100,22 +132,47 @@ const Dashboard = () => {
     enabled: configured,
   });
 
-  // Calculate unread notification count for current user
-  const unreadNotificationCount = notifications.filter(n => {
-    if (!user) return false;
-    const dismissedList = (n.dismissedBy || "").split(",").map(s => s.trim()).filter(Boolean);
-    if (dismissedList.includes(user.id)) return false;
-    if (n.target === "all") { /* ok */ }
-    else if (n.target === "administrators" && user.role !== "administrator") return false;
-    else if (n.target === "admins" && user.role !== "admin" && user.role !== "administrator") return false;
-    else if (n.target === "members" && user.role !== "member") return false;
-    else if (!["all", "administrators", "admins", "members"].includes(n.target)) {
-      // Individual target - check member ID match
-      if (n.target !== user.id && n.target !== user.memberId) return false;
+  // Use correct groups/specialDefs based on role
+  const groups2 = isAdminUser ? allGroups : memberGroups;
+  const specialDefs = isAdminUser ? allSpecialDefs : memberSpecialDefs;
+
+  // Calculate accurate total dues for admin/administrator
+  const calculateTotalDuesForMembers = (targetMembers: Member[]) => {
+    let totalDue = 0;
+    let fullyPaid = 0;
+    let partialPaid = 0;
+    let unpaidCount = 0;
+
+    for (const member of targetMembers) {
+      if (member.role === 'administrator') continue;
+      let memberDue = 0;
+
+      // Monthly dues calculation using group rates
+      const memberGroupData = allGroups.find(g => g.name === member.group);
+      if (memberGroupData) {
+        const groupStartDate = new Date(memberGroupData.startDate);
+        const totalMonthlyDueAmount = calculateTotalMonthlyDue(groupStartDate, memberGroupData.monthlyRates);
+        const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === member.id);
+        const totalMonthlyPaid = memberMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+        memberDue += Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+      }
+
+      // Annual dues remaining
+      const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
+      memberDue += memberAnnualDues.reduce((sum, d) => sum + Math.max(0, (d.totalAmount || 0) - (d.amount || 0)), 0);
+
+      // Special dues remaining
+      const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
+      memberDue += memberSpecialDues.reduce((sum, d) => sum + Math.max(0, (d.totalAmount || 0) - (d.amount || 0)), 0);
+
+      totalDue += memberDue;
+      if (memberDue === 0) fullyPaid++;
+      else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || memberAnnualDues.some(d => (d.amount || 0) > 0))) partialPaid++;
+      else unpaidCount++;
     }
-    const readList = (n.readBy || "").split(",").map(s => s.trim()).filter(Boolean);
-    return !readList.includes(user.id);
-  }).length;
+
+    return { totalDue, fullyPaid, partialPaid, unpaidCount };
+  };
 
   const handleOpenSettings = () => navigate("/settings");
   const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
@@ -131,7 +188,24 @@ const Dashboard = () => {
     ? members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId)
     : members;
 
-  // ====== MEMBER DASHBOARD (not admin, not administrator) ======
+  const adminDuesCalc = isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null;
+
+  // Calculate unread notification count for current user
+  const unreadNotificationCount = notifications.filter(n => {
+    if (!user) return false;
+    const dismissedList = (n.dismissedBy || "").split(",").map(s => s.trim()).filter(Boolean);
+    if (dismissedList.includes(user.id)) return false;
+    if (n.target === "all") { /* ok */ }
+    else if (n.target === "administrators" && user.role !== "administrator") return false;
+    else if (n.target === "admins" && user.role !== "admin" && user.role !== "administrator") return false;
+    else if (n.target === "members" && user.role !== "member") return false;
+    else if (!["all", "administrators", "admins", "members"].includes(n.target)) {
+      if (n.target !== user.id && n.target !== user.memberId) return false;
+    }
+    const readList = (n.readBy || "").split(",").map(s => s.trim()).filter(Boolean);
+    return !readList.includes(user.id);
+  }).length;
+
   if (!isAdminUser) {
     const totalPaid = summary?.grandTotal ?? 0;
     const paidMonthlyCount = summary?.paidMonthly ?? 0;
@@ -406,7 +480,7 @@ const Dashboard = () => {
             <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${dashSummary.totalCollected.toLocaleString("bn-BD")}` : "—"} variant="accent" />
             <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
             <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
-            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={dashSummary ? `৳${dashSummary.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
+            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
             <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
           </div>
         )}
@@ -415,12 +489,12 @@ const Dashboard = () => {
         {isAdminOnly && (
           <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
             <StatCard icon={Users} label="আমার সদস্য" value={`${myMembers.length}`} variant="primary" />
-            <StatCard icon={AlertCircle} label="মোট বকেয়া" value="—" variant="default" subtext="আমার সদস্যদের" />
+            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="আমার সদস্যদের" />
           </div>
         )}
 
         {/* Payment Status Chart - Administrator only */}
-        {isAdministratorUser && dashSummary && (dashSummary.membersFullyPaid > 0 || dashSummary.membersPartialPaid > 0 || dashSummary.membersUnpaid > 0) && (
+        {isAdministratorUser && adminDuesCalc && (adminDuesCalc.fullyPaid > 0 || adminDuesCalc.partialPaid > 0 || adminDuesCalc.unpaidCount > 0) && (
           <div className="mb-5 rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
             <h3 className="mb-3 text-sm font-semibold text-foreground">সদস্যদের পেমেন্ট অবস্থা</h3>
             <div className="flex items-center gap-4">
@@ -429,9 +503,9 @@ const Dashboard = () => {
                   <PieChart>
                     <Pie
                       data={[
-                        { name: "সম্পূর্ণ পরিশোধিত", value: dashSummary.membersFullyPaid },
-                        { name: "আংশিক পরিশোধিত", value: dashSummary.membersPartialPaid },
-                        { name: "বকেয়া আছে", value: dashSummary.membersUnpaid },
+                        { name: "সম্পূর্ণ পরিশোধিত", value: adminDuesCalc.fullyPaid },
+                        { name: "আংশিক পরিশোধিত", value: adminDuesCalc.partialPaid },
+                        { name: "বকেয়া আছে", value: adminDuesCalc.unpaidCount },
                       ].filter(d => d.value > 0)}
                       cx="50%"
                       cy="50%"
@@ -451,25 +525,28 @@ const Dashboard = () => {
                 <div className="flex items-center gap-2">
                   <div className="h-3 w-3 rounded-full bg-success" />
                   <span className="text-xs text-muted-foreground">সম্পূর্ণ পরিশোধিত</span>
-                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersFullyPaid} জন</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{adminDuesCalc.fullyPaid} জন</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="h-3 w-3 rounded-full bg-accent" />
                   <span className="text-xs text-muted-foreground">আংশিক পরিশোধিত</span>
-                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersPartialPaid} জন</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{adminDuesCalc.partialPaid} জন</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="h-3 w-3 rounded-full bg-destructive" />
                   <span className="text-xs text-muted-foreground">বকেয়া আছে</span>
-                  <span className="ml-auto text-xs font-bold text-foreground">{dashSummary.membersUnpaid} জন</span>
+                  <span className="ml-auto text-xs font-bold text-foreground">{adminDuesCalc.unpaidCount} জন</span>
                 </div>
-                {dashSummary.totalMembers > 0 && (
-                  <div className="pt-1 border-t border-border/50">
-                    <p className="text-[10px] text-muted-foreground">
-                      পরিশোধের হার: <span className="font-bold text-success">{Math.round((dashSummary.membersFullyPaid / dashSummary.totalMembers) * 100)}%</span>
-                    </p>
-                  </div>
-                )}
+                {(() => {
+                  const total = adminDuesCalc.fullyPaid + adminDuesCalc.partialPaid + adminDuesCalc.unpaidCount;
+                  return total > 0 ? (
+                    <div className="pt-1 border-t border-border/50">
+                      <p className="text-[10px] text-muted-foreground">
+                        পরিশোধের হার: <span className="font-bold text-success">{Math.round((adminDuesCalc.fullyPaid / total) * 100)}%</span>
+                      </p>
+                    </div>
+                  ) : null;
+                })()}
               </div>
             </div>
           </div>
