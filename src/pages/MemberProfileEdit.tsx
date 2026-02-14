@@ -352,13 +352,14 @@ const MemberProfileEdit = () => {
 
               <FileUpload
                 label="নমিনির NID কার্ড"
-                currentUrl={member.nominee?.nidCard}
+                currentUrl={member.nomineeNidUrl || member.nominee?.nidCard}
                 memberId={member.memberId}
                 fileType="nomineeNid"
                 disabled={updateMutation.isPending}
-                onUploadComplete={(url) =>
-                  handleInputChange("nidCard", url, "nominee")
-                }
+                onUploadComplete={(url) => {
+                  handleInputChange("nomineeNidUrl", url);
+                  handleInputChange("nidCard", url, "nominee");
+                }}
               />
 
               <FileUpload
