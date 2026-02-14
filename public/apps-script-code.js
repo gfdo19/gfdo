@@ -29,7 +29,7 @@ var ROWS_PER_MEMBER = MONTHLY_FIELDS.length;
 function initSheets() {
   getOrCreateSheet("members", [
     "id", "memberId", "name", "phone", "email", "photo", "nidCard",
-    "dateOfBirth", "group", "assignedAdmin", 
+    "dateOfBirth", "group", "assignedAdmin", "designation",
     "nomineeName", "nomineePhone", "nomineeNid", "nomineeRelationship",
     "username", "password", "role", "avatar", "joinDate", "active", "agreementPaper"
   ]);
@@ -102,6 +102,7 @@ function initSheets() {
   migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
   migrateAddMissingColumns("groups", ["monthlyRates"]);
+  migrateAddMissingColumns("members", ["designation"]);
 }
 
 // বিদ্যমান শিটে অনুপস্থিত কলাম যোগ করা
