@@ -321,6 +321,7 @@ function getInvestmentsWithPayments() {
   return results;
 }
 
+function migratePaymentsJsonToColumns(sheetName) {
   var sheet = getSpreadsheet().getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return;
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
