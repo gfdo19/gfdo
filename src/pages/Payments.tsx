@@ -213,14 +213,32 @@ const Payments = () => {
       }
     }
 
+    // বাৎসরিক বকেয়া: গ্রুপ শুরু থেকে গত বছর পর্যন্ত (চলতি বছর বাদ)
     const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
     let annualDue = 0;
-    for (const ad of memberAnnualDues) {
-      const totalPaid = ad.payments 
-        ? (Array.isArray(ad.payments) ? ad.payments : JSON.parse(ad.payments as any || "[]")).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
-        : Number(ad.amount || 0);
-      const remaining = Number(ad.totalAmount || 0) - totalPaid;
-      if (remaining > 0) annualDue += remaining;
+    if (group) {
+      const groupStartYear = new Date(group.startDate).getFullYear();
+      const joinYear = member.joinDate ? new Date(member.joinDate).getFullYear() : groupStartYear;
+      const startYear = Math.max(groupStartYear, joinYear);
+      // যোগদানের বছর যদি মাঝপথে হয় তাহলে পরের বছর থেকে
+      const effectiveStartYear = member.joinDate && new Date(member.joinDate).getMonth() > 0 ? startYear + 1 : startYear;
+      const lastYear = new Date().getFullYear() - 1; // চলতি বছর বাদ
+      const annualRate = group.annualDueAmount || 0;
+      
+      // মোট প্রত্যাশিত বাৎসরিক চাঁদা
+      const totalExpectedYears = Math.max(0, lastYear - effectiveStartYear + 1);
+      const totalExpected = totalExpectedYears * annualRate;
+      
+      // মোট জমা (সকল রেকর্ড থেকে)
+      let totalPaid = 0;
+      for (const ad of memberAnnualDues) {
+        const paid = ad.payments 
+          ? (Array.isArray(ad.payments) ? ad.payments : JSON.parse(ad.payments as any || "[]")).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
+          : Number(ad.amount || 0);
+        totalPaid += paid;
+      }
+      
+      annualDue = Math.max(0, totalExpected - totalPaid);
     }
 
     const memberSpecialDues = specialDues.filter(d => d.memberId === selectedMemberId);
