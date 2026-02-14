@@ -7,7 +7,7 @@ function doPost(e) {
     
     // Create headers if empty
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Code", "Name", "Script URL", "Created At"]);
+      sheet.appendRow(["Code", "Name", "Script URL", "Created At", "Auto ID"]);
     }
     
     if (action === "register") {
@@ -16,23 +16,55 @@ function doPost(e) {
       var url = data.script_url.trim();
       
       var rows = sheet.getDataRange().getValues();
-      var foundIndex = -1;
       
+      // Check for duplicate code
       for (var i = 1; i < rows.length; i++) {
         if (rows[i][0] === code) {
-          foundIndex = i + 1;
-          break;
+          return createResponse({ error: "এই সমিতি কোড ('" + code + "') আগে থেকেই ব্যবহৃত হয়েছে। অন্য একটি ইউনিক কোড ব্যবহার করুন।" }, true);
         }
       }
       
-      if (foundIndex > 0) {
-        sheet.getRange(foundIndex, 2).setValue(name);
-        sheet.getRange(foundIndex, 3).setValue(url);
-      } else {
-        sheet.appendRow([code, name, url, new Date()]);
+      // Generate auto ID (e.g. SM-0001)
+      var autoId = "SM-" + String(sheet.getLastRow()).padStart(4, "0");
+      
+      sheet.appendRow([code, name, url, new Date(), autoId]);
+      
+      return createResponse({ success: true, auto_id: autoId });
+    }
+    
+    if (action === "check_code") {
+      var code = data.code.toUpperCase().trim();
+      var rows = sheet.getDataRange().getValues();
+      
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i][0] === code) {
+          return createResponse({ exists: true, name: rows[i][1] });
+        }
+      }
+      return createResponse({ exists: false });
+    }
+    
+    if (action === "generate_code") {
+      var rows = sheet.getDataRange().getValues();
+      var existingCodes = {};
+      for (var i = 1; i < rows.length; i++) {
+        existingCodes[rows[i][0]] = true;
       }
       
-      return createResponse({ success: true });
+      // Generate a random 4-6 char uppercase code
+      var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      var newCode;
+      var attempts = 0;
+      do {
+        newCode = "";
+        var len = 4 + Math.floor(Math.random() * 3); // 4-6 chars
+        for (var j = 0; j < len; j++) {
+          newCode += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        attempts++;
+      } while (existingCodes[newCode] && attempts < 100);
+      
+      return createResponse({ code: newCode });
     }
     
     if (action === "lookup") {
@@ -44,7 +76,7 @@ function doPost(e) {
           return createResponse({ script_url: rows[i][2], name: rows[i][1] });
         }
       }
-      return createResponse({ error: "সমিতি কোডটি পাওয়া যায়নি" }, true);
+      return createResponse({ error: "সমিতি কোডটি পাওয়া যায়নি" }, true);
     }
     
     return createResponse({ error: "Invalid action" }, true);

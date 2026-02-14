@@ -292,7 +292,7 @@ export const getDashboardSummary = (): Promise<{
 }> => apiCall("getDashboardSummary");
 
 // ===== Registry Functions =====
-export const registerSamiti = (data: { code: string; name: string; script_url: string }): Promise<{ success: boolean }> => {
+export const registerSamiti = (data: { code: string; name: string; script_url: string }): Promise<{ success: boolean; auto_id?: string }> => {
   const registryUrl = getRegistryUrl();
   if (!registryUrl) return Promise.resolve({ success: false });
   return apiCall("register", data, registryUrl);
@@ -302,5 +302,17 @@ export const lookupSamiti = (code: string): Promise<{ script_url: string; name: 
   const registryUrl = getRegistryUrl();
   if (!registryUrl) throw new Error("Registry URL সেট করা নেই");
   return apiCall<{ script_url: string; name: string }>("lookup", { code }, registryUrl);
+};
+
+export const checkSamitiCode = (code: string): Promise<{ exists: boolean; name?: string }> => {
+  const registryUrl = getRegistryUrl();
+  if (!registryUrl) return Promise.resolve({ exists: false });
+  return apiCall<{ exists: boolean; name?: string }>("check_code", { code }, registryUrl);
+};
+
+export const generateSamitiCode = (): Promise<{ code: string }> => {
+  const registryUrl = getRegistryUrl();
+  if (!registryUrl) throw new Error("Registry URL সেট করা নেই");
+  return apiCall<{ code: string }>("generate_code", {}, registryUrl);
 };
 
