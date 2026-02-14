@@ -1,14 +1,16 @@
 import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group, Notification } from "./types";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
-const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || "";
+// Environment variable fallback for production (Vercel)
+const ENV_SCRIPT_URL = import.meta.env.VITE_SCRIPT_URL || "";
+const SCRIPT_URL = localStorage.getItem("APPS_SCRIPT_URL") || ENV_SCRIPT_URL;
 
 export const setScriptUrl = (url: string) => {
   localStorage.setItem("APPS_SCRIPT_URL", url);
 };
 
 export const getScriptUrl = () => {
-  return localStorage.getItem("APPS_SCRIPT_URL") || "";
+  return localStorage.getItem("APPS_SCRIPT_URL") || import.meta.env.VITE_SCRIPT_URL || "";
 };
 
 export const isConfigured = () => {
