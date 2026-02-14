@@ -48,7 +48,7 @@ function initSheets() {
   getOrCreateSheet("special_dues", ["id", "memberId", "title", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"]);
   getOrCreateSheet("special_due_definitions", ["id", "title", "amount", "description", "createdAt"]);
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
-  getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "returnAmount", "returnDate", "approvedBy"]);
+  getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "returnAmount", "returnDate", "profitAmount", "lossAmount", "totalPaid", "payments", "approvedBy"]);
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
@@ -103,6 +103,7 @@ function initSheets() {
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
   migrateAddMissingColumns("groups", ["monthlyRates"]);
   migrateAddMissingColumns("members", ["designation", "nomineeNidUrl"]);
+  migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments"]);
   
   // JSON payments কে কলামে মাইগ্রেট
   migratePaymentsJsonToColumns("annual_dues");
@@ -609,6 +610,7 @@ function doPost(e) {
       case "getInvestments": result = sheetToArray("investments"); break;
       case "addInvestment": result = handleAddRow("investments", body.investment); break;
       case "updateInvestment": result = handleUpdateRow("investments", body.id, body.investment); break;
+      case "addInvestmentPayment": result = handleAddInvestmentPayment(body.investmentId, body.payment); break;
       case "getSettings": result = handleGetSettings(); break;
       case "getMemberSummary": result = handleMemberSummary(body.memberId); break;
       case "getFinanceSummary": result = handleFinanceSummary(); break;
@@ -1378,7 +1380,78 @@ function handleAddSpecialDuePayment(dueId, payment) {
   throw new Error("ডাটা পাওয়া যায়নি");
 }
 
-// ===== বিশেষ চাঁদা ডেফিনিশন তৈরি =====
+// ===== ইনভেস্টমেন্ট পেমেন্ট যোগ =====
+function handleAddInvestmentPayment(investmentId, payment) {
+  var sheet = getSpreadsheet().getSheetByName("investments");
+  if (!sheet) throw new Error("investments শিট পাওয়া যায়নি");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) throw new Error("ডাটা পাওয়া যায়নি");
+  
+  var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) !== String(investmentId)) continue;
+    
+    // Read existing payments from JSON
+    var paymentsCol = headers.indexOf("payments");
+    var existingPayments = [];
+    if (paymentsCol !== -1 && data[i][paymentsCol]) {
+      try {
+        var parsed = JSON.parse(String(data[i][paymentsCol]));
+        if (Array.isArray(parsed)) existingPayments = parsed;
+      } catch(e) {}
+    }
+    
+    // Add new payment
+    var newPayment = {
+      id: generateId(),
+      amount: Number(payment.amount) || 0,
+      paidDate: payment.paidDate || new Date().toISOString().split("T")[0],
+      receiptUrl: payment.receiptUrl || "",
+      note: payment.note || "",
+      type: payment.type || "installment"
+    };
+    existingPayments.push(newPayment);
+    
+    // Update payments JSON
+    if (paymentsCol !== -1) {
+      sheet.getRange(i + 2, paymentsCol + 1).setValue(JSON.stringify(existingPayments));
+    }
+    
+    // Calculate totals
+    var installmentTotal = existingPayments
+      .filter(function(p) { return p.type === "installment" || !p.type; })
+      .reduce(function(s, p) { return s + (Number(p.amount) || 0); }, 0);
+    var returnTotal = existingPayments
+      .filter(function(p) { return p.type === "return"; })
+      .reduce(function(s, p) { return s + (Number(p.amount) || 0); }, 0);
+    
+    // Update totalPaid
+    var totalPaidCol = headers.indexOf("totalPaid");
+    if (totalPaidCol !== -1) sheet.getRange(i + 2, totalPaidCol + 1).setValue(installmentTotal);
+    
+    // Update returnAmount
+    var returnAmountCol = headers.indexOf("returnAmount");
+    if (returnAmountCol !== -1) sheet.getRange(i + 2, returnAmountCol + 1).setValue(returnTotal);
+    
+    // Build result
+    var result = {};
+    var updatedHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    var updatedRow = sheet.getRange(i + 2, 1, 1, sheet.getLastColumn()).getValues()[0];
+    for (var h = 0; h < updatedHeaders.length; h++) {
+      if (updatedHeaders[h] === "payments") continue;
+      result[updatedHeaders[h]] = updatedRow[h];
+    }
+    result.payments = existingPayments;
+    result.totalPaid = installmentTotal;
+    result.returnAmount = returnTotal;
+    return result;
+  }
+  throw new Error("ইনভেস্টমেন্ট পাওয়া যায়নি");
+}
+
 function handleAddSpecialDueDefinition(definition) {
   var sheet = getOrCreateSheet("special_due_definitions", ["id", "title", "amount", "description", "createdAt"]);
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
