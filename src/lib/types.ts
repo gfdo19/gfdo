@@ -37,6 +37,7 @@ export interface Member {
   assignedAdmin: string;
   designation?: string; // উপাধি - সভাপতি, সেক্রেটারি ইত্যাদি
   nominee: NomineeInfo;
+  nomineeNidUrl?: string; // নমিনির NID ছবির URL (Google Drive)
   username: string;
   password: string;
   role: UserRole;
