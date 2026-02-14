@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff } from "lucide-react";
+import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff, FileText, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import StatCard from "@/components/StatCard";
@@ -119,7 +121,7 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
         <div className="mb-4 rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
           <div className="flex items-center gap-4">
             {user.photo ? (
-              <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
+              <img src={getDriveImageUrl(user.photo)} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
             ) : (
               <div className="flex h-16 w-16 items-center justify-center rounded-full gradient-primary text-xl font-bold text-primary-foreground">
                 {user.avatar || user.name.charAt(0)}
@@ -258,7 +260,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
   const navigate = useNavigate();
   const configured = isConfigured();
   const adminOnly = isAdmin() && user?.role === "admin";
-  const [activeTab, setActiveTab] = useState<"monthly" | "annual" | "special">("monthly");
+  const [activeTab, setActiveTab] = useState<"monthly" | "annual" | "special" | "receipts">("monthly");
   const [viewImageUrl, setViewImageUrl] = useState<string | null>(null);
   const [viewImageTitle, setViewImageTitle] = useState("");
 
@@ -316,6 +318,13 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
     enabled: configured && adminOnly && adminMembers.length > 0,
   });
 
+  // My own payment records for receipt history
+  const { data: myPaymentRecords = [] } = useQuery({
+    queryKey: ["myPaymentRecords", user?.id],
+    queryFn: () => getPaymentRecords(user!.id),
+    enabled: configured && !!user?.id,
+  });
+
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
       totalCollected: acc.totalCollected + record.grandTotal,
@@ -345,7 +354,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
         <div className="mb-4 rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in">
           <div className="flex items-center gap-4">
             {user.photo ? (
-              <img src={user.photo} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
+              <img src={getDriveImageUrl(user.photo)} alt={user.name} className="h-16 w-16 rounded-full object-cover border-2 border-primary/20" />
             ) : (
               <div className="flex h-16 w-16 items-center justify-center rounded-full gradient-primary text-xl font-bold text-primary-foreground">
                 {user.avatar || user.name.charAt(0)}
@@ -354,22 +363,37 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
             <div>
               <h2 className="text-lg font-bold text-foreground">{user.name}</h2>
               <p className="text-sm text-muted-foreground">{user.phone}</p>
-              <p className="text-xs text-primary font-medium">{user.group} • {user.role === "admin" ? "অ্যাডমিন" : "সদস্য"}</p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <Badge className="text-[10px]">
+                  {user.designation && user.designation !== "সাধারণ সদস্য" ? user.designation : (user.role === "admin" ? "অ্যাডমিন" : "সদস্য")}
+                </Badge>
+                <span className="text-xs text-primary font-medium">{user.group}</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Summary */}
-         <div className="mb-4 grid grid-cols-2 gap-3">
-           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-             <p className="text-lg font-bold text-primary">{summary?.paidMonthly ?? "—"}</p>
-             <p className="text-[10px] text-muted-foreground">মাস পরিশোধিত</p>
-           </div>
-           <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-             <p className="text-lg font-bold text-destructive">{summary ? summary.totalMonthly - summary.paidMonthly : "—"}</p>
-             <p className="text-[10px] text-muted-foreground">মাস বাকি</p>
-           </div>
-         </div>
+         {(() => {
+           const userGroup = groups.find(g => g.name === user?.group);
+           const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+           const now = new Date();
+           const totalPossibleMonths = Math.max(0, (now.getFullYear() - groupStartDate.getFullYear()) * 12 + (now.getMonth() - groupStartDate.getMonth()) + 1);
+           const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
+           const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
+           return (
+             <div className="mb-4 grid grid-cols-2 gap-3">
+               <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+                 <p className="text-lg font-bold text-primary">{paidMonths}</p>
+                 <p className="text-[10px] text-muted-foreground">মাস পরিশোধিত</p>
+               </div>
+               <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+                 <p className="text-lg font-bold text-destructive">{remainingMonths}</p>
+                 <p className="text-[10px] text-muted-foreground">মাস বাকি</p>
+               </div>
+             </div>
+           );
+         })()}
          
          <div className="mb-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
@@ -403,11 +427,12 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
           </div>
 
         {/* Tabs */}
-        <div className="mb-3 flex gap-2">
+        <div className="mb-3 flex gap-2 overflow-x-auto">
           {([
             { key: "monthly" as const, label: "মাসিক" },
             { key: "annual" as const, label: "বাৎসরিক" },
             { key: "special" as const, label: "বিশেষ" },
+            { key: "receipts" as const, label: "রিসিপ্ট" },
           ]).map((tab) => (
             <button
               key={tab.key}
@@ -434,40 +459,66 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                 isAdmin={false}
               />
             )}
+          </div>
+        )}
 
-            <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
-              <h3 className="mb-3 text-sm font-semibold text-foreground">চাঁদার ইতিহাস</h3>
-              {isLoading && (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                </div>
-              )}
-              {!isLoading && (
-                <div className="space-y-2.5">
-                  {monthlyDues.map((p) => {
-                    const s = statusMap[p.status as keyof typeof statusMap] || statusMap.unpaid;
-                    const Icon = s.icon;
+        {activeTab === "receipts" && (
+          <div className="animate-fade-in">
+            <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+              <div className="p-3 border-b border-border/50">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  পেমেন্ট রেকর্ড ({myPaymentRecords.length})
+                </h3>
+              </div>
+              {myPaymentRecords.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>
+              ) : (
+                <div className="divide-y divide-border/30">
+                  {[...myPaymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
+                    const specialAmounts = typeof pr.specialAmounts === "string" ? (() => { try { return JSON.parse(pr.specialAmounts); } catch { return {}; } })() : (pr.specialAmounts || {});
                     return (
-                      <div key={p.id} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <Icon className={`h-4 w-4 ${s.color}`} />
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{p.month}</p>
-                            {p.paidDate && <p className="text-[11px] text-muted-foreground">{p.paidDate}</p>}
+                      <div key={pr.id} className="px-4 py-3">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground">রিসিপ্ট #{pr.receiptNumber || "—"}</p>
+                            <p className="text-[11px] text-muted-foreground">{formatBDShortDate(pr.paidDate)} • গ্রহীতা: {pr.receiver || "—"}</p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-sm font-bold text-success">৳{Number(pr.grandTotal || 0).toLocaleString("bn-BD")}</p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className="text-sm font-semibold text-foreground">৳{p.amount}</p>
-                          <p className={`text-[10px] font-medium ${s.color}`}>{s.label}</p>
+                        <div className="space-y-1 rounded-lg bg-secondary/30 p-2.5">
+                          {Number(pr.monthlyAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">মাসিক: {pr.monthFrom} → {pr.monthTo} ({pr.monthCount} মাস)</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.monthlyAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Number(pr.annualAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">বাৎসরিক এককালীন</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.annualAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Object.entries(specialAmounts).map(([title, amt]) => (
+                            <div key={title} className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">{title}</span>
+                              <span className="font-medium text-foreground">৳{Number(amt || 0).toLocaleString("bn-BD")}</span>
+                            </div>
+                          ))}
                         </div>
+                        {pr.receiptUrl && (
+                          <button
+                            onClick={() => handleImageView(pr.receiptUrl, `রিসিপ্ট #${pr.receiptNumber || "—"}`)}
+                            className="mt-2 text-[11px] text-primary hover:underline flex items-center gap-1"
+                          >
+                            <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
+                          </button>
+                        )}
                       </div>
                     );
                   })}
-                  {monthlyDues.length === 0 && (
-                    <p className="text-center text-sm text-muted-foreground py-4">
-                      {configured ? "কোনো রেকর্ড নেই" : "Google Sheets সংযুক্ত করুন"}
-                    </p>
-                  )}
                 </div>
               )}
             </div>

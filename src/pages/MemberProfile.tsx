@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Phone, Mail, Calendar, Shield, ShieldCheck, User, Edit2, Save, X,
@@ -541,7 +542,7 @@ const MemberProfile = () => {
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-foreground">রিসিপ্ট #{pr.receiptNumber || "—"}</p>
-                            <p className="text-[11px] text-muted-foreground">{pr.paidDate || "—"} • গ্রহীতা: {pr.receiver || "—"}</p>
+                            <p className="text-[11px] text-muted-foreground">{formatBDShortDate(pr.paidDate)} • গ্রহীতা: {pr.receiver || "—"}</p>
                           </div>
                           <div className="text-right flex-shrink-0">
                             <p className="text-sm font-bold text-success">৳{Number(pr.grandTotal || 0).toLocaleString("bn-BD")}</p>
