@@ -13,16 +13,25 @@ export const getScriptUrl = () => {
   return localStorage.getItem("APPS_SCRIPT_URL") || import.meta.env.VITE_SCRIPT_URL || "";
 };
 
+export const setRegistryUrl = (url: string) => {
+  localStorage.setItem("REGISTRY_SCRIPT_URL", url);
+};
+
+export const getRegistryUrl = () => {
+  return localStorage.getItem("REGISTRY_SCRIPT_URL") || import.meta.env.VITE_REGISTRY_URL || "";
+};
+
 export const isConfigured = () => {
   return !!getScriptUrl();
 };
 
 // Generic fetch helper
-async function apiCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
-  const url = getScriptUrl();
+async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
+  const url = customUrl || getScriptUrl();
   if (!url) {
-    throw new Error("Google Apps Script URL সেট করা হয়নি। সেটিংস থেকে সেট করুন।");
+    throw new Error("Google Apps Script URL সেট করা হয়নি।");
   }
+
 
   try {
     const response = await fetch(url, {
@@ -281,3 +290,17 @@ export const getDashboardSummary = (): Promise<{
   membersPartialPaid: number;
   membersUnpaid: number;
 }> => apiCall("getDashboardSummary");
+
+// ===== Registry Functions =====
+export const registerSamiti = (data: { code: string; name: string; script_url: string }): Promise<{ success: boolean }> => {
+  const registryUrl = getRegistryUrl();
+  if (!registryUrl) return Promise.resolve({ success: false });
+  return apiCall("register", data, registryUrl);
+};
+
+export const lookupSamiti = (code: string): Promise<{ script_url: string; name: string }> => {
+  const registryUrl = getRegistryUrl();
+  if (!registryUrl) throw new Error("Registry URL সেট করা নেই");
+  return apiCall<{ script_url: string; name: string }>("lookup", { code }, registryUrl);
+};
+

@@ -4,16 +4,17 @@ import { Save, CheckCircle2, Link, Copy, Check, ArrowLeft, Settings as SettingsI
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { setScriptUrl } from "@/lib/googleSheets";
+import { setScriptUrl, registerSamiti, setRegistryUrl, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
 
 const SAMITI_CODE_KEY = "samiti_code";
 const SAMITI_REGISTRY_KEY = "samiti_registry_local";
 
 const SamitiSetup = () => {
   const navigate = useNavigate();
+  const [registryUrl, setRegistryUrlState] = useState(getRegistryUrl());
   const [samitiName, setSamitiName] = useState("");
   const [samitiCode, setSamitiCode] = useState("");
   const [scriptUrl, setScriptUrlState] = useState("");
@@ -24,7 +25,9 @@ const SamitiSetup = () => {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [step, setStep] = useState<"setup" | "script">("script");
+  const [registryCopied, setRegistryCopied] = useState(false);
+  const [step, setStep] = useState<"registry" | "script" | "setup">("registry");
+
 
   const handleCopyCode = async () => {
     try {
@@ -39,7 +42,21 @@ const SamitiSetup = () => {
     }
   };
 
+  const handleCopyRegistryCode = async () => {
+    try {
+      const res = await fetch("/registry-script.js?v=" + Date.now());
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setRegistryCopied(true);
+      toast.success("রেজিস্ট্রি কোড কপি হয়েছে!");
+      setTimeout(() => setRegistryCopied(false), 3000);
+    } catch {
+      toast.error("কপি করতে সমস্যা হয়েছে।");
+    }
+  };
+
   const handleSave = async () => {
+
     if (!samitiName.trim() || !samitiCode.trim() || !scriptUrl.trim()) {
       toast.error("সমিতির নাম, কোড এবং Script URL দিন");
       return;
@@ -56,16 +73,21 @@ const SamitiSetup = () => {
       localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
       localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
 
-      // Also save to cloud registry so other devices can find it
-      try {
-        await supabase.from("samiti_registry").upsert({
-          code: samitiCode.toUpperCase().trim(),
-          name: samitiName.trim(),
-          script_url: scriptUrl.trim(),
-        }, { onConflict: "code" });
-      } catch {
-        // Cloud save failed, local is enough for now
+      // Also save to registry sheet if configured
+      if (registryUrl.trim()) {
+        setRegistryUrl(registryUrl.trim());
+        try {
+          await registerSamiti({
+            code: samitiCode.toUpperCase().trim(),
+            name: samitiName.trim(),
+            script_url: scriptUrl.trim(),
+          });
+        } catch (err) {
+          console.error("Registry registration failed:", err);
+          // Fallback to local only if registry fails
+        }
       }
+
 
       // Set the script URL locally
       setScriptUrl(scriptUrl.trim());
@@ -113,24 +135,76 @@ const SamitiSetup = () => {
 
       <div className="mx-auto max-w-lg px-4 -mt-3 pb-8">
         {/* Step Tabs */}
-        <div className="mb-4 flex gap-2">
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            onClick={() => setStep("registry")}
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-medium transition-all ${
+              step === "registry" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
+            }`}
+          >
+            ১. রেজিস্ট্রি সেটআপ
+          </button>
           <button
             onClick={() => setStep("script")}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-medium transition-all ${
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-medium transition-all ${
               step === "script" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
             }`}
           >
-            ১. স্ক্রিপ্ট সেটআপ
+            ২. ডাটাবেস স্ক্রিপ্ট
           </button>
           <button
             onClick={() => setStep("setup")}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-medium transition-all ${
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-medium transition-all ${
               step === "setup" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border/50"
             }`}
           >
-            ২. সমিতি তথ্য
+            ৩. সমিতি তথ্য
           </button>
         </div>
+
+        {step === "registry" && (
+          <div className="space-y-4 animate-fade-in">
+            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50">
+              <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                <SettingsIcon className="h-4 w-4 text-primary" />
+                ১. সেন্ট্রাল রেজিস্ট্রি সেটআপ (ঐচ্ছিক)
+              </h3>
+              <p className="text-[11px] text-muted-foreground mb-4">
+                এটি করলে সদস্যরা অ্যাপে শুধু সমিতি কোড দিয়েই লগইন করতে পারবে। একাধিক সমিতির তথ্য এক জায়গায় জমা হবে।
+              </p>
+              
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="registry-url" className="text-xs">Registry Apps Script URL</Label>
+                  <Input 
+                    id="registry-url" 
+                    placeholder="https://script.google.com/macros/s/..." 
+                    value={registryUrl} 
+                    onChange={(e) => setRegistryUrlState(e.target.value)} 
+                    className="h-10 text-xs" 
+                  />
+                </div>
+                
+                <div className="rounded-lg bg-muted/30 p-3 border border-border/50">
+                  <p className="text-[10px] font-medium mb-2 text-foreground">কিভাবে করবেন:</p>
+                  <ul className="text-[10px] text-muted-foreground space-y-1 list-disc pl-3">
+                    <li>একটি নতুন Google Sheet তৈরি করুন।</li>
+                    <li>Extensions → Apps Script এ গিয়ে নিচের কোডটি বসিয়ে Deploy করুন।</li>
+                    <li>প্রাপ্ত URL টি উপরে বসান।</li>
+                  </ul>
+                  <Button onClick={handleCopyRegistryCode} variant="outline" size="sm" className="w-full mt-3 h-8 text-[10px]">
+                    {registryCopied ? "রেজিস্ট্রি কোড কপি হয়েছে!" : "রেজিস্ট্রি কোড কপি করুন"}
+                  </Button>
+                </div>
+              </div>
+
+              <Button onClick={() => setStep("script")} className="w-full mt-4 h-10 text-sm font-semibold">
+                পরের ধাপে যান →
+              </Button>
+            </div>
+          </div>
+        )}
+
 
         {step === "script" && (
           <div className="space-y-4 animate-fade-in">
