@@ -316,3 +316,7 @@ export const generateSamitiCode = (): Promise<{ code: string }> => {
   return apiCall<{ code: string }>("generate_code", {}, registryUrl);
 };
 
+// ===== Receipt Lookup =====
+export const lookupReceipt = (receiptNumber: string): Promise<{ found: boolean; receiptUrl?: string }> =>
+  apiCall<{ found: boolean; receiptUrl?: string }>("lookupReceipt", { receiptNumber });
+

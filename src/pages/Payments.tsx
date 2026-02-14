@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image } from "lucide-react";
+import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import {
   addMonthlyDue, getMembers, isConfigured,
   getGroups, getSettings, addAnnualDuePayment, addSpecialDuePayment,
   getSpecialDueDefinitions, addAnnualDue, addSpecialDue,
-  getPaymentRecords, addPaymentRecord, deletePaymentRecord,
+  getPaymentRecords, addPaymentRecord, deletePaymentRecord, lookupReceipt,
 } from "@/lib/googleSheets";
 import type { PaymentRecord } from "@/lib/types";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
@@ -665,15 +665,37 @@ const Payments = () => {
                         </div>
                       )}
 
-                      {/* Receipt Number */}
+                      {/* Receipt Number with Lookup */}
                       <div className="space-y-1.5">
                         <Label className="text-sm font-semibold">রিসিপ্ট নম্বর</Label>
-                        <Input
-                          placeholder="রিসিপ্ট/ভাউচার নম্বর"
-                          value={receiptNumber}
-                          onChange={(e) => setReceiptNumber(e.target.value)}
-                          className="h-9"
-                        />
+                        <div className="flex gap-1">
+                          <Input
+                            placeholder="রিসিপ্ট/ভাউচার নম্বর"
+                            value={receiptNumber}
+                            onChange={(e) => setReceiptNumber(e.target.value)}
+                            className="h-9"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="shrink-0 h-9 px-2"
+                            disabled={!receiptNumber.trim()}
+                            onClick={async () => {
+                              try {
+                                const result = await lookupReceipt(receiptNumber.trim());
+                                if (result.found && result.receiptUrl) {
+                                  setReceiptUrl(result.receiptUrl);
+                                  toast({ title: "রিসিপ্ট পাওয়া গেছে", description: "রিসিপ্ট ছবি স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে।" });
+                                } else {
+                                  toast({ title: "পাওয়া যায়নি", description: "এই নম্বরে কোনো রিসিপ্ট নেই।", variant: "destructive" });
+                                }
+                              } catch {}
+                            }}
+                          >
+                            <Search className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
 
                       {/* Receipt Upload - REQUIRED */}
