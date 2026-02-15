@@ -1206,14 +1206,12 @@ function handleFinanceSummary() {
   var totalReturn = 0;
   investments.forEach(function(inv) { 
     totalInvestment += Number(inv.amount) || 0; 
-    // returnAmount কলাম থেকে অথবা পেমেন্ট থেকে রিটার্ন হিসাব
+    // সকল পেমেন্ট (আদায়/ফেরত) — installment ও return উভয়ই গুনবে
     var returnFromCol = Number(inv.returnAmount || 0);
     if (returnFromCol > 0) {
       totalReturn += returnFromCol;
-    } else if (inv.payments && Array.isArray(inv.payments)) {
-      inv.payments.forEach(function(p) {
-        if (p.type === "return") totalReturn += Number(p.amount) || 0;
-      });
+    } else {
+      totalReturn += Number(inv.totalPaid) || 0;
     }
   });
   
@@ -1355,8 +1353,19 @@ function handleDashboardSummary() {
     }
   });
   
-  // অ্যাডমিনদের হাতে নগদ
-  var netBalance = totalCollected - totalExpense - totalInvestment;
+  // মোট আদায়/ফেরত (ইনভেস্টমেন্ট থেকে)
+  var totalReturn = 0;
+  investments.forEach(function(inv) {
+    var returnFromCol = Number(inv.returnAmount || 0);
+    if (returnFromCol > 0) {
+      totalReturn += returnFromCol;
+    } else {
+      totalReturn += Number(inv.totalPaid) || 0;
+    }
+  });
+  
+  // অ্যাডমিনদের হাতে নগদ (আদায়/ফেরত সহ)
+  var netBalance = totalCollected - totalExpense - totalInvestment + totalReturn;
   var adminCash = netBalance - bankBalance;
   if (adminCash < 0) adminCash = 0;
   
