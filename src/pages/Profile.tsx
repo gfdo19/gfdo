@@ -530,13 +530,13 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
         {activeTab === "annual" && (
           <div className="animate-fade-in">
-            <AnnualDuesCard annualDues={annualDues} memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group) || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
+            <AnnualDuesCard annualDues={annualDues} memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group) || ""} groups={groups} isAdmin={false} memberId={user.id} memberShares={user.shares || 1} onImageView={handleImageView} />
           </div>
         )}
 
         {activeTab === "special" && (
           <div className="animate-fade-in">
-            <SpecialDuesCard specialDues={specialDues} definitions={specialDueDefinitions} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
+            <SpecialDuesCard specialDues={specialDues} definitions={specialDueDefinitions} isAdmin={false} memberId={user.id} memberShares={user.shares || 1} onImageView={handleImageView} />
           </div>
         )}
 

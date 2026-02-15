@@ -454,6 +454,7 @@ const MemberProfile = () => {
                 groups={groups}
                 isAdmin={admin}
                 memberId={id || ""}
+                memberShares={member.shares || 1}
                 onAddPayment={async (payment) => {
                   const { addAnnualDuePayment } = await import("@/lib/googleSheets");
                   // Find the latest non-fully-paid year or create new
@@ -501,6 +502,7 @@ const MemberProfile = () => {
                 definitions={specialDueDefinitions}
                 isAdmin={admin}
                 memberId={id || ""}
+                memberShares={member.shares || 1}
                 onAddPayment={async (dueTitle, payment) => {
                   const { addSpecialDuePayment, addSpecialDue } = await import("@/lib/googleSheets");
                   const existingDue = specialDues.find(d => d.title === dueTitle);
