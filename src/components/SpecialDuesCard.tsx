@@ -17,6 +17,7 @@ interface SpecialDuesCardProps {
   definitions: SpecialDueDefinition[];
   isAdmin: boolean;
   memberId: string;
+  memberShares?: number;
   onAddPayment?: (dueTitle: string, payment: {
     amount: number;
     paidDate: string;
@@ -29,7 +30,7 @@ interface SpecialDuesCardProps {
 
 const SpecialDuesCard = ({
   specialDues, definitions, isAdmin, memberId,
-  onAddPayment, onImageView
+  memberShares = 1, onAddPayment, onImageView
 }: SpecialDuesCardProps) => {
   const [expandedDue, setExpandedDue] = useState<string | null>(null);
   const [showPayDialog, setShowPayDialog] = useState<string | null>(null);
@@ -41,15 +42,17 @@ const SpecialDuesCard = ({
   const [lookingUp, setLookingUp] = useState(false);
   const { toast } = useToast();
 
-  // Build card data from definitions
+  // Build card data from definitions (শেয়ার অনুযায়ী গুণ)
   const dueCards = definitions.map(def => {
     const due = specialDues.find(d => d.title === def.title);
     const payments = Array.isArray(due?.payments) ? due.payments : (typeof due?.payments === 'string' ? (() => { try { return JSON.parse(due.payments); } catch { return []; } })() : []);
     const totalPaid = payments.reduce((s: number, p: any) => s + Number(p.amount), 0) || due?.amount || 0;
-    const remaining = Math.max(0, def.amount - totalPaid);
-    const status = totalPaid >= def.amount ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
+    const targetAmount = def.amount * memberShares; // শেয়ার অনুযায়ী গুণ
+    const remaining = Math.max(0, targetAmount - totalPaid);
+    const status = totalPaid >= targetAmount ? "paid" : totalPaid > 0 ? "partial" : "unpaid";
     return {
       ...def,
+      amount: targetAmount, // শেয়ার-গুণিত পরিমাণ
       due,
       totalPaid,
       remaining,
@@ -59,7 +62,7 @@ const SpecialDuesCard = ({
   });
 
   const totalAllPaid = dueCards.reduce((s, d) => s + d.totalPaid, 0);
-  const totalAllDue = definitions.reduce((s, d) => s + d.amount, 0);
+  const totalAllDue = dueCards.reduce((s, d) => s + d.amount, 0);
   const totalUnpaid = Math.max(0, totalAllDue - totalAllPaid);
 
   const handleReceiptLookup = async () => {

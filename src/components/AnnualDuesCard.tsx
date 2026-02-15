@@ -12,6 +12,7 @@ interface AnnualDuesCardProps {
   groups: Group[];
   isAdmin: boolean;
   memberId: string;
+  memberShares?: number;
   onAddPayment?: (payment: {
     amount: number;
     paidDate: string;
@@ -24,7 +25,7 @@ interface AnnualDuesCardProps {
 
 const AnnualDuesCard = ({
   annualDues, memberGroup, groups, isAdmin, memberId,
-  onAddPayment, onImageView
+  memberShares = 1, onAddPayment, onImageView
 }: AnnualDuesCardProps) => {
   const groupData = groups.find(g => g.name === memberGroup);
   const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
@@ -33,7 +34,8 @@ const AnnualDuesCard = ({
   // ভাঙতি বছর স্কিপ - পূর্ণাঙ্গ বছর থেকে শুরু
   const firstFullYear = startMonth === 0 ? startYear : startYear + 1;
   const currentYear = new Date().getFullYear();
-  const annualAmount = groupData?.annualDueAmount || 1000; // ডিফল্ট ১০০০ টাকা প্রতি বছর
+  const baseAnnualAmount = groupData?.annualDueAmount || 1000;
+  const annualAmount = baseAnnualAmount * memberShares; // শেয়ার অনুযায়ী গুণ
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);

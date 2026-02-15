@@ -62,7 +62,7 @@ const MemberProfileEdit = () => {
     enabled: configured,
   });
 
-  const [formData, setFormData] = useState<Partial<Member>>({});
+   const [formData, setFormData] = useState<Partial<Member>>({});
 
   // Initialize form data when member loads
   const [isInitialized, setIsInitialized] = useState(false);
@@ -73,6 +73,7 @@ const MemberProfileEdit = () => {
       email: member.email,
       dateOfBirth: member.dateOfBirth,
       group: member.group,
+      memberGroup: member.memberGroup || "",
       designation: member.designation || "সাধারণ সদস্য",
       shares: member.shares || 1,
       photo: member.photo,
@@ -133,7 +134,12 @@ const MemberProfileEdit = () => {
       });
       return;
     }
-    updateMutation.mutate(formData);
+    // For admin role, exclude `group` from the update to avoid overwriting managed groups
+    const dataToSave = { ...formData };
+    if (member.role === "admin") {
+      delete dataToSave.group; // দায়িত্বপ্রাপ্ত দল পরিবর্তন হবে না
+    }
+    updateMutation.mutate(dataToSave);
   };
 
   if (isLoading) {
@@ -239,27 +245,56 @@ const MemberProfileEdit = () => {
                 />
               </div>
 
-               <div className="space-y-2">
-                 <Label htmlFor="group" className="text-sm font-medium">
-                   দল/গ্রুপ *
-                 </Label>
-                 <div className="w-full">
-                   <select
-                     id="group"
-                     value={formData.group || ""}
-                     onChange={(e) => handleInputChange("group", e.target.value)}
-                     className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                     disabled={updateMutation.isPending}
-                   >
-                     <option value="">দল নির্বাচন করুন</option>
-                     {groups.map((g) => (
-                       <option key={g.id} value={g.name}>
-                         {g.name}
-                       </option>
-                     ))}
-                   </select>
+               {/* For admins: show memberGroup selector (their membership group) separately from managed groups */}
+               {member.role === "admin" ? (
+                 <div className="space-y-2">
+                   <Label htmlFor="memberGroup" className="text-sm font-medium">
+                     সদস্য হিসেবে দল *
+                   </Label>
+                   <div className="w-full">
+                     <select
+                       id="memberGroup"
+                       value={formData.memberGroup || ""}
+                       onChange={(e) => handleInputChange("memberGroup", e.target.value)}
+                       className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                       disabled={updateMutation.isPending}
+                     >
+                       <option value="">দল নির্বাচন করুন</option>
+                       {groups.map((g) => (
+                         <option key={g.id} value={g.name}>
+                           {g.name}
+                         </option>
+                       ))}
+                     </select>
+                   </div>
+                   <p className="text-[10px] text-muted-foreground">এটি আপনার নিজস্ব সদস্যপদের দল। দায়িত্বপ্রাপ্ত দল অ্যাডমিন ম্যানেজমেন্ট থেকে পরিবর্তন করুন।</p>
+                   {member.group && (
+                     <p className="text-[10px] text-primary">দায়িত্বপ্রাপ্ত দল: {member.group}</p>
+                   )}
                  </div>
-               </div>
+               ) : (
+                 <div className="space-y-2">
+                   <Label htmlFor="group" className="text-sm font-medium">
+                     দল/গ্রুপ *
+                   </Label>
+                   <div className="w-full">
+                     <select
+                       id="group"
+                       value={formData.group || ""}
+                       onChange={(e) => handleInputChange("group", e.target.value)}
+                       className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                       disabled={updateMutation.isPending}
+                     >
+                       <option value="">দল নির্বাচন করুন</option>
+                       {groups.map((g) => (
+                         <option key={g.id} value={g.name}>
+                           {g.name}
+                         </option>
+                       ))}
+                     </select>
+                   </div>
+                 </div>
+               )}
 
                <div className="space-y-2">
                  <Label htmlFor="designation" className="text-sm font-medium">
