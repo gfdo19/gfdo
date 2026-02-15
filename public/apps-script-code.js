@@ -1883,3 +1883,11 @@ function handleRejectPaymentRequest(id, updateData) {
 function handleDeletePaymentRecord(id) {
   return handleDeleteRow("payment_records", id);
 }
+
+// ===== মাইগ্রেশন ফাংশন =====
+// এই ফাংশনটি ম্যানুয়ালি রান করুন নতুন ডিপ্লয়মেন্টের পর
+function migrate() {
+  initSheets();
+  Logger.log("✅ মাইগ্রেশন সম্পন্ন হয়েছে!");
+  return "মাইগ্রেশন সম্পন্ন!";
+}
