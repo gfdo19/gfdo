@@ -207,15 +207,18 @@ const MemberProfile = () => {
                 {member.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{member.email}</span>}
                 {member.dateOfBirth && <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{member.dateOfBirth}</span>}
               </div>
-              <p className="mt-1 text-xs text-primary font-medium">{member.group}</p>
+              <p className="mt-1 text-xs text-primary font-medium">{member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group)}</p>
+              {(member.role === "admin") && member.group?.includes(",") && (
+                <p className="text-[10px] text-muted-foreground">দায়িত্ব: {member.group}</p>
+              )}
             </div>
           </div>
 
           {/* Quick stats - calculated from actual data */}
            {(() => {
-             // Get member's group and its startDate for calculating remaining months
-              const effectiveGroup = member.memberGroup || member.group;
-              const memberGroup = groups.find(g => g.name === effectiveGroup);
+              // Get member's effective group (memberGroup for admins, or first group from comma-separated list)
+               const effectiveGroup = member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group);
+               const memberGroup = groups.find(g => g.name === effectiveGroup);
              const groupStartDate = memberGroup ? new Date(memberGroup.startDate) : new Date();
              const now = new Date();
              const memberShares = member.shares || 1;
@@ -432,7 +435,7 @@ const MemberProfile = () => {
           <div className="animate-fade-in">
             <MonthlyDuesGrid
               monthlyDues={monthlyDues}
-              memberGroup={member.group}
+               memberGroup={member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group)}
               groups={groups}
               isAdmin={admin}
               onCellTap={(year, monthIndex, due) => {
@@ -447,7 +450,7 @@ const MemberProfile = () => {
             <div className="mt-3 space-y-3">
               <AnnualDuesCard
                 annualDues={annualDues}
-                memberGroup={member.group}
+                memberGroup={member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group)}
                 groups={groups}
                 isAdmin={admin}
                 memberId={id || ""}

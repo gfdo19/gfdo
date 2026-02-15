@@ -149,7 +149,7 @@ const Dashboard = () => {
       let memberDue = 0;
 
       // Monthly dues calculation using group rates (use memberGroup for admins)
-      const effectiveGroup = member.memberGroup || member.group;
+      const effectiveGroup = member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group);
       const memberGroupData = allGroups.find(g => g.name === effectiveGroup);
       if (memberGroupData) {
         const groupStartDate = new Date(memberGroupData.startDate);
@@ -261,7 +261,7 @@ const Dashboard = () => {
             <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
               <p className="text-2xl font-bold text-destructive">{(() => {
                 const memberShares = user?.shares || 1;
-                const userGroup = groups2.find(g => g.name === (user?.memberGroup || user?.group));
+                const userGroup = groups2.find(g => g.name === (user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group)));
                 const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
                 const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
                 const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
@@ -279,7 +279,7 @@ const Dashboard = () => {
           <div className="animate-fade-in mb-3">
               <MonthlyDuesGrid
                monthlyDues={monthlyDues}
-               memberGroup={user?.memberGroup || user?.group || ""}
+               memberGroup={user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group) || ""}
                groups={groups2}
               isAdmin={false}
             />
@@ -289,7 +289,7 @@ const Dashboard = () => {
           <div className="animate-fade-in mb-3">
              <AnnualDuesCard
                annualDues={annualDues}
-               memberGroup={user?.memberGroup || user?.group || ""}
+               memberGroup={user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group) || ""}
                groups={groups2}
               isAdmin={false}
               memberId={user?.id || ""}
@@ -313,7 +313,7 @@ const Dashboard = () => {
               আপনার দল
             </h3>
             <div className="rounded-lg bg-primary/10 px-4 py-3 text-center">
-              <p className="text-base font-bold text-primary">{user?.memberGroup || user?.group || "নির্ধারিত হয়নি"}</p>
+              <p className="text-base font-bold text-primary">{user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group) || "নির্ধারিত হয়নি"}</p>
             </div>
           </div>
 
