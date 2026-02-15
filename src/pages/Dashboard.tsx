@@ -277,20 +277,20 @@ const Dashboard = () => {
 
           {/* Monthly Dues Grid */}
           <div className="animate-fade-in mb-3">
-            <MonthlyDuesGrid
-              monthlyDues={monthlyDues}
-              memberGroup={user?.group || ""}
-              groups={groups2}
+              <MonthlyDuesGrid
+               monthlyDues={monthlyDues}
+               memberGroup={user?.memberGroup || user?.group || ""}
+               groups={groups2}
               isAdmin={false}
             />
           </div>
 
           {/* Annual Dues */}
           <div className="animate-fade-in mb-3">
-            <AnnualDuesCard
-              annualDues={annualDues}
-              memberGroup={user?.group || ""}
-              groups={groups2}
+             <AnnualDuesCard
+               annualDues={annualDues}
+               memberGroup={user?.memberGroup || user?.group || ""}
+               groups={groups2}
               isAdmin={false}
               memberId={user?.id || ""}
             />
@@ -313,7 +313,7 @@ const Dashboard = () => {
               আপনার দল
             </h3>
             <div className="rounded-lg bg-primary/10 px-4 py-3 text-center">
-              <p className="text-base font-bold text-primary">{user?.group || "নির্ধারিত হয়নি"}</p>
+              <p className="text-base font-bold text-primary">{user?.memberGroup || user?.group || "নির্ধারিত হয়নি"}</p>
             </div>
           </div>
 
