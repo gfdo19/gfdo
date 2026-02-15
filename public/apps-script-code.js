@@ -1370,6 +1370,7 @@ function handleDashboardSummary() {
     totalDue: totalDue,
     adminCash: adminCash,
     totalInvestment: totalInvestment,
+    totalReturn: totalReturn,
     membersFullyPaid: membersFullyPaid,
     membersPartialPaid: membersPartialPaid,
     membersUnpaid: membersUnpaid

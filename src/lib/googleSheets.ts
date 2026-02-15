@@ -295,6 +295,7 @@ export const getDashboardSummary = (): Promise<{
   totalDue: number;
   adminCash: number;
   totalInvestment: number;
+  totalReturn: number;
   membersFullyPaid: number;
   membersPartialPaid: number;
   membersUnpaid: number;
