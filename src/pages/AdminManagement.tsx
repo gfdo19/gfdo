@@ -19,6 +19,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 
 const mockAdmins: Member[] = [
   {
@@ -52,7 +55,7 @@ const AdminManagement = () => {
   const [form, setForm] = useState({
     name: "", phone: "", email: "", dateOfBirth: "",
     username: "", password: "", nomineeName: "", nomineePhone: "",
-    nomineeNid: "", nomineeRelationship: "",
+    nomineeNid: "", nomineeRelationship: "", memberGroup: "",
   });
 
   const { data: allMembers = [], isLoading } = useQuery({
@@ -86,7 +89,7 @@ const AdminManagement = () => {
   };
 
   const resetForm = () => {
-    setForm({ name: "", phone: "", email: "", dateOfBirth: "", username: "", password: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "" });
+    setForm({ name: "", phone: "", email: "", dateOfBirth: "", username: "", password: "", nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "", memberGroup: "" });
     setSelectedGroups([]);
   };
 
@@ -127,6 +130,7 @@ const AdminManagement = () => {
        memberId: newMemberId, name: form.name, phone: form.phone, email: form.email,
        photo: "", nidCard: "", dateOfBirth: form.dateOfBirth,
        group: selectedGroups.join(", "), assignedAdmin: newMemberId,
+       memberGroup: form.memberGroup || "",
        nominee: { name: form.nomineeName, phone: form.nomineePhone, nidCard: form.nomineeNid, relationship: form.nomineeRelationship },
        username: form.username, password: form.password,
        role: "admin", avatar: form.name.charAt(0),
@@ -160,6 +164,7 @@ const AdminManagement = () => {
       username: admin.username, password: admin.password,
       nomineeName: admin.nominee?.name || "", nomineePhone: admin.nominee?.phone || "",
       nomineeNid: admin.nominee?.nidCard || "", nomineeRelationship: admin.nominee?.relationship || "",
+      memberGroup: (admin as any).memberGroup || "",
     });
     setSelectedGroups(getAdminGroups(admin));
     setShowEditAdmin(true);
@@ -178,6 +183,7 @@ const AdminManagement = () => {
           name: form.name, phone: form.phone, email: form.email, dateOfBirth: form.dateOfBirth,
           username: form.username, password: form.password,
           group: selectedGroups.join(", "),
+          memberGroup: form.memberGroup || "",
           nominee: { name: form.nomineeName, phone: form.nomineePhone, nidCard: form.nomineeNid, relationship: form.nomineeRelationship },
         },
       },
@@ -358,6 +364,20 @@ const AdminManagement = () => {
                     <GroupCheckboxes showDate />
                   </div>
                   <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">সদস্য হিসেবে দল</p>
+                    <div className="rounded-lg border border-border/50 p-3">
+                      <Select value={form.memberGroup} onValueChange={(v) => updateForm("memberGroup", v)}>
+                        <SelectTrigger><SelectValue placeholder="সদস্য হিসেবে কোন দলে?" /></SelectTrigger>
+                        <SelectContent>
+                          {groups.map((g) => (
+                            <SelectItem key={g.id} value={g.name}>{g.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[10px] text-muted-foreground mt-1">এই অ্যাডমিন নিজে কোন দলের সদস্য</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
                     {nomineeJsx}
                   </div>
@@ -402,6 +422,20 @@ const AdminManagement = () => {
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">দায়িত্বপ্রাপ্ত দল *</p>
                   <GroupCheckboxes showDate />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">সদস্য হিসেবে দল</p>
+                  <div className="rounded-lg border border-border/50 p-3">
+                    <Select value={form.memberGroup} onValueChange={(v) => updateForm("memberGroup", v)}>
+                      <SelectTrigger><SelectValue placeholder="সদস্য হিসেবে কোন দলে?" /></SelectTrigger>
+                      <SelectContent>
+                        {groups.map((g) => (
+                          <SelectItem key={g.id} value={g.name}>{g.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground mt-1">এই অ্যাডমিন নিজে কোন দলের সদস্য</p>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">নমিনি তথ্য</p>
@@ -449,9 +483,16 @@ const AdminManagement = () => {
                   </div>
                   {admin.group && (
                     <div className="flex flex-wrap gap-1 mt-1.5">
+                      <span className="text-[9px] font-medium text-muted-foreground mr-0.5">দায়িত্ব:</span>
                       {getAdminGroups(admin).map(g => (
                         <span key={g} className="text-[9px] bg-secondary text-secondary-foreground rounded-full px-2 py-0.5">{g}</span>
                       ))}
+                    </div>
+                  )}
+                  {admin.memberGroup && (
+                    <div className="flex items-center gap-1 mt-1">
+                      <span className="text-[9px] font-medium text-muted-foreground">সদস্য:</span>
+                      <span className="text-[9px] bg-primary/10 text-primary rounded-full px-2 py-0.5">{admin.memberGroup}</span>
                     </div>
                   )}
                 </div>

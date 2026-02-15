@@ -145,13 +145,14 @@ const Dashboard = () => {
 
     for (const member of targetMembers) {
       if (member.role === 'administrator') continue;
+      const memberShares = member.shares || 1;
       let memberDue = 0;
 
       // Monthly dues calculation using group rates
       const memberGroupData = allGroups.find(g => g.name === member.group);
       if (memberGroupData) {
         const groupStartDate = new Date(memberGroupData.startDate);
-        const totalMonthlyDueAmount = calculateTotalMonthlyDue(groupStartDate, memberGroupData.monthlyRates);
+        const totalMonthlyDueAmount = calculateTotalMonthlyDue(groupStartDate, memberGroupData.monthlyRates) * memberShares;
         const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === member.id);
         const totalMonthlyPaid = memberMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
         memberDue += Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
@@ -159,11 +160,11 @@ const Dashboard = () => {
 
       // Annual dues remaining
       const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
-      memberDue += memberAnnualDues.reduce((sum, d) => sum + Math.max(0, (d.totalAmount || 0) - (d.amount || 0)), 0);
+      memberDue += memberAnnualDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
 
       // Special dues remaining
       const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
-      memberDue += memberSpecialDues.reduce((sum, d) => sum + Math.max(0, (d.totalAmount || 0) - (d.amount || 0)), 0);
+      memberDue += memberSpecialDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
 
       totalDue += memberDue;
       if (memberDue === 0) fullyPaid++;
@@ -258,13 +259,14 @@ const Dashboard = () => {
             </div>
             <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
               <p className="text-2xl font-bold text-destructive">{(() => {
+                const memberShares = user?.shares || 1;
                 const userGroup = groups2.find(g => g.name === user?.group);
                 const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
-                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) : 0;
+                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
                 const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
                 const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-                const annualDueRem = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
-                const specialDueRem = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+                const annualDueRem = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+                const specialDueRem = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
                 const totalDue = monthlyDueRemaining + annualDueRem + specialDueRem;
                 return totalDue > 0 ? formatTaka(totalDue) : "নেই";
               })()}</p>

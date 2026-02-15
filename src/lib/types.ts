@@ -33,9 +33,11 @@ export interface Member {
   photo: string;
   nidCard: string;
   dateOfBirth: string;
-  group: string;
+  group: string; // অ্যাডমিনের জন্য: দায়িত্বপ্রাপ্ত দলসমূহ (কমা সেপারেটেড); সদস্যের জন্য: নিজের দল
+  memberGroup?: string; // অ্যাডমিনের নিজের সদস্যপদের দল (admin role only)
   assignedAdmin: string;
   designation?: string; // উপাধি - সভাপতি, সেক্রেটারি ইত্যাদি
+  shares?: number; // শেয়ার সংখ্যা (১-৩), ডিফল্ট ১
   nominee: NomineeInfo;
   nomineeNidUrl?: string; // নমিনির NID ছবির URL (Google Drive)
   username: string;
