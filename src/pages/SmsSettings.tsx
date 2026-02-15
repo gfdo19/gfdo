@@ -1,0 +1,614 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, MessageSquare, Save, Plus, Trash2, Eye, EyeOff, Info, Clock, Calendar, Hash, User, Wallet, AlertCircle, CheckCircle2, Loader2, Send, ToggleLeft, ToggleRight } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { getSmsSettings, saveSmsSettings, sendTestSms } from "@/lib/googleSheets";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import BottomNav from "@/components/BottomNav";
+
+// শর্টকোড তালিকা
+const SHORTCODES = [
+  { code: "{name}", label: "সদস্যের নাম", icon: User },
+  { code: "{memberId}", label: "সদস্য আইডি", icon: Hash },
+  { code: "{phone}", label: "ফোন নম্বর", icon: MessageSquare },
+  { code: "{group}", label: "দলের নাম", icon: User },
+  { code: "{totalPaid}", label: "মোট জমা", icon: Wallet },
+  { code: "{totalDue}", label: "মোট বকেয়া", icon: AlertCircle },
+  { code: "{monthlyDue}", label: "মাসিক বকেয়া", icon: Calendar },
+  { code: "{annualDue}", label: "বাৎসরিক বকেয়া", icon: Calendar },
+  { code: "{specialDue}", label: "বিশেষ চাঁদা বকেয়া", icon: Wallet },
+  { code: "{orgName}", label: "সমিতির নাম", icon: Info },
+  { code: "{date}", label: "আজকের তারিখ", icon: Calendar },
+  { code: "{month}", label: "বর্তমান মাস", icon: Calendar },
+];
+
+export interface SmsRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: "manual" | "scheduled" | "on_payment" | "on_due_reminder";
+  target: "all" | "due_members" | "paid_members" | "specific_group";
+  targetGroup?: string;
+  template: string;
+  scheduleDay?: number; // মাসের কত তারিখ
+  scheduleTime?: string; // সময় (HH:MM)
+}
+
+export interface SmsConfig {
+  apiUrl: string;
+  apiKey: string;
+  senderId: string;
+  enabled: boolean;
+  rules: SmsRule[];
+}
+
+const DEFAULT_CONFIG: SmsConfig = {
+  apiUrl: "",
+  apiKey: "",
+  senderId: "",
+  enabled: false,
+  rules: [],
+};
+
+const DEFAULT_RULES: SmsRule[] = [
+  {
+    id: "rule_due_reminder",
+    name: "বকেয়া রিমাইন্ডার",
+    enabled: true,
+    trigger: "scheduled",
+    target: "due_members",
+    template: "প্রিয় {name}, আপনার সমিতি ({orgName}) এর মোট বকেয়া: ৳{totalDue}। অনুগ্রহ করে পরিশোধ করুন।",
+    scheduleDay: 1,
+    scheduleTime: "09:00",
+  },
+  {
+    id: "rule_payment_confirm",
+    name: "পেমেন্ট নিশ্চিতকরণ",
+    enabled: true,
+    trigger: "on_payment",
+    target: "all",
+    template: "প্রিয় {name}, আপনার ৳{totalPaid} টাকা জমা সফলভাবে গৃহীত হয়েছে। বর্তমান বকেয়া: ৳{totalDue}। ধন্যবাদ - {orgName}",
+  },
+  {
+    id: "rule_monthly_reminder",
+    name: "মাসিক চাঁদা রিমাইন্ডার",
+    enabled: false,
+    trigger: "scheduled",
+    target: "due_members",
+    template: "প্রিয় {name}, {month} মাসের চাঁদা ৳{monthlyDue} বকেয়া আছে। দ্রুত পরিশোধ করুন। - {orgName}",
+    scheduleDay: 5,
+    scheduleTime: "10:00",
+  },
+];
+
+const SmsSettings = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [config, setConfig] = useState<SmsConfig>(DEFAULT_CONFIG);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [editingRule, setEditingRule] = useState<SmsRule | null>(null);
+  const [showShortcodes, setShowShortcodes] = useState(false);
+  const [testPhone, setTestPhone] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const { data: savedConfig, isLoading } = useQuery({
+    queryKey: ["smsSettings"],
+    queryFn: getSmsSettings,
+  });
+
+  useEffect(() => {
+    if (savedConfig) {
+      setConfig({
+        ...DEFAULT_CONFIG,
+        ...savedConfig,
+        rules: savedConfig.rules && savedConfig.rules.length > 0 ? savedConfig.rules : DEFAULT_RULES,
+      });
+    } else if (!isLoading) {
+      setConfig({ ...DEFAULT_CONFIG, rules: DEFAULT_RULES });
+    }
+  }, [savedConfig, isLoading]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await saveSmsSettings(config);
+      queryClient.invalidateQueries({ queryKey: ["smsSettings"] });
+      toast.success("এসএমএস সেটিংস সেভ হয়েছে!");
+    } catch (err: any) {
+      toast.error(err.message || "সেভ করতে সমস্যা হয়েছে");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestSms = async () => {
+    if (!testPhone.trim()) {
+      toast.error("টেস্ট নম্বর দিন");
+      return;
+    }
+    if (!config.apiUrl || !config.apiKey || !config.senderId) {
+      toast.error("প্রথমে API সেটিংস পূরণ করুন");
+      return;
+    }
+    try {
+      await sendTestSms(testPhone.trim());
+      toast.success("টেস্ট এসএমএস পাঠানো হয়েছে!");
+    } catch (err: any) {
+      toast.error(err.message || "এসএমএস পাঠাতে সমস্যা হয়েছে");
+    }
+  };
+
+  const addNewRule = () => {
+    const newRule: SmsRule = {
+      id: `rule_${Date.now()}`,
+      name: "নতুন রুল",
+      enabled: false,
+      trigger: "manual",
+      target: "all",
+      template: "প্রিয় {name}, {orgName} থেকে জানানো যাচ্ছে...",
+    };
+    setEditingRule(newRule);
+  };
+
+  const saveRule = (rule: SmsRule) => {
+    const exists = config.rules.find(r => r.id === rule.id);
+    if (exists) {
+      setConfig(prev => ({ ...prev, rules: prev.rules.map(r => r.id === rule.id ? rule : r) }));
+    } else {
+      setConfig(prev => ({ ...prev, rules: [...prev.rules, rule] }));
+    }
+    setEditingRule(null);
+  };
+
+  const deleteRule = (id: string) => {
+    setConfig(prev => ({ ...prev, rules: prev.rules.filter(r => r.id !== id) }));
+    toast.success("রুল মুছে ফেলা হয়েছে");
+  };
+
+  const toggleRule = (id: string) => {
+    setConfig(prev => ({
+      ...prev,
+      rules: prev.rules.map(r => r.id === id ? { ...r, enabled: !r.enabled } : r),
+    }));
+  };
+
+  const insertShortcode = (code: string) => {
+    if (editingRule) {
+      setEditingRule(prev => prev ? { ...prev, template: prev.template + code } : null);
+    }
+  };
+
+  const triggerLabels: Record<string, string> = {
+    manual: "ম্যানুয়াল",
+    scheduled: "সময়সূচী অনুযায়ী",
+    on_payment: "পেমেন্টের পর",
+    on_due_reminder: "বকেয়া রিমাইন্ডার",
+  };
+
+  const targetLabels: Record<string, string> = {
+    all: "সকল সদস্য",
+    due_members: "বকেয়া আছে এমন সদস্য",
+    paid_members: "জমা দিয়েছে এমন সদস্য",
+    specific_group: "নির্দিষ্ট দল",
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      {/* Header */}
+      <div className="gradient-primary px-4 pb-8 pt-12">
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <button onClick={() => navigate(-1)} className="text-primary-foreground/80 hover:text-primary-foreground">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="flex-1">
+            <h1 className="text-xl font-bold text-primary-foreground flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              এসএমএস সেটিংস
+            </h1>
+            <p className="text-sm text-primary-foreground/70">এসএমএস API ও রুলস কনফিগার করুন</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-lg px-4 -mt-3 space-y-4">
+        {/* API Configuration */}
+        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 animate-fade-in space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <MessageSquare className="h-5 w-5 text-primary" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-base font-semibold text-foreground">এসএমএস API কনফিগারেশন</h2>
+              <p className="text-xs text-muted-foreground">আপনার SMS গেটওয়ে তথ্য দিন</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">{config.enabled ? "চালু" : "বন্ধ"}</span>
+              <Switch
+                checked={config.enabled}
+                onCheckedChange={(checked) => setConfig(prev => ({ ...prev, enabled: checked }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">API URL</Label>
+              <Input
+                placeholder="https://api.smsgateway.com/send"
+                value={config.apiUrl}
+                onChange={(e) => setConfig(prev => ({ ...prev, apiUrl: e.target.value }))}
+                className="h-10 text-xs"
+              />
+              <p className="text-[10px] text-muted-foreground">এসএমএস পাঠানোর API এন্ডপয়েন্ট URL</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">API Key</Label>
+              <div className="relative">
+                <Input
+                  type={showApiKey ? "text" : "password"}
+                  placeholder="আপনার API Key দিন"
+                  value={config.apiKey}
+                  onChange={(e) => setConfig(prev => ({ ...prev, apiKey: e.target.value }))}
+                  className="h-10 text-xs pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                >
+                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Sender ID</Label>
+              <Input
+                placeholder="GFDO বা আপনার সমিতির নাম"
+                value={config.senderId}
+                onChange={(e) => setConfig(prev => ({ ...prev, senderId: e.target.value }))}
+                className="h-10 text-xs"
+              />
+              <p className="text-[10px] text-muted-foreground">প্রাপকের ফোনে যে নাম দেখাবে (Masking)</p>
+            </div>
+
+            {/* Test SMS */}
+            <div className="rounded-lg bg-muted/30 border border-border/50 p-3 space-y-2">
+              <Label className="text-xs font-semibold flex items-center gap-1.5">
+                <Send className="h-3.5 w-3.5 text-primary" />
+                টেস্ট এসএমএস
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="01XXXXXXXXX"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  className="h-9 text-xs flex-1"
+                />
+                <Button size="sm" className="h-9 text-xs" onClick={handleTestSms}>
+                  পাঠান
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Shortcodes Reference */}
+        <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
+          <button
+            onClick={() => setShowShortcodes(!showShortcodes)}
+            className="w-full flex items-center justify-between"
+          >
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Hash className="h-4 w-4 text-primary" />
+              শর্টকোড রেফারেন্স
+            </h3>
+            <Badge variant="outline" className="text-[10px]">
+              {showShortcodes ? "লুকান" : "দেখুন"}
+            </Badge>
+          </button>
+          {showShortcodes && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {SHORTCODES.map(sc => (
+                <div
+                  key={sc.code}
+                  className="flex items-center gap-2 rounded-lg bg-muted/30 px-2.5 py-2 cursor-pointer hover:bg-primary/10 transition-colors"
+                  onClick={() => {
+                    navigator.clipboard.writeText(sc.code);
+                    toast.success(`${sc.code} কপি হয়েছে`);
+                  }}
+                >
+                  <sc.icon className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-mono font-bold text-primary truncate">{sc.code}</p>
+                    <p className="text-[9px] text-muted-foreground truncate">{sc.label}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* SMS Rules */}
+        <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Clock className="h-4 w-4 text-primary" />
+              এসএমএস রুলস
+            </h3>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={addNewRule}>
+              <Plus className="h-3.5 w-3.5 mr-1" /> নতুন রুল
+            </Button>
+          </div>
+
+          {config.rules.length === 0 && (
+            <div className="text-center py-6 text-muted-foreground text-xs">
+              কোনো রুল নেই। নতুন রুল যোগ করুন।
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {config.rules.map(rule => (
+              <div
+                key={rule.id}
+                className={`rounded-lg border p-3 transition-all ${
+                  rule.enabled ? "bg-success/5 border-success/30" : "bg-muted/20 border-border/50"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-xs font-semibold text-foreground truncate">{rule.name}</p>
+                      <Badge variant={rule.enabled ? "default" : "secondary"} className="text-[9px] shrink-0">
+                        {rule.enabled ? "চালু" : "বন্ধ"}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      <Badge variant="outline" className="text-[9px]">
+                        {triggerLabels[rule.trigger]}
+                      </Badge>
+                      <Badge variant="outline" className="text-[9px]">
+                        {targetLabels[rule.target]}
+                      </Badge>
+                      {rule.trigger === "scheduled" && rule.scheduleDay && (
+                        <Badge variant="outline" className="text-[9px]">
+                          প্রতি মাসের {rule.scheduleDay} তারিখ {rule.scheduleTime || ""}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground bg-muted/30 rounded px-2 py-1.5 font-mono leading-relaxed">
+                      {rule.template.length > 100 ? rule.template.substring(0, 100) + "..." : rule.template}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1.5 shrink-0">
+                    <Switch
+                      checked={rule.enabled}
+                      onCheckedChange={() => toggleRule(rule.id)}
+                    />
+                    <button
+                      onClick={() => setEditingRule({ ...rule })}
+                      className="text-[10px] text-primary underline"
+                    >
+                      সম্পাদনা
+                    </button>
+                    <button
+                      onClick={() => deleteRule(rule.id)}
+                      className="text-[10px] text-destructive underline"
+                    >
+                      মুছুন
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Rule Editor Modal */}
+        {editingRule && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+            <div className="w-full max-w-lg bg-card rounded-t-2xl p-5 max-h-[85vh] overflow-y-auto animate-fade-in space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold text-foreground">রুল সম্পাদনা</h3>
+                <button
+                  onClick={() => setEditingRule(null)}
+                  className="text-sm text-muted-foreground"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">রুলের নাম</Label>
+                  <Input
+                    value={editingRule.name}
+                    onChange={(e) => setEditingRule(prev => prev ? { ...prev, name: e.target.value } : null)}
+                    className="h-10 text-xs"
+                    placeholder="যেমন: বকেয়া রিমাইন্ডার"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">কখন এসএমএস যাবে?</Label>
+                  <Select
+                    value={editingRule.trigger}
+                    onValueChange={(val) => setEditingRule(prev => prev ? { ...prev, trigger: val as SmsRule["trigger"] } : null)}
+                  >
+                    <SelectTrigger className="h-10 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manual">ম্যানুয়ালি পাঠাবো</SelectItem>
+                      <SelectItem value="scheduled">নির্দিষ্ট সময়ে স্বয়ংক্রিয়</SelectItem>
+                      <SelectItem value="on_payment">পেমেন্টের পর স্বয়ংক্রিয়</SelectItem>
+                      <SelectItem value="on_due_reminder">বকেয়া রিমাইন্ডার</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {editingRule.trigger === "scheduled" && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">মাসের কত তারিখ</Label>
+                      <Select
+                        value={String(editingRule.scheduleDay || 1)}
+                        onValueChange={(val) => setEditingRule(prev => prev ? { ...prev, scheduleDay: Number(val) } : null)}
+                      >
+                        <SelectTrigger className="h-10 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 28 }, (_, i) => i + 1).map(d => (
+                            <SelectItem key={d} value={String(d)}>{d} তারিখ</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">সময়</Label>
+                      <Input
+                        type="time"
+                        value={editingRule.scheduleTime || "09:00"}
+                        onChange={(e) => setEditingRule(prev => prev ? { ...prev, scheduleTime: e.target.value } : null)}
+                        className="h-10 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">কাদের কাছে যাবে?</Label>
+                  <Select
+                    value={editingRule.target}
+                    onValueChange={(val) => setEditingRule(prev => prev ? { ...prev, target: val as SmsRule["target"] } : null)}
+                  >
+                    <SelectTrigger className="h-10 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">সকল সদস্য</SelectItem>
+                      <SelectItem value="due_members">বকেয়া আছে এমন সদস্য</SelectItem>
+                      <SelectItem value="paid_members">জমা দিয়েছে এমন সদস্য</SelectItem>
+                      <SelectItem value="specific_group">নির্দিষ্ট দল</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {editingRule.target === "specific_group" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">দলের নাম</Label>
+                    <Input
+                      value={editingRule.targetGroup || ""}
+                      onChange={(e) => setEditingRule(prev => prev ? { ...prev, targetGroup: e.target.value } : null)}
+                      className="h-10 text-xs"
+                      placeholder="দলের নাম লিখুন"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">এসএমএস টেমপ্লেট</Label>
+                    <button
+                      onClick={() => setShowShortcodes(!showShortcodes)}
+                      className="text-[10px] text-primary underline"
+                    >
+                      শর্টকোড ঢোকান
+                    </button>
+                  </div>
+                  <Textarea
+                    value={editingRule.template}
+                    onChange={(e) => setEditingRule(prev => prev ? { ...prev, template: e.target.value } : null)}
+                    className="text-xs min-h-[100px]"
+                    placeholder="এসএমএস টেমপ্লেট লিখুন... শর্টকোড ব্যবহার করুন যেমন {name}, {totalDue}"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    অক্ষর: {editingRule.template.length} | আনুমানিক SMS: {Math.ceil(editingRule.template.length / 160)} পার্ট
+                  </p>
+                </div>
+
+                {/* Inline Shortcode Insert */}
+                {showShortcodes && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SHORTCODES.map(sc => (
+                      <button
+                        key={sc.code}
+                        onClick={() => insertShortcode(sc.code)}
+                        className="text-[9px] font-mono bg-primary/10 text-primary rounded px-2 py-1.5 hover:bg-primary/20 transition-colors truncate"
+                      >
+                        {sc.code}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={editingRule.enabled}
+                      onCheckedChange={(checked) => setEditingRule(prev => prev ? { ...prev, enabled: checked } : null)}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {editingRule.enabled ? "চালু" : "বন্ধ"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => setEditingRule(null)}>
+                      বাতিল
+                    </Button>
+                    <Button size="sm" className="h-9 text-xs" onClick={() => saveRule(editingRule)}>
+                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> সংরক্ষণ
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Save Button */}
+        <Button onClick={handleSave} className="w-full h-12 font-semibold text-sm" disabled={saving}>
+          {saving ? (
+            <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</>
+          ) : (
+            <><Save className="h-4 w-4 mr-2" /> সকল সেটিংস সেভ করুন</>
+          )}
+        </Button>
+
+        {/* Info */}
+        <div className="rounded-lg bg-info/10 border border-info/20 p-3 space-y-1.5">
+          <p className="text-[11px] font-bold text-info flex items-center gap-1.5">
+            <Info className="h-3.5 w-3.5" /> এসএমএস সিস্টেম সম্পর্কে
+          </p>
+          <ul className="text-[10px] text-info/80 leading-relaxed space-y-1 list-disc list-inside">
+            <li>এসএমএস API হিসেবে যেকোনো বাংলাদেশী SMS গেটওয়ে (BulkSMSBD, Elitbuzz, Sms.net.bd ইত্যাদি) ব্যবহার করতে পারেন</li>
+            <li>শর্টকোড ব্যবহার করলে প্রতিটি সদস্যের জন্য আলাদা আলাদা তথ্য স্বয়ংক্রিয়ভাবে বসে যাবে</li>
+            <li>সময়সূচী অনুযায়ী এসএমএস পাঠাতে Google Apps Script এর Time-driven Trigger সেট করতে হবে</li>
+            <li>টেস্ট এসএমএস পাঠিয়ে আগে যাচাই করুন API সঠিকভাবে কাজ করছে কিনা</li>
+          </ul>
+        </div>
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+};
+
+export default SmsSettings;
