@@ -487,10 +487,11 @@ const Dashboard = () => {
         {isAdministratorUser && (
           <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
             <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
-            <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${dashSummary.totalCollected.toLocaleString("bn-BD")}` : "—"} variant="accent" />
+            <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${((dashSummary.totalCollected || 0) + (dashSummary.totalReturn || 0)).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="চাঁদা + আদায়" />
             <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
             <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
             <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={dashSummary ? `৳${(dashSummary.totalInvestment || 0).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="বিনিয়োগ" />
+            <StatCard icon={TrendingUp} label="মোট আদায়" value={dashSummary ? `৳${(dashSummary.totalReturn || 0).toLocaleString("bn-BD")}` : "—"} variant="primary" subtext="ইনভেস্ট থেকে" />
             <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
             <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
           </div>
