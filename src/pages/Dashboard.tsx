@@ -148,8 +148,9 @@ const Dashboard = () => {
       const memberShares = member.shares || 1;
       let memberDue = 0;
 
-      // Monthly dues calculation using group rates
-      const memberGroupData = allGroups.find(g => g.name === member.group);
+      // Monthly dues calculation using group rates (use memberGroup for admins)
+      const effectiveGroup = member.memberGroup || member.group;
+      const memberGroupData = allGroups.find(g => g.name === effectiveGroup);
       if (memberGroupData) {
         const groupStartDate = new Date(memberGroupData.startDate);
         const totalMonthlyDueAmount = calculateTotalMonthlyDue(groupStartDate, memberGroupData.monthlyRates) * memberShares;
@@ -260,7 +261,7 @@ const Dashboard = () => {
             <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
               <p className="text-2xl font-bold text-destructive">{(() => {
                 const memberShares = user?.shares || 1;
-                const userGroup = groups2.find(g => g.name === user?.group);
+                const userGroup = groups2.find(g => g.name === (user?.memberGroup || user?.group));
                 const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
                 const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
                 const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);

@@ -214,7 +214,8 @@ const MemberProfile = () => {
           {/* Quick stats - calculated from actual data */}
            {(() => {
              // Get member's group and its startDate for calculating remaining months
-             const memberGroup = groups.find(g => g.name === member.group);
+              const effectiveGroup = member.memberGroup || member.group;
+              const memberGroup = groups.find(g => g.name === effectiveGroup);
              const groupStartDate = memberGroup ? new Date(memberGroup.startDate) : new Date();
              const now = new Date();
              const memberShares = member.shares || 1;
