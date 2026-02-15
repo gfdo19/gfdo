@@ -24,9 +24,13 @@ interface InvestmentManagementProps {
   canManage: boolean;
   totalInvestment: number;
   totalReturn: number;
+  isAdministrator?: boolean;
+  isAdminOnly?: boolean;
+  adminMembers?: Array<{ id: string; name: string; role: string }>;
+  currentUserId?: string;
+  currentUserName?: string;
 }
-
-const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: InvestmentManagementProps) => {
+const InvestmentManagement = ({ canManage, totalInvestment, totalReturn, isAdministrator = false, isAdminOnly = false, adminMembers = [], currentUserId, currentUserName }: InvestmentManagementProps) => {
   const configured = isConfigured();
   const user = getAuth();
   const { toast } = useToast();
@@ -52,6 +56,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
     agreementUrl: "",
     totalInstallments: "",
     installmentAmount: "",
+    adminId: "",
   });
 
   // Payment form
@@ -77,12 +82,17 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
     enabled: configured,
   });
 
-  const filteredInvestments = statusFilter === "all"
-    ? investments
-    : investments.filter(inv => inv.status === statusFilter);
+  // অ্যাডমিনের জন্য ফিল্টার - শুধু তার ইনভেস্টমেন্ট দেখাবে
+  const visibleInvestments = isAdminOnly
+    ? investments.filter(inv => inv.adminId === currentUserId)
+    : investments;
 
-  const activeCount = investments.filter(i => i.status === "active").length;
-  const completedCount = investments.filter(i => i.status === "completed").length;
+  const filteredInvestments = statusFilter === "all"
+    ? visibleInvestments
+    : visibleInvestments.filter(inv => inv.status === statusFilter);
+
+  const activeCount = visibleInvestments.filter(i => i.status === "active").length;
+  const completedCount = visibleInvestments.filter(i => i.status === "completed").length;
 
   const addMutation = useMutation({
     mutationFn: () => addInvestment({
@@ -105,6 +115,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
       totalPaid: 0,
       payments: [],
       approvedBy: user?.name || "",
+      adminId: form.adminId || currentUserId || "",
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["investments"] });
@@ -114,7 +125,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
       setForm({
         description: "", amount: "", date: new Date().toISOString().split("T")[0],
         type: "ব্যবসা", recipientName: "", recipientPhone: "", recipientAddress: "",
-        recipientNidUrl: "", agreementUrl: "", totalInstallments: "", installmentAmount: "",
+        recipientNidUrl: "", agreementUrl: "", totalInstallments: "", installmentAmount: "", adminId: "",
       });
     },
     onError: (err) => toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "যোগ করা যায়নি", variant: "destructive" }),
@@ -175,8 +186,8 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
 
   return (
     <div className="space-y-3 animate-fade-in">
-      {/* Add Investment Button */}
-      {canManage && (
+      {/* Add Investment Button - শুধুমাত্র অ্যাডমিনিস্ট্রেটর */}
+      {canManage && isAdministrator && (
         <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
           <DialogTrigger asChild>
             <Button className="w-full">
@@ -250,6 +261,21 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                 </Select>
               </div>
 
+              {/* দায়িত্বপ্রাপ্ত অ্যাডমিন নির্বাচন */}
+              {adminMembers.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label>দায়িত্বপ্রাপ্ত অ্যাডমিন *</Label>
+                  <Select value={form.adminId} onValueChange={(v) => setForm({ ...form, adminId: v })}>
+                    <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
+                    <SelectContent>
+                      {adminMembers.map(admin => (
+                        <SelectItem key={admin.id} value={admin.id}>{admin.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               <div className="rounded-lg border border-border p-3 space-y-3">
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">কিস্তির তথ্য (ঐচ্ছিক)</h4>
                 <div className="grid grid-cols-2 gap-2">
@@ -267,7 +293,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
               <Button
                 onClick={() => addMutation.mutate()}
                 className="w-full h-11"
-                disabled={addMutation.isPending || !form.description || !form.amount || !form.recipientName}
+                disabled={addMutation.isPending || !form.description || !form.amount || !form.recipientName || (adminMembers.length > 0 && !form.adminId)}
               >
                 {addMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> সেভ হচ্ছে...</> : "ইনভেস্টমেন্ট সেভ করুন"}
               </Button>
@@ -452,9 +478,17 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                         </>
                       )}
                       {inv.approvedBy && (
-                        <div className="col-span-2">
+                        <div>
                           <span className="text-muted-foreground">অনুমোদনকারী:</span>
                           <p className="font-medium text-foreground">{inv.approvedBy}</p>
+                        </div>
+                      )}
+                      {inv.adminId && (
+                        <div>
+                          <span className="text-muted-foreground">দায়িত্বপ্রাপ্ত অ্যাডমিন:</span>
+                          <p className="font-medium text-foreground">
+                            {adminMembers.find(a => a.id === inv.adminId)?.name || inv.adminId}
+                          </p>
                         </div>
                       )}
                       {inv.returnDate && (
@@ -569,16 +603,18 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" /> আদায়/ফেরত
                       </Button>
-                      <Button
-                        onClick={() => {
-                          setStatusForm({ status: "completed", profitAmount: "", lossAmount: "", returnDate: new Date().toISOString().split("T")[0] });
-                          setShowStatusForm(true);
-                        }}
-                        variant="outline"
-                        size="sm"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> স্ট্যাটাস
-                      </Button>
+                      {isAdministrator && (
+                        <Button
+                          onClick={() => {
+                            setStatusForm({ status: "completed", profitAmount: "", lossAmount: "", returnDate: new Date().toISOString().split("T")[0] });
+                            setShowStatusForm(true);
+                          }}
+                          variant="outline"
+                          size="sm"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> স্ট্যাটাস
+                        </Button>
+                      )}
                     </div>
                   )}
 

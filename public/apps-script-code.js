@@ -49,7 +49,7 @@ function initSheets() {
   getOrCreateSheet("special_dues", ["id", "memberId", "title", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"]);
   getOrCreateSheet("special_due_definitions", ["id", "title", "amount", "description", "createdAt"]);
   getOrCreateSheet("expenses", ["id", "description", "amount", "date", "category", "approvedBy"]);
-  getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "returnAmount", "returnDate", "profitAmount", "lossAmount", "totalPaid", "payments", "approvedBy"]);
+  getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "returnAmount", "returnDate", "profitAmount", "lossAmount", "totalPaid", "payments", "approvedBy", "adminId"]);
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
@@ -104,7 +104,7 @@ function initSheets() {
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
   migrateAddMissingColumns("groups", ["monthlyRates"]);
   migrateAddMissingColumns("members", ["designation", "nomineeNidUrl", "memberGroup", "shares"]);
-  migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments"]);
+  migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments", "adminId"]);
   
   // JSON payments কে কলামে মাইগ্রেট
   migratePaymentsJsonToColumns("annual_dues");
@@ -1664,19 +1664,14 @@ function handleAddInvestmentPayment(investmentId, payment) {
     var updatedRow = sheet.getRange(i + 2, 1, 1, sheet.getLastColumn()).getValues()[0];
     var allPayments = readInvPaymentsFromColumns(updatedRow, headers);
     
-    // Calculate totals
-    var installmentTotal = allPayments
-      .filter(function(p) { return p.type === "installment" || !p.type || p.type === ""; })
-      .reduce(function(s, p) { return s + (Number(p.amount) || 0); }, 0);
-    var returnTotal = allPayments
-      .filter(function(p) { return p.type === "return"; })
-      .reduce(function(s, p) { return s + (Number(p.amount) || 0); }, 0);
+    // Calculate totals - সকল পেমেন্ট একত্রে (আদায়/ফেরত)
+    var allTotal = allPayments.reduce(function(s, p) { return s + (Number(p.amount) || 0); }, 0);
     
-    // Update totalPaid & returnAmount
+    // Update totalPaid
     var totalPaidCol = headers.indexOf("totalPaid");
-    if (totalPaidCol !== -1) sheet.getRange(i + 2, totalPaidCol + 1).setValue(installmentTotal);
+    if (totalPaidCol !== -1) sheet.getRange(i + 2, totalPaidCol + 1).setValue(allTotal);
     var returnAmountCol = headers.indexOf("returnAmount");
-    if (returnAmountCol !== -1) sheet.getRange(i + 2, returnAmountCol + 1).setValue(returnTotal);
+    if (returnAmountCol !== -1) sheet.getRange(i + 2, returnAmountCol + 1).setValue(0);
     
     // Build result
     var result = {};
@@ -1686,8 +1681,8 @@ function handleAddInvestmentPayment(investmentId, payment) {
       result[headers[h]] = updatedRow[h];
     }
     result.payments = allPayments;
-    result.totalPaid = installmentTotal;
-    result.returnAmount = returnTotal;
+    result.totalPaid = allTotal;
+    result.returnAmount = 0;
     return result;
   }
   throw new Error("ইনভেস্টমেন্ট পাওয়া যায়নি");
