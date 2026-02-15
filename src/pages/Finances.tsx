@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, PiggyBank, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
+import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, HandCoins, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction } from "@/lib/googleSheets";
 import InvestmentManagement from "@/components/InvestmentManagement";
@@ -28,7 +28,7 @@ const typeStyles = {
   income: { icon: ArrowUpRight, color: "text-success", bg: "bg-success/10" },
   expense: { icon: ArrowDownRight, color: "text-destructive", bg: "bg-destructive/10" },
   transfer: { icon: Landmark, color: "text-info", bg: "bg-info/10" },
-  investment: { icon: PiggyBank, color: "text-primary", bg: "bg-primary/10" },
+  investment: { icon: HandCoins, color: "text-primary", bg: "bg-primary/10" },
 };
 
 const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
@@ -269,7 +269,7 @@ const Finances = () => {
                     <div className="mb-5 grid grid-cols-2 gap-3">
                       <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome)} variant="primary" />
                       <StatCard icon={TrendingDown} label="মোট ব্যয়" value={formatTaka(f.totalExpense)} variant="default" />
-                      <StatCard icon={PiggyBank} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
+                      <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
                       <StatCard icon={Receipt} label="ইনভেস্ট রিটার্ন" value={formatTaka(f.totalReturn || 0)} variant="info" />
                     </div>
 
