@@ -12,6 +12,9 @@ import { DESIGNATION_OPTIONS } from "@/lib/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FileUpload from "@/components/FileUpload";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 
 const MemberProfileEdit = () => {
   const { id } = useParams<{ id: string }>();
@@ -71,6 +74,7 @@ const MemberProfileEdit = () => {
       dateOfBirth: member.dateOfBirth,
       group: member.group,
       designation: member.designation || "সাধারণ সদস্য",
+      shares: member.shares || 1,
       photo: member.photo,
       nidCard: member.nidCard,
       agreementPaper: member.agreementPaper,
@@ -113,6 +117,8 @@ const MemberProfileEdit = () => {
           [field]: value,
         },
       }));
+    } else if (field === "shares") {
+      setFormData((prev) => ({ ...prev, shares: parseInt(value) || 1 }));
     } else {
       setFormData((prev) => ({ ...prev, [field]: value }));
     }
@@ -272,6 +278,25 @@ const MemberProfileEdit = () => {
                      ))}
                    </select>
                  </div>
+               </div>
+
+               <div className="space-y-2">
+                 <Label htmlFor="shares" className="text-sm font-medium">
+                   শেয়ার সংখ্যা
+                 </Label>
+                 <Select
+                   value={String((formData.shares as number) || 1)}
+                   onValueChange={(v) => handleInputChange("shares", v)}
+                   disabled={updateMutation.isPending}
+                 >
+                   <SelectTrigger><SelectValue /></SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="1">১ শেয়ার</SelectItem>
+                     <SelectItem value="2">২ শেয়ার</SelectItem>
+                     <SelectItem value="3">৩ শেয়ার</SelectItem>
+                   </SelectContent>
+                 </Select>
+                 <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
                </div>
             </TabsContent>
 

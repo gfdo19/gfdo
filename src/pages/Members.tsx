@@ -37,7 +37,7 @@ const mockMembers: Member[] = [
 const emptyForm = {
   name: "", phone: "", email: "", dateOfBirth: "", group: "",
   username: "", password: "", role: "member" as UserRole,
-  assignedAdmin: "", designation: "সাধারণ সদস্য",
+  assignedAdmin: "", designation: "সাধারণ সদস্য", shares: "1",
   nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
 };
 
@@ -164,6 +164,7 @@ const Members = () => {
       group: form.group,
       assignedAdmin: form.assignedAdmin,
       designation: form.designation || "সাধারণ সদস্য",
+      shares: parseInt(form.shares) || 1,
       nominee: {
         name: form.nomineeName,
         phone: form.nomineePhone,
@@ -285,6 +286,19 @@ const Members = () => {
                               ))}
                             </SelectContent>
                           </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label>শেয়ার সংখ্যা</Label>
+                          <Select value={form.shares} onValueChange={(v) => updateForm("shares", v)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">১ শেয়ার</SelectItem>
+                              <SelectItem value="2">২ শেয়ার</SelectItem>
+                              <SelectItem value="3">৩ শেয়ার</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
                         </div>
 
                         {form.role === "member" && (
@@ -409,9 +423,12 @@ const Members = () => {
                  </div>
                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                    <span className="font-mono text-[10px] bg-muted px-1 rounded">#{member.memberId}</span>
-                   {member.designation && member.designation !== "সাধারণ সদস্য" && (
-                     <span className="text-[10px] font-medium text-primary">{member.designation}</span>
-                   )}
+                    {member.designation && member.designation !== "সাধারণ সদস্য" && (
+                      <span className="text-[10px] font-medium text-primary">{member.designation}</span>
+                    )}
+                    {(member.shares || 1) > 1 && (
+                      <span className="text-[10px] font-medium bg-primary/10 text-primary px-1 rounded">{member.shares}x শেয়ার</span>
+                    )}
                    <Phone className="h-3 w-3" />
                    <span>{member.phone}</span>
                  </div>

@@ -196,7 +196,12 @@ const MemberProfile = () => {
                 <h2 className="text-lg font-bold text-foreground truncate">{member.name}</h2>
                 <Badge variant="outline" className="text-[10px] font-mono shrink-0">#{member.memberId}</Badge>
               </div>
-              <Badge className="mt-1 text-[10px]">{member.designation && member.designation !== "সাধারণ সদস্য" ? member.designation : roleLabels[member.role] || "সদস্য"}</Badge>
+              <div className="flex items-center gap-1.5 mt-1">
+                <Badge className="text-[10px]">{member.designation && member.designation !== "সাধারণ সদস্য" ? member.designation : roleLabels[member.role] || "সদস্য"}</Badge>
+                {(member.shares || 1) > 1 && (
+                  <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{member.shares} শেয়ার</Badge>
+                )}
+              </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{member.phone}</span>
                 {member.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{member.email}</span>}
@@ -212,6 +217,7 @@ const MemberProfile = () => {
              const memberGroup = groups.find(g => g.name === member.group);
              const groupStartDate = memberGroup ? new Date(memberGroup.startDate) : new Date();
              const now = new Date();
+             const memberShares = member.shares || 1;
              
              // Calculate total possible months from group startDate to now
              const totalPossibleMonths = Math.max(0, 
@@ -239,13 +245,13 @@ const MemberProfile = () => {
              const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
              const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
 
-             // Calculate total monthly due using rate ranges
-             const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) : 0;
+             // Calculate total monthly due using rate ranges × shares
+             const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
              const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
              
-             // Annual & Special due remaining
-             const annualDueRemaining = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
-             const specialDueRemaining = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
+             // Annual & Special due remaining × shares
+             const annualDueRemaining = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+             const specialDueRemaining = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
              const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
 
              return (

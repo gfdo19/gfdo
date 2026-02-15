@@ -13,6 +13,7 @@ const DEFAULT_MEMBER_FIELDS: Omit<Member, "id" | "name" | "phone" | "username" |
   avatar: "",
   joinDate: "",
   agreementPaper: "",
+  shares: 1,
 };
 
 export const createDefaultMember = (overrides: Partial<Member> & { id: string; name: string; username: string; role: UserRole }): Member => ({
