@@ -60,7 +60,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
     paidDate: new Date().toISOString().split("T")[0],
     receiptUrl: "",
     note: "",
-    type: "installment" as "installment" | "return",
+    type: "installment" as "installment" | "return", // kept for backend compat, but UI shows single option
   });
 
   // Status update form
@@ -134,7 +134,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["investments"] });
       queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
-      toast({ title: "সফল!", description: payForm.type === "return" ? "রিটার্ন রেকর্ড করা হয়েছে" : "কিস্তি জমা রেকর্ড করা হয়েছে" });
+      toast({ title: "সফল!", description: "আদায়/ফেরত রেকর্ড করা হয়েছে" });
       setShowPaymentForm(false);
       setPayForm({ amount: "", paidDate: new Date().toISOString().split("T")[0], receiptUrl: "", note: "", type: "installment" });
     },
@@ -284,7 +284,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
         </div>
         <div className="rounded-xl bg-success/10 p-3 text-center border border-success/20">
           <p className="text-lg font-bold text-success">{formatTaka(totalReturn)}</p>
-          <p className="text-[10px] text-muted-foreground">মোট রিটার্ন</p>
+          <p className="text-[10px] text-muted-foreground">মোট আদায়</p>
         </div>
       </div>
 
@@ -567,7 +567,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                         className="flex-1"
                         size="sm"
                       >
-                        <Plus className="h-3.5 w-3.5 mr-1" /> জমা দিন
+                        <Plus className="h-3.5 w-3.5 mr-1" /> আদায়/ফেরত
                       </Button>
                       <Button
                         onClick={() => {
@@ -592,23 +592,17 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
                         {payments.map((pay, idx) => (
                           <div key={pay.id || idx} className="px-3 py-2.5 flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <div className={`p-1 rounded ${pay.type === "return" ? "bg-success/10" : "bg-primary/10"}`}>
-                                {pay.type === "return" ? (
-                                  <ArrowDownRight className="h-3 w-3 text-success" />
-                                ) : (
-                                  <ArrowUpRight className="h-3 w-3 text-primary" />
-                                )}
+                              <div className="p-1 rounded bg-success/10">
+                                <ArrowDownRight className="h-3 w-3 text-success" />
                               </div>
                               <div>
-                                <p className="text-xs font-medium text-foreground">
-                                  {pay.type === "return" ? "রিটার্ন" : "কিস্তি জমা"}
-                                </p>
+                                <p className="text-xs font-medium text-foreground">আদায়/ফেরত</p>
                                 <p className="text-[10px] text-muted-foreground">{pay.paidDate}</p>
                                 {pay.note && <p className="text-[10px] text-muted-foreground">{pay.note}</p>}
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
-                              <p className={`text-xs font-bold ${pay.type === "return" ? "text-success" : "text-foreground"}`}>
+                              <p className="text-xs font-bold text-success">
                                 {formatTaka(Number(pay.amount))}
                               </p>
                               {pay.receiptUrl && (
@@ -637,21 +631,9 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
       <Dialog open={showPaymentForm} onOpenChange={setShowPaymentForm}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {payForm.type === "return" ? "রিটার্ন রেকর্ড" : "কিস্তি / জমা রেকর্ড"}
-            </DialogTitle>
+            <DialogTitle>আদায়/ফেরত রেকর্ড</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 pt-2">
-            <div className="space-y-1.5">
-              <Label>ধরন</Label>
-              <Select value={payForm.type} onValueChange={(v: "installment" | "return") => setPayForm({ ...payForm, type: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="installment">কিস্তি জমা</SelectItem>
-                  <SelectItem value="return">রিটার্ন</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <Label>পরিমাণ (৳) *</Label>
