@@ -367,7 +367,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                 <Badge className="text-[10px]">
                   {user.designation && user.designation !== "সাধারণ সদস্য" ? user.designation : (user.role === "admin" ? "অ্যাডমিন" : "সদস্য")}
                 </Badge>
-                <span className="text-xs text-primary font-medium">{user.group}</span>
+                <span className="text-xs text-primary font-medium">{user.memberGroup || user.group}</span>
               </div>
             </div>
           </div>
@@ -375,11 +375,12 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
         {/* Summary */}
          {(() => {
-           const userGroup = groups.find(g => g.name === user?.group);
-           const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
-           const now = new Date();
-           const totalPossibleMonths = Math.max(0, (now.getFullYear() - groupStartDate.getFullYear()) * 12 + (now.getMonth() - groupStartDate.getMonth()) + 1);
-           const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
+           const effectiveGroup = user?.memberGroup || user?.group;
+           const userGroup = groups.find(g => g.name === effectiveGroup);
+            const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+            const now = new Date();
+            const totalPossibleMonths = Math.max(0, (now.getFullYear() - groupStartDate.getFullYear()) * 12 + (now.getMonth() - groupStartDate.getMonth()) + 1);
+            const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
            const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
            return (
              <div className="mb-4 grid grid-cols-2 gap-3">
@@ -401,15 +402,17 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
               <p className="text-[10px] text-muted-foreground">মোট জমা</p>
             </div>
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-              <p className="text-lg font-bold text-destructive">৳{(() => {
-                const userGroup = groups.find(g => g.name === user?.group);
-                const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
-                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) : 0;
-                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-                const annualDue = annualDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
-                const specialDue = specialDues.reduce((sum, d) => sum + ((d.totalAmount || 0) - (d.amount || 0)), 0);
-                return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
+               <p className="text-lg font-bold text-destructive">৳{(() => {
+                 const memberShares = user?.shares || 1;
+                 const effGroup = user?.memberGroup || user?.group;
+                 const userGroup = groups.find(g => g.name === effGroup);
+                 const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+                 const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
+                 const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                 const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+                 const annualDue = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+                 const specialDue = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+                 return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
               })()}</p>
               <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
             </div>
@@ -451,11 +454,11 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
         {/* Tab Content */}
         {activeTab === "monthly" && (
           <div className="space-y-4 animate-fade-in">
-            {user.group && groups.length > 0 && (
-              <MonthlyDuesGrid
-                monthlyDues={monthlyDues}
-                memberGroup={user.group}
-                groups={groups}
+           {(user.memberGroup || user.group) && groups.length > 0 && (
+               <MonthlyDuesGrid
+                 monthlyDues={monthlyDues}
+                 memberGroup={user.memberGroup || user.group}
+                 groups={groups}
                 isAdmin={false}
               />
             )}
@@ -527,7 +530,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
         {activeTab === "annual" && (
           <div className="animate-fade-in">
-            <AnnualDuesCard annualDues={annualDues} memberGroup={user.group || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
+            <AnnualDuesCard annualDues={annualDues} memberGroup={user.memberGroup || user.group || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
           </div>
         )}
 
