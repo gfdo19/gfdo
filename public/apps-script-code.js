@@ -1206,13 +1206,8 @@ function handleFinanceSummary() {
   var totalReturn = 0;
   investments.forEach(function(inv) { 
     totalInvestment += Number(inv.amount) || 0; 
-    // সকল পেমেন্ট (আদায়/ফেরত) — installment ও return উভয়ই গুনবে
-    var returnFromCol = Number(inv.returnAmount || 0);
-    if (returnFromCol > 0) {
-      totalReturn += returnFromCol;
-    } else {
-      totalReturn += Number(inv.totalPaid) || 0;
-    }
+    // সকল পেমেন্ট (আদায়/ফেরত) — সবসময় totalPaid ব্যবহার
+    totalReturn += Number(inv.totalPaid) || 0;
   });
   
   // ব্যাংক ব্যালেন্স (জমা - উত্তোলন)
@@ -1353,15 +1348,10 @@ function handleDashboardSummary() {
     }
   });
   
-  // মোট আদায়/ফেরত (ইনভেস্টমেন্ট থেকে)
+  // মোট আদায়/ফেরত (ইনভেস্টমেন্ট থেকে) — সবসময় totalPaid ব্যবহার
   var totalReturn = 0;
   investments.forEach(function(inv) {
-    var returnFromCol = Number(inv.returnAmount || 0);
-    if (returnFromCol > 0) {
-      totalReturn += returnFromCol;
-    } else {
-      totalReturn += Number(inv.totalPaid) || 0;
-    }
+    totalReturn += Number(inv.totalPaid) || 0;
   });
   
   // অ্যাডমিনদের হাতে নগদ (আদায়/ফেরত সহ)
