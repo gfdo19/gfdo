@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PiggyBank, Plus, Loader2, Eye, ChevronRight, ArrowUpRight, ArrowDownRight, X, CheckCircle2, XCircle, Ban } from "lucide-react";
+import { HandCoins, Plus, Loader2, Eye, ChevronRight, ArrowUpRight, ArrowDownRight, X, CheckCircle2, XCircle, Ban } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getInvestments, addInvestment, updateInvestment, addInvestmentPayment, isConfigured } from "@/lib/googleSheets";
 import { getAuth } from "@/lib/auth";
@@ -323,7 +323,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
       <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
         <div className="p-3 border-b border-border/50">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <PiggyBank className="h-4 w-4 text-primary" />
+            <HandCoins className="h-4 w-4 text-primary" />
             ইনভেস্টমেন্ট তালিকা ({filteredInvestments.length})
           </h3>
         </div>
@@ -401,7 +401,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn }: Inves
               <>
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
-                    <PiggyBank className="h-5 w-5 text-primary" />
+                    <HandCoins className="h-5 w-5 text-primary" />
                     {inv.description}
                   </DialogTitle>
                 </DialogHeader>
