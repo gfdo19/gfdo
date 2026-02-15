@@ -270,7 +270,7 @@ const Finances = () => {
                       <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome)} variant="primary" />
                       <StatCard icon={TrendingDown} label="মোট ব্যয়" value={formatTaka(f.totalExpense)} variant="default" />
                       <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
-                      <StatCard icon={Receipt} label="ইনভেস্ট রিটার্ন" value={formatTaka(f.totalReturn || 0)} variant="info" />
+                      <StatCard icon={Receipt} label="মোট আদায়" value={formatTaka(f.totalReturn || 0)} variant="info" />
                     </div>
 
                     {/* Recent Transactions */}
