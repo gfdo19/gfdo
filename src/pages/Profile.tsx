@@ -367,7 +367,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                 <Badge className="text-[10px]">
                   {user.designation && user.designation !== "সাধারণ সদস্য" ? user.designation : (user.role === "admin" ? "অ্যাডমিন" : "সদস্য")}
                 </Badge>
-                <span className="text-xs text-primary font-medium">{user.memberGroup || user.group}</span>
+                <span className="text-xs text-primary font-medium">{user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group)}</span>
               </div>
             </div>
           </div>
@@ -375,7 +375,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
         {/* Summary */}
          {(() => {
-           const effectiveGroup = user?.memberGroup || user?.group;
+           const effectiveGroup = user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group);
            const userGroup = groups.find(g => g.name === effectiveGroup);
             const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
             const now = new Date();
@@ -404,7 +404,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
                <p className="text-lg font-bold text-destructive">৳{(() => {
                  const memberShares = user?.shares || 1;
-                 const effGroup = user?.memberGroup || user?.group;
+                 const effGroup = user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group);
                  const userGroup = groups.find(g => g.name === effGroup);
                  const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
                  const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
@@ -457,7 +457,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
            {(user.memberGroup || user.group) && groups.length > 0 && (
                <MonthlyDuesGrid
                  monthlyDues={monthlyDues}
-                 memberGroup={user.memberGroup || user.group}
+                 memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group)}
                  groups={groups}
                 isAdmin={false}
               />
@@ -530,7 +530,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
         {activeTab === "annual" && (
           <div className="animate-fade-in">
-            <AnnualDuesCard annualDues={annualDues} memberGroup={user.memberGroup || user.group || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
+            <AnnualDuesCard annualDues={annualDues} memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group) || ""} groups={groups} isAdmin={false} memberId={user.id} onImageView={handleImageView} />
           </div>
         )}
 
