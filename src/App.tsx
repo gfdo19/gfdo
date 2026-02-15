@@ -20,6 +20,7 @@ import Notifications from "./pages/Notifications";
 import PaymentRequests from "./pages/PaymentRequests";
 import Install from "./pages/Install";
 import SamitiSetup from "./pages/SamitiSetup";
+import SmsSettings from "./pages/SmsSettings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -52,6 +53,7 @@ const App = () => (
           <Route path="/payment-requests" element={<PaymentRequests />} />
           <Route path="/install" element={<Install />} />
           <Route path="/samiti-setup" element={<SamitiSetup />} />
+          <Route path="/sms-settings" element={<AdministratorRoute><SmsSettings /></AdministratorRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

@@ -329,3 +329,13 @@ export const generateSamitiCode = (): Promise<{ code: string }> => {
 export const lookupReceipt = (receiptNumber: string): Promise<{ found: boolean; receiptUrl?: string }> =>
   apiCall<{ found: boolean; receiptUrl?: string }>("lookupReceipt", { receiptNumber });
 
+// ===== SMS Settings =====
+export const getSmsSettings = (): Promise<any> =>
+  apiCall<any>("getSmsSettings");
+
+export const saveSmsSettings = (config: any): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("saveSmsSettings", { config });
+
+export const sendTestSms = (phone: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("sendTestSms", { phone });
+

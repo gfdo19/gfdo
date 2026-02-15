@@ -802,6 +802,9 @@ function doPost(e) {
       case "approvePaymentRequest": result = handleApprovePaymentRequest(body.id, body.data); break;
       case "rejectPaymentRequest": result = handleRejectPaymentRequest(body.id, body.data); break;
       case "lookupReceipt": result = handleLookupReceipt(body.receiptNumber); break;
+      case "getSmsSettings": result = handleGetSmsSettings(); break;
+      case "saveSmsSettings": result = handleSaveSmsSettings(body.config); break;
+      case "sendTestSms": result = handleSendTestSms(body.phone); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -1876,6 +1879,78 @@ function handleRejectPaymentRequest(id, updateData) {
 
 function handleDeletePaymentRecord(id) {
   return handleDeleteRow("payment_records", id);
+}
+
+// ===== এসএমএস সেটিংস =====
+function handleGetSmsSettings() {
+  var sheet = getOrCreateSheet("sms_settings", ["key", "value"]);
+  var data = [];
+  if (sheet.getLastRow() > 1) {
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+    rows.forEach(function(row) { data.push({ key: row[0], value: row[1] }); });
+  }
+  var config = {};
+  data.forEach(function(row) {
+    if (row.key === "rules") {
+      try { config[row.key] = JSON.parse(row.value); } catch(e) { config[row.key] = []; }
+    } else if (row.key === "enabled") {
+      config[row.key] = row.value === "true" || row.value === true;
+    } else {
+      config[row.key] = row.value;
+    }
+  });
+  return config;
+}
+
+function handleSaveSmsSettings(config) {
+  var sheet = getOrCreateSheet("sms_settings", ["key", "value"]);
+  // সব ক্লিয়ার করে নতুন করে লিখব
+  if (sheet.getLastRow() > 1) {
+    sheet.deleteRows(2, sheet.getLastRow() - 1);
+  }
+  var entries = [
+    ["apiUrl", config.apiUrl || ""],
+    ["apiKey", config.apiKey || ""],
+    ["senderId", config.senderId || ""],
+    ["enabled", config.enabled ? "true" : "false"],
+    ["rules", JSON.stringify(config.rules || [])],
+  ];
+  entries.forEach(function(entry) {
+    sheet.appendRow(entry);
+  });
+  return { success: true };
+}
+
+function handleSendTestSms(phone) {
+  var smsConfig = handleGetSmsSettings();
+  if (!smsConfig.apiUrl || !smsConfig.apiKey || !smsConfig.senderId) {
+    throw new Error("এসএমএস API সেটিংস পূরণ করা হয়নি");
+  }
+  var settings = handleGetSettings();
+  var orgName = settings.orgName || "সমিতি";
+  var message = "টেস্ট এসএমএস: " + orgName + " থেকে পাঠানো হয়েছে। আপনার SMS সিস্টেম সঠিকভাবে কাজ করছে।";
+  
+  try {
+    var url = smsConfig.apiUrl;
+    var payload = {
+      api_key: smsConfig.apiKey,
+      senderid: smsConfig.senderId,
+      number: phone,
+      message: message,
+      type: "text"
+    };
+    var options = {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    };
+    var response = UrlFetchApp.fetch(url, options);
+    var result = JSON.parse(response.getContentText());
+    return { success: true, response: result };
+  } catch (err) {
+    throw new Error("এসএমএস পাঠাতে ব্যর্থ: " + err.message);
+  }
 }
 
 // ===== মাইগ্রেশন ফাংশন =====

@@ -472,6 +472,13 @@ const Dashboard = () => {
                 <p className="text-xs font-semibold text-foreground">সেটিংস</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
               </button>
+              <button onClick={() => navigate("/sms-settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
+                  <Mail className="h-5 w-5 text-info" />
+                </div>
+                <p className="text-xs font-semibold text-foreground">এসএমএস সেটিংস</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">SMS API ও রুলস</p>
+              </button>
             </>
           )}
         </div>
