@@ -147,6 +147,7 @@ export interface Investment {
   totalPaid: number; // মোট জমা হয়েছে
   payments?: InvestmentPayment[];
   approvedBy: string;
+  adminId?: string; // দায়িত্বপ্রাপ্ত অ্যাডমিনের ID
 }
 
 export interface MonthlyRate {

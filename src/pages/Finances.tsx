@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, HandCoins, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction } from "@/lib/googleSheets";
+import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction, getInvestments } from "@/lib/googleSheets";
 import InvestmentManagement from "@/components/InvestmentManagement";
 import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -78,6 +78,13 @@ const Finances = () => {
   const { data: paymentRecords = [] } = useQuery({
     queryKey: ["paymentRecords"],
     queryFn: () => getPaymentRecords(),
+    enabled: configured && canManage,
+  });
+
+  // ইনভেস্টমেন্ট ডাটা (অ্যাডমিনের জন্য ফিল্টার করতে)
+  const { data: investments = [] } = useQuery({
+    queryKey: ["investments"],
+    queryFn: getInvestments,
     enabled: configured && canManage,
   });
 
@@ -186,7 +193,7 @@ const Finances = () => {
                 { key: "overview" as const, label: "সারসংক্ষেপ" },
                 { key: "bank" as const, label: "ব্যাংক" },
                 { key: "expenses" as const, label: "খরচ" },
-                ...(!isAdminOnly ? [{ key: "investments" as const, label: "ইনভেস্টমেন্ট" }] : []),
+                { key: "investments" as const, label: "ইনভেস্টমেন্ট" },
               ]).map((tab) => (
                 <button
                   key={tab.key}
@@ -217,14 +224,20 @@ const Finances = () => {
                         .filter(t => t.type === "deposit" && (t.adminId === user?.id || t.recordedBy === user?.name))
                         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
                       const myExpenseTotal = filteredExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-                      const myCashInHand = myCollected - myBankDeposit;
+                      
+                      // আমার ইনভেস্টমেন্ট হিসাব
+                      const myInvestments = investments.filter(inv => inv.adminId === user?.id);
+                      const myInvestmentTotal = myInvestments.reduce((s, inv) => s + (Number(inv.amount) || 0), 0);
+                      const myReturnTotal = myInvestments.reduce((s, inv) => s + (Number(inv.totalPaid) || 0), 0);
+                      
+                      const myCashInHand = myCollected - myBankDeposit - myInvestmentTotal + myReturnTotal;
 
                       return (
                         <>
                           <div className="mb-4 rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg animate-fade-in">
                             <p className="text-sm opacity-80">আমার হাতে নগদ</p>
                             <p className="text-3xl font-bold">{formatTaka(Math.max(0, myCashInHand))}</p>
-                            <div className="mt-3 flex gap-4">
+                            <div className="mt-3 flex flex-wrap gap-4">
                               <div>
                                 <p className="text-xs opacity-70">মোট সংগ্রহ</p>
                                 <p className="text-sm font-semibold">{formatTaka(myCollected)}</p>
@@ -240,6 +253,8 @@ const Finances = () => {
                             <StatCard icon={TrendingUp} label="মোট সংগ্রহ" value={formatTaka(myCollected)} variant="primary" />
                             <StatCard icon={TrendingDown} label="মোট খরচ" value={formatTaka(myExpenseTotal)} variant="default" />
                             <StatCard icon={Landmark} label="ব্যাংকে জমা" value={formatTaka(myBankDeposit)} variant="info" />
+                            <StatCard icon={HandCoins} label="ইনভেস্ট" value={formatTaka(myInvestmentTotal)} variant="accent" />
+                            <StatCard icon={Receipt} label="মোট আদায়" value={formatTaka(myReturnTotal)} variant="info" />
                             <StatCard icon={Wallet} label="সদস্য সংখ্যা" value={String(myMembers.length)} variant="accent" />
                           </div>
                         </>
@@ -679,6 +694,11 @@ const Finances = () => {
                 canManage={canManage}
                 totalInvestment={f.totalInvestment || 0}
                 totalReturn={f.totalReturn || 0}
+                isAdministrator={isAdministrator}
+                isAdminOnly={isAdminOnly}
+                adminMembers={adminMembers}
+                currentUserId={user?.id}
+                currentUserName={user?.name}
               />
             )}
           </>
