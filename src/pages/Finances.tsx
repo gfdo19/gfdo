@@ -112,6 +112,10 @@ const Finances = () => {
 
   const addBankMutation = useMutation({
     mutationFn: () => {
+      // ব্যাংক থেকে উত্তোলনে ব্যালেন্স চেক
+      if (bankForm.type === "withdrawal" && Number(bankForm.amount) > (finance?.bankBalance || 0)) {
+        throw new Error("ব্যাংকে পর্যাপ্ত ব্যালেন্স নেই। উত্তোলন করতে হলে ব্যাংকে ব্যালেন্স থাকতে হবে।");
+      }
       const effectiveAdminId = isAdminOnly ? (user?.id || "") : bankForm.adminId;
       const effectiveRecordedBy = effectiveAdminId ? (members.find(m => m.id === effectiveAdminId)?.name || user?.name || "") : (user?.name || "");
       return addBankTransaction({
@@ -221,7 +225,10 @@ const Finances = () => {
                         .filter(pr => pr.receiver === user?.name || pr.receiver === user?.id)
                         .reduce((s, pr) => s + (Number(pr.grandTotal) || 0), 0);
                       const myBankDeposit = bankTransactions
-                        .filter(t => t.type === "deposit" && (t.adminId === user?.id || t.recordedBy === user?.name))
+                        .filter(t => t.type === "deposit" && (t.adminId === user?.id || t.recordedBy === user?.name) && t.status !== "pending")
+                        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                      const myBankWithdrawal = bankTransactions
+                        .filter(t => t.type === "withdrawal" && (t.adminId === user?.id || t.recordedBy === user?.name))
                         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
                       const myExpenseTotal = filteredExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
                       
@@ -230,7 +237,7 @@ const Finances = () => {
                       const myInvestmentTotal = myInvestments.reduce((s, inv) => s + (Number(inv.amount) || 0), 0);
                       const myReturnTotal = myInvestments.reduce((s, inv) => s + (Number(inv.totalPaid) || 0), 0);
                       
-                      const myCashInHand = myCollected - myBankDeposit - myInvestmentTotal + myReturnTotal;
+                      const myCashInHand = myCollected - myBankDeposit + myBankWithdrawal - myInvestmentTotal + myReturnTotal;
 
                       return (
                         <>
@@ -245,6 +252,10 @@ const Finances = () => {
                               <div>
                                 <p className="text-xs opacity-70">ব্যাংকে জমা</p>
                                 <p className="text-sm font-semibold">{formatTaka(myBankDeposit)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs opacity-70">ব্যাংক উত্তোলন</p>
+                                <p className="text-sm font-semibold">{formatTaka(myBankWithdrawal)}</p>
                               </div>
                             </div>
                           </div>
@@ -361,10 +372,21 @@ const Finances = () => {
                         
                         // এই অ্যাডমিন ব্যাংকে যত জমা দিয়েছে
                         const adminBankDeposit = bankTransactions
-                          .filter(t => t.type === "deposit" && (t.adminId === adm.id || t.recordedBy === adm.name))
+                          .filter(t => t.type === "deposit" && (t.adminId === adm.id || t.recordedBy === adm.name) && t.status !== "pending")
                           .reduce((s, t) => s + (Number(t.amount) || 0), 0);
                         
-                        const cashInHand = adminCollected - adminBankDeposit;
+                        // ব্যাংক থেকে উত্তোলন (এই অ্যাডমিনের নামে)
+                        const adminBankWithdrawal = bankTransactions
+                          .filter(t => t.type === "withdrawal" && (t.adminId === adm.id || t.recordedBy === adm.name))
+                          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                        
+                        // ইনভেস্টমেন্ট (এই অ্যাডমিনের দায়িত্বে)
+                        const adminInvestments = investments.filter(inv => inv.adminId === adm.id);
+                        const adminInvestmentTotal = adminInvestments.reduce((s, inv) => s + (Number(inv.amount) || 0), 0);
+                        const adminReturnTotal = adminInvestments.reduce((s, inv) => s + (Number(inv.totalPaid) || 0), 0);
+                        
+                        // হাতে নগদ = আদায় - ব্যাংকে জমা + ব্যাংক থেকে উত্তোলন - ইনভেস্ট + আদায়/ফেরত
+                        const cashInHand = adminCollected - adminBankDeposit + adminBankWithdrawal - adminInvestmentTotal + adminReturnTotal;
                         
                         return (
                           <div key={adm.id} className="rounded-lg bg-secondary/30 px-3 py-3">
@@ -385,14 +407,30 @@ const Finances = () => {
                                 <p className="text-[9px] text-muted-foreground">হাতে নগদ</p>
                               </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-2 text-center">
+                            <div className="grid grid-cols-3 gap-1.5 text-center">
                               <div className="rounded bg-success/10 px-2 py-1.5">
-                                <p className="text-xs font-bold text-success">{formatTaka(adminCollected)}</p>
-                                <p className="text-[9px] text-muted-foreground">মোট আদায়</p>
+                                <p className="text-[11px] font-bold text-success">{formatTaka(adminCollected)}</p>
+                                <p className="text-[8px] text-muted-foreground">চাঁদা আদায়</p>
                               </div>
                               <div className="rounded bg-info/10 px-2 py-1.5">
-                                <p className="text-xs font-bold text-info">{formatTaka(adminBankDeposit)}</p>
-                                <p className="text-[9px] text-muted-foreground">ব্যাংকে জমা</p>
+                                <p className="text-[11px] font-bold text-info">{formatTaka(adminBankDeposit)}</p>
+                                <p className="text-[8px] text-muted-foreground">ব্যাংকে জমা</p>
+                              </div>
+                              <div className="rounded bg-warning/10 px-2 py-1.5">
+                                <p className="text-[11px] font-bold text-warning">{formatTaka(adminBankWithdrawal)}</p>
+                                <p className="text-[8px] text-muted-foreground">ব্যাংক উত্তোলন</p>
+                              </div>
+                              <div className="rounded bg-primary/10 px-2 py-1.5">
+                                <p className="text-[11px] font-bold text-primary">{formatTaka(adminInvestmentTotal)}</p>
+                                <p className="text-[8px] text-muted-foreground">ইনভেস্ট</p>
+                              </div>
+                              <div className="rounded bg-accent/10 px-2 py-1.5">
+                                <p className="text-[11px] font-bold text-accent">{formatTaka(adminReturnTotal)}</p>
+                                <p className="text-[8px] text-muted-foreground">আদায়/ফেরত</p>
+                              </div>
+                              <div className={`rounded px-2 py-1.5 ${cashInHand >= 0 ? "bg-success/10" : "bg-destructive/10"}`}>
+                                <p className={`text-[11px] font-bold ${cashInHand >= 0 ? "text-success" : "text-destructive"}`}>{formatTaka(cashInHand)}</p>
+                                <p className="text-[8px] text-muted-foreground">নিট নগদ</p>
                               </div>
                             </div>
                           </div>
@@ -424,15 +462,15 @@ const Finances = () => {
                             </SelectContent>
                           </Select>
                         </div>
-                        {/* অ্যাডমিন সিলেক্ট - অ্যাডমিনের জন্য স্বয়ংক্রিয়, অ্যাডমিনিস্ট্রেটরের জন্য সিলেক্টর */}
+                        {/* অ্যাডমিন সিলেক্ট */}
                         {isAdminOnly ? (
                           <div className="space-y-1.5">
-                            <Label>জমাদানকারী অ্যাডমিন</Label>
+                            <Label>{bankForm.type === "deposit" ? "জমাদানকারী অ্যাডমিন" : "উত্তোলনকারী অ্যাডমিন"}</Label>
                             <Input value={user?.name || ""} disabled className="bg-muted" />
                           </div>
                         ) : (
                           <div className="space-y-1.5">
-                            <Label>কোন অ্যাডমিন জমা দিচ্ছেন? *</Label>
+                            <Label>{bankForm.type === "deposit" ? "কোন অ্যাডমিন জমা দিচ্ছেন?" : "কোন অ্যাডমিন উত্তোলন করছেন?"} *</Label>
                             <Select value={bankForm.adminId} onValueChange={(v) => setBankForm({ ...bankForm, adminId: v })}>
                               <SelectTrigger><SelectValue placeholder="অ্যাডমিন বাছাই করুন" /></SelectTrigger>
                               <SelectContent>
@@ -443,6 +481,15 @@ const Finances = () => {
                                 ))}
                               </SelectContent>
                             </Select>
+                          </div>
+                        )}
+                        {/* ব্যাংক থেকে উত্তোলনে ব্যালেন্স সতর্কতা */}
+                        {bankForm.type === "withdrawal" && (
+                          <div className={`rounded-lg p-3 text-xs ${f.bankBalance > 0 ? "bg-info/10 border border-info/20 text-info" : "bg-destructive/10 border border-destructive/20 text-destructive"}`}>
+                            <p className="font-semibold">ব্যাংক ব্যালেন্স: {formatTaka(f.bankBalance)}</p>
+                            {f.bankBalance <= 0 && <p className="mt-1">⚠️ ব্যাংকে পর্যাপ্ত ব্যালেন্স নেই। উত্তোলন করতে হলে ব্যাংকে ব্যালেন্স থাকতে হবে।</p>}
+                            {Number(bankForm.amount) > f.bankBalance && f.bankBalance > 0 && <p className="mt-1">⚠️ উত্তোলনের পরিমাণ ব্যাংক ব্যালেন্সের চেয়ে বেশি!</p>}
+                            <p className="mt-1 text-[10px] opacity-80">উত্তোলিত অর্থ সংশ্লিষ্ট অ্যাডমিনের হাতে নগদে যুক্ত হবে।</p>
                           </div>
                         )}
                         <div className="grid grid-cols-2 gap-2">
