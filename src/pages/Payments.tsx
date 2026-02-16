@@ -196,6 +196,7 @@ const Payments = () => {
     const member = members.find(m => m.id === selectedMemberId);
     if (!member) return null;
     const group = groups.find(g => g.name === member.group);
+    const shares = member.shares || 1;
 
     const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === selectedMemberId);
     const paidMonths = new Set(memberMonthlyDues.filter(d => d.status === "paid").map(d => d.month));
@@ -212,8 +213,9 @@ const Payments = () => {
         }
       }
     }
+    monthlyDue *= shares;
 
-    // বাৎসরিক বকেয়া: গ্রুপ শুরু থেকে চলতি বছর পর্যন্ত
+    // বাৎসরিক বকেয়া
     const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
     let annualDue = 0;
     if (group) {
@@ -222,7 +224,7 @@ const Payments = () => {
       const startYear = Math.max(groupStartYear, joinYear);
       const effectiveStartYear = member.joinDate && new Date(member.joinDate).getMonth() > 0 ? startYear + 1 : startYear;
       const currentYear = new Date().getFullYear();
-      const annualRate = group.annualDueAmount || 0;
+      const annualRate = (group.annualDueAmount || 0) * shares;
       
       const totalExpectedYears = Math.max(0, currentYear - effectiveStartYear + 1);
       const totalExpected = totalExpectedYears * annualRate;
@@ -244,7 +246,8 @@ const Payments = () => {
       const totalPaid = sd.payments
         ? (Array.isArray(sd.payments) ? sd.payments : JSON.parse(sd.payments as any || "[]")).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
         : Number(sd.amount || 0);
-      const remaining = Number(sd.totalAmount || 0) - totalPaid;
+      const defAmount = (Number(sd.totalAmount || 0)) * shares;
+      const remaining = defAmount - totalPaid;
       if (remaining > 0) specialDue += remaining;
     }
 
@@ -278,11 +281,11 @@ const Payments = () => {
     if (!monthFrom || !monthTo || !selectedMemberId) return 0;
     const member = members.find(m => m.id === selectedMemberId);
     if (!member) return 0;
+    const shares = member.shares || 1;
     const group = groups.find(g => g.name === member.group);
     if (!group?.monthlyRates || group.monthlyRates.length === 0) {
-      // Fallback to settings monthlyAmount
       const rate = settings?.monthlyAmount ? Number(settings.monthlyAmount) : 0;
-      return rate * selectedMonthCount;
+      return rate * selectedMonthCount * shares;
     }
     const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
     const toIdx = monthOptions.findIndex(m => m.label === monthTo);
@@ -291,7 +294,7 @@ const Payments = () => {
     for (let i = fromIdx; i <= toIdx; i++) {
       total += getMonthlyRateForMonth(monthOptions[i].label, group.monthlyRates);
     }
-    return total;
+    return total * shares;
   }, [monthFrom, monthTo, selectedMemberId, members, groups, settings, monthOptions, selectedMonthCount]);
 
   // Auto-fill monthly amount when months change
