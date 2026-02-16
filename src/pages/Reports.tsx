@@ -62,8 +62,46 @@ const Reports = () => {
 
       switch (reportId) {
         case "finance": {
-          const data = await getFinanceSummary();
-          html = generateFinanceSummaryHTML(data, orgName, samitiCode);
+          const [data, allPayments, expenses, investments, members] = await Promise.all([
+            getFinanceSummary(),
+            getPaymentRecords(),
+            getExpenses(),
+            getInvestments(),
+            getMembers(),
+          ]);
+
+          // আয়ের উৎস ব্রেকডাউন
+          const monthlyIncome = allPayments.reduce((s, r) => s + Number(r.monthlyAmount || 0), 0);
+          const annualIncome = allPayments.reduce((s, r) => s + Number(r.annualAmount || 0), 0);
+          const specialIncome = allPayments.reduce((s, r) => {
+            const sp = typeof r.specialAmounts === "string" ? (() => { try { return JSON.parse(r.specialAmounts); } catch { return {}; } })() : (r.specialAmounts || {});
+            return s + Object.values(sp).reduce<number>((a, v) => a + Number(v || 0), 0);
+          }, 0);
+
+          // বিনিয়োগ থেকে লাভ (completed investments only)
+          const investmentProfit = investments
+            .filter(i => i.status === "completed")
+            .reduce((s, i) => s + Number(i.profitAmount || 0), 0);
+
+          // সদস্য অ্যাড ফি
+          const addFeeIncome = members.reduce((s, m) => s + Number(m.addFee || 0), 0);
+
+          // ব্যয়ের খাত
+          const totalExpenseAmount = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+          const investmentLoss = investments
+            .filter(i => i.status === "completed")
+            .reduce((s, i) => s + Number(i.lossAmount || 0), 0);
+
+          // চলমান বিনিয়োগে আটকে থাকা অর্থ (invested - collected for active investments)
+          const activeInvestmentOutstanding = investments
+            .filter(i => i.status === "active")
+            .reduce((s, i) => s + Math.max(0, Number(i.amount || 0) - Number(i.totalPaid || 0)), 0);
+
+          html = generateFinanceSummaryHTML({
+            monthlyIncome, annualIncome, specialIncome, investmentProfit, addFeeIncome,
+            totalExpenseAmount, investmentLoss, activeInvestmentOutstanding,
+            bankBalance: data.bankBalance, cashInHand: data.cashInHand,
+          }, orgName, samitiCode);
           break;
         }
         case "receipts": {

@@ -33,20 +33,54 @@ ${body}
 
 // 1. Finance Summary
 export function generateFinanceSummaryHTML(
-  data: { totalIncome: number; totalExpense: number; totalBalance: number; cashInHand: number; bankBalance: number; totalInvestment: number; totalReturn: number },
+  data: {
+    monthlyIncome: number; annualIncome: number; specialIncome: number;
+    investmentProfit: number; addFeeIncome: number;
+    totalExpenseAmount: number; investmentLoss: number; activeInvestmentOutstanding: number;
+    bankBalance: number; cashInHand: number;
+  },
   orgName: string, samitiCode: string
 ) {
+  const totalIncome = data.monthlyIncome + data.annualIncome + data.specialIncome + data.investmentProfit + data.addFeeIncome;
+  const totalExpense = data.totalExpenseAmount + data.investmentLoss + data.activeInvestmentOutstanding;
+  const balance = totalIncome - totalExpense;
+
   const body = `
-    <div class="summary-grid">
-      <div class="summary-card"><label>মোট আয়</label><div class="val">${fmt(data.totalIncome)}</div></div>
-      <div class="summary-card"><label>মোট ব্যয়</label><div class="val">${fmt(data.totalExpense)}</div></div>
-      <div class="summary-card"><label>মোট ব্যালেন্স</label><div class="val">${fmt(data.totalBalance)}</div></div>
-      <div class="summary-card"><label>হাতে নগদ</label><div class="val">${fmt(data.cashInHand)}</div></div>
-      <div class="summary-card"><label>ব্যাংক ব্যালেন্স</label><div class="val">${fmt(data.bankBalance)}</div></div>
-      <div class="summary-card"><label>মোট বিনিয়োগ</label><div class="val">${fmt(data.totalInvestment)}</div></div>
-      <div class="summary-card"><label>মোট আদায়</label><div class="val">${fmt(data.totalReturn)}</div></div>
-      <div class="summary-card"><label>নিট ব্যালেন্স (আয়-ব্যয়-বিনিয়োগ+আদায়)</label><div class="val">${fmt(data.totalIncome - data.totalExpense - data.totalInvestment + data.totalReturn)}</div></div>
-    </div>`;
+    <p class="sub-header">📥 আয়ের উৎস</p>
+    <table>
+      <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+      <tbody>
+        <tr><td>মাসিক চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.monthlyIncome)}</td></tr>
+        <tr><td>বাৎসরিক এককালীন চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.annualIncome)}</td></tr>
+        <tr><td>বিশেষ চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.specialIncome)}</td></tr>
+        <tr><td>বিনিয়োগ থেকে লাভ</td><td style="text-align:right">${fmt(data.investmentProfit)}</td></tr>
+        <tr><td>সদস্য অ্যাড ফি</td><td style="text-align:right">${fmt(data.addFeeIncome)}</td></tr>
+        <tr class="total-row"><td><b>সর্বমোট আয়</b></td><td style="text-align:right"><b>${fmt(totalIncome)}</b></td></tr>
+      </tbody>
+    </table>
+
+    <p class="sub-header">📤 ব্যয়ের খাত</p>
+    <table>
+      <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+      <tbody>
+        <tr><td>মোট খরচ (Expenses)</td><td style="text-align:right">${fmt(data.totalExpenseAmount)}</td></tr>
+        <tr><td>বিনিয়োগে ক্ষতি (Investment Loss)</td><td style="text-align:right">${fmt(data.investmentLoss)}</td></tr>
+        <tr><td>চলমান বিনিয়োগে আটকে থাকা অর্থ</td><td style="text-align:right">${fmt(data.activeInvestmentOutstanding)}</td></tr>
+        <tr class="total-row"><td><b>সর্বমোট ব্যয়/বরাদ্দ</b></td><td style="text-align:right"><b>${fmt(totalExpense)}</b></td></tr>
+      </tbody>
+    </table>
+
+    <p class="sub-header">📊 মোট হিসাব</p>
+    <table>
+      <thead><tr><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+      <tbody>
+        <tr><td>সর্বমোট আয়</td><td style="text-align:right">${fmt(totalIncome)}</td></tr>
+        <tr><td>সর্বমোট ব্যয়/বরাদ্দ</td><td style="text-align:right">${fmt(totalExpense)}</td></tr>
+        <tr class="total-row"><td><b>অবশিষ্ট ব্যালেন্স</b></td><td style="text-align:right"><b>${fmt(balance)}</b></td></tr>
+        <tr><td>ব্যাংকে আছে</td><td style="text-align:right">${fmt(data.bankBalance)}</td></tr>
+        <tr><td>অ্যাডমিনদের হাতে আছে</td><td style="text-align:right">${fmt(data.cashInHand)}</td></tr>
+      </tbody>
+    </table>`;
   return wrap("সমিতির মোট হিসাব", orgName, samitiCode, body);
 }
 
