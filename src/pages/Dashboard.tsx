@@ -626,14 +626,27 @@ const Dashboard = () => {
         {/* Stats Grid - Administrator sees full stats, Admin sees their own */}
         {isAdministratorUser && (
           <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
-            <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
-            <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${((dashSummary.totalCollected || 0) + (dashSummary.totalReturn || 0)).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="চাঁদা + আদায়" />
+            {(() => {
+              const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+              return (
+                <>
+                <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
+                <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${((dashSummary.totalCollected || 0) + (dashSummary.totalReturn || 0) + totalAddFee).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="চাঁদা + আদায় + অ্যাড ফি" />
+                </>
+              );
+            })()}
             <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
             <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
             <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={dashSummary ? `৳${(dashSummary.totalInvestment || 0).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="বিনিয়োগ" />
             <StatCard icon={TrendingUp} label="মোট আদায়" value={dashSummary ? `৳${(dashSummary.totalReturn || 0).toLocaleString("bn-BD")}` : "—"} variant="primary" subtext="ইনভেস্ট থেকে" />
             <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
             <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
+            {(() => {
+              const totalAddFee2 = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+              return totalAddFee2 > 0 ? (
+                <StatCard icon={CreditCard} label="সদস্য অ্যাড ফি" value={`৳${totalAddFee2.toLocaleString("bn-BD")}`} variant="info" subtext="মোট রেজিস্ট্রেশন ফি" />
+              ) : null;
+            })()}
           </div>
         )}
 

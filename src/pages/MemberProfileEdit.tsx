@@ -80,6 +80,8 @@ const MemberProfileEdit = () => {
       nidCard: member.nidCard,
       agreementPaper: member.agreementPaper,
       nominee: member.nominee,
+      addFee: member.addFee,
+      addFeeReceipt: member.addFeeReceipt || "",
     });
     setIsInitialized(true);
   }
@@ -120,6 +122,8 @@ const MemberProfileEdit = () => {
       }));
     } else if (field === "shares") {
       setFormData((prev) => ({ ...prev, shares: parseInt(value) || 1 }));
+    } else if (field === "addFee") {
+      setFormData((prev) => ({ ...prev, addFee: value ? Number(value) : undefined }));
     } else {
       setFormData((prev) => ({ ...prev, [field]: value }));
     }
@@ -331,8 +335,36 @@ const MemberProfileEdit = () => {
                      <SelectItem value="3">৩ শেয়ার</SelectItem>
                    </SelectContent>
                  </Select>
-                 <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
-               </div>
+                <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
+                </div>
+
+                {/* সদস্য অ্যাড ফি */}
+                <div className="space-y-2 pt-2 border-t border-border/30">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">সদস্য অ্যাড ফি</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="addFee" className="text-sm font-medium">ফি পরিমাণ (৳)</Label>
+                    <Input
+                      id="addFee"
+                      type="number"
+                      value={formData.addFee !== undefined && formData.addFee !== null ? String(formData.addFee) : ""}
+                      onChange={(e) => handleInputChange("addFee", e.target.value)}
+                      className="rounded-lg"
+                      placeholder="টাকার পরিমাণ"
+                      disabled={updateMutation.isPending}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="addFeeReceipt" className="text-sm font-medium">রিসিপ্ট নম্বর</Label>
+                    <Input
+                      id="addFeeReceipt"
+                      value={(formData.addFeeReceipt as string) || ""}
+                      onChange={(e) => handleInputChange("addFeeReceipt", e.target.value)}
+                      className="rounded-lg"
+                      placeholder="রিসিপ্ট নম্বর লিখুন"
+                      disabled={updateMutation.isPending}
+                    />
+                  </div>
+                </div>
             </TabsContent>
 
             {/* Nominee Info Tab */}

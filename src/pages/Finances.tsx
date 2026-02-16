@@ -278,7 +278,10 @@ const Finances = () => {
                     {/* Balance Card */}
                     <div className="mb-4 rounded-xl gradient-primary p-5 text-primary-foreground shadow-lg animate-fade-in">
                       <p className="text-sm opacity-80">মোট ব্যালেন্স</p>
-                      <p className="text-3xl font-bold">{formatTaka(f.totalBalance)}</p>
+                      {(() => {
+                        const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+                        return <p className="text-3xl font-bold">{formatTaka(f.totalBalance + totalAddFee)}</p>;
+                      })()}
                       <div className="mt-3 flex gap-4">
                         <div>
                           <p className="text-xs opacity-70">হাতে নগদ</p>
@@ -293,7 +296,10 @@ const Finances = () => {
 
                     {/* Stats */}
                     <div className="mb-5 grid grid-cols-2 gap-3">
-                      <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome)} variant="primary" />
+                      {(() => {
+                        const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+                        return <StatCard icon={TrendingUp} label="মোট আয়" value={formatTaka(f.totalIncome + totalAddFee)} variant="primary" />;
+                      })()}
                       <StatCard icon={TrendingDown} label="মোট ব্যয়" value={formatTaka(f.totalExpense)} variant="default" />
                       <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={formatTaka(f.totalInvestment || 0)} variant="accent" />
                       <StatCard icon={Receipt} label="মোট আদায়" value={formatTaka(f.totalReturn || 0)} variant="info" />
