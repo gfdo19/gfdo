@@ -16,6 +16,7 @@ import {
 } from "@/lib/googleSheets";
 import FileUpload from "@/components/FileUpload";
 import type { PaymentRequest } from "@/lib/types";
+import { getMonthlyRateForMonth } from "@/lib/duesCalculation";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
@@ -128,29 +129,32 @@ const PaymentRequests = () => {
     try {
       const finalMonthly = Number(editMonthly) || 0;
       const finalAnnual = Number(editAnnual) || 0;
-      const finalPerMonth = reviewRequest.monthCount > 0 ? Math.round(finalMonthly / reviewRequest.monthCount) : 0;
-      const finalGrandTotal = finalMonthly + finalAnnual;
+      const finalGrandTotal = (Number(editMonthly) || 0) + (Number(editAnnual) || 0);
 
-      // 1. Record monthly dues
+      // 1. Record monthly dues - use per-month rate from group settings, NOT split
       if (finalMonthly > 0 && reviewRequest.monthFrom && reviewRequest.monthTo) {
-        const group = groups.find(g => g.name === member?.group);
+        const memberGroupName = member?.role === "admin" ? (member?.memberGroup || member?.group?.split(",")[0]?.trim()) : member?.group;
+        const group = groups.find(g => g.name === memberGroupName) || groups.find(g => g.name === member?.group);
         if (group) {
           const startDate = new Date(group.startDate);
           const now = new Date();
+          const futureLimit = new Date(now.getFullYear() + 2, now.getMonth(), 1);
           const allMonths: string[] = [];
           let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-          while (current <= now) {
+          while (current <= futureLimit) {
             allMonths.push(`${BANGLA_MONTHS_FULL[current.getMonth()]} ${current.getFullYear()}`);
             current.setMonth(current.getMonth() + 1);
           }
           const fromIdx = allMonths.indexOf(reviewRequest.monthFrom);
           const toIdx = allMonths.indexOf(reviewRequest.monthTo);
+          const memberShares = member?.shares || 1;
           if (fromIdx >= 0 && toIdx >= 0) {
             for (let i = fromIdx; i <= toIdx; i++) {
+              const rateForMonth = getMonthlyRateForMonth(allMonths[i], group.monthlyRates) * memberShares;
               await addMonthlyDue({
                 memberId: reviewRequest.memberId,
                 month: allMonths[i],
-                amount: finalPerMonth,
+                amount: rateForMonth,
                 status: "paid",
                 paidDate: today,
                 receiver: receiverName,
@@ -160,6 +164,7 @@ const PaymentRequests = () => {
           }
         }
       }
+      const finalPerMonth = 0; // Not used for split anymore
 
       // 2. Record annual due
       if (finalAnnual > 0) {
