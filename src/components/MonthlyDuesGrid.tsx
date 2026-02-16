@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { CreditCard, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { MonthlyDue, Group } from "@/lib/types";
+import { getMonthlyRateForMonth } from "@/lib/duesCalculation";
 
 const BANGLA_MONTHS_SHORT = ["জান", "ফেব", "মার", "এপ্রি", "মে", "জুন", "জুল", "আগস", "সেপ", "অক্টো", "নভে", "ডিসে"];
 const BANGLA_MONTHS_FULL = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
@@ -11,10 +12,11 @@ interface MonthlyDuesGridProps {
   memberGroup: string;
   groups: Group[];
   isAdmin: boolean;
+  memberShares?: number;
   onCellTap?: (year: string, monthIndex: number, due?: MonthlyDue) => void;
 }
 
-const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, onCellTap }: MonthlyDuesGridProps) => {
+const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, memberShares = 1, onCellTap }: MonthlyDuesGridProps) => {
   // Find group start date
   const groupData = groups.find(g => g.name === memberGroup);
   const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
@@ -58,16 +60,26 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, onCellTap 
     return true;
   };
 
+  // Get the expected rate for a specific month based on group rates
+  const getExpectedRate = (year: number, monthIndex: number): number => {
+    if (!groupData?.monthlyRates || groupData.monthlyRates.length === 0) return 0;
+    const label = `${BANGLA_MONTHS_FULL[monthIndex]} ${year}`;
+    return getMonthlyRateForMonth(label, groupData.monthlyRates) * memberShares;
+  };
+
   const getStatusInfo = (year: number, monthIndex: number) => {
     if (!isMonthActive(year, monthIndex)) {
       return { status: "inactive", label: "—", bgClass: "bg-muted/30", textClass: "text-muted-foreground/30" };
     }
     const due = getDue(year, monthIndex);
+    const expectedRate = getExpectedRate(year, monthIndex);
     if (!due || due.status === "unpaid") {
       return { status: "unpaid", label: "✗", bgClass: "bg-destructive/15", textClass: "text-destructive font-bold" };
     }
     if (due.status === "paid") {
-      return { status: "paid", label: "✓", bgClass: "bg-success/15", textClass: "text-success font-bold" };
+      const amount = Number(due.amount || expectedRate || 0);
+      const amountStr = amount > 0 ? `৳${amount}` : "";
+      return { status: "paid", label: amountStr ? `${amountStr} ✓` : "✓", bgClass: "bg-success/15", textClass: "text-success font-bold" };
     }
     return { status: "pending", label: "⏳", bgClass: "bg-warning/15", textClass: "text-warning font-bold" };
   };
@@ -112,7 +124,7 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, onCellTap 
                     key={monthIndex}
                     disabled={!active || !isAdmin}
                     onClick={() => active && isAdmin && onCellTap?.(String(year), monthIndex, due)}
-                    className={`px-0.5 py-2.5 text-xs border-r border-border/30 last:border-r-0 transition-colors ${info.bgClass} ${info.textClass} ${
+                    className={`px-0.5 py-1.5 text-[9px] leading-tight border-r border-border/30 last:border-r-0 transition-colors ${info.bgClass} ${info.textClass} ${
                       active && isAdmin ? "cursor-pointer hover:opacity-80 active:scale-95" : "cursor-default"
                     }`}
                   >
