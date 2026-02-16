@@ -410,8 +410,21 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
          
          <div className="mb-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-              <p className="text-lg font-bold text-foreground">৳{summary?.grandTotal?.toLocaleString("bn-BD") ?? "—"}</p>
-              <p className="text-[10px] text-muted-foreground">মোট জমা</p>
+              <p className="text-lg font-bold text-foreground">৳{(() => {
+                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                const totalAnnualPaid = annualDues.reduce((sum, d) => {
+                  const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+                  if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+                  return sum + (d.amount || 0);
+                }, 0);
+                const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                  const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+                  if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+                  return sum + (d.amount || 0);
+                }, 0);
+                return (totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid).toLocaleString("bn-BD");
+              })()}</p>
+              <p className="text-[10px] text-muted-foreground">সর্বমোট জমা</p>
             </div>
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
                <p className="text-lg font-bold text-destructive">৳{(() => {
@@ -422,8 +435,28 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                  const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
                  const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
                  const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-                 const annualDue = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-                 const specialDue = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+                 // Annual: group rate × shares × expected years
+                 const annualRate = (userGroup?.annualDueAmount || 0) * memberShares;
+                 const sm = groupStartDate.getMonth();
+                 const sy = groupStartDate.getFullYear();
+                 const ffy = sm === 0 ? sy : sy + 1;
+                 const cy = new Date().getFullYear();
+                 const expYears = Math.max(0, cy - ffy + 1);
+                 const totalAnnualExpected = annualRate * expYears;
+                 const totalAnnualPaid = annualDues.reduce((sum, d) => {
+                   const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+                   if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+                   return sum + (d.amount || 0);
+                 }, 0);
+                 const annualDue = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+                 // Special: definitions × shares
+                 const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+                 const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                   const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+                   if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+                   return sum + (d.amount || 0);
+                 }, 0);
+                 const specialDue = Math.max(0, totalSpecialExpected - totalSpecialPaid);
                  return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
               })()}</p>
               <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
