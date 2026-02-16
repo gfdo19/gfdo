@@ -34,7 +34,7 @@ export interface SmsRule {
   name: string;
   enabled: boolean;
   trigger: "manual" | "scheduled" | "on_payment" | "on_due_reminder";
-  target: "all" | "due_members" | "paid_members" | "specific_group";
+  target: "all" | "due_members" | "paid_members" | "specific_group" | "administrators" | "admins";
   targetGroup?: string;
   template: string;
   scheduleDay?: number; // মাসের কত তারিখ
@@ -94,6 +94,7 @@ const SmsSettings = () => {
   const [config, setConfig] = useState<SmsConfig>(DEFAULT_CONFIG);
   const [showApiKey, setShowApiKey] = useState(false);
   const [editingRule, setEditingRule] = useState<SmsRule | null>(null);
+  const [isNewRule, setIsNewRule] = useState(false);
   const [showShortcodes, setShowShortcodes] = useState(false);
   const [testPhone, setTestPhone] = useState("");
   const [saving, setSaving] = useState(false);
@@ -154,17 +155,29 @@ const SmsSettings = () => {
       target: "all",
       template: "প্রিয় {name}, {orgName} থেকে জানানো যাচ্ছে...",
     };
+    setIsNewRule(true);
     setEditingRule(newRule);
   };
 
-  const saveRule = (rule: SmsRule) => {
+  const saveRule = async (rule: SmsRule) => {
     const exists = config.rules.find(r => r.id === rule.id);
+    let newConfig: SmsConfig;
     if (exists) {
-      setConfig(prev => ({ ...prev, rules: prev.rules.map(r => r.id === rule.id ? rule : r) }));
+      newConfig = { ...config, rules: config.rules.map(r => r.id === rule.id ? rule : r) };
     } else {
-      setConfig(prev => ({ ...prev, rules: [...prev.rules, rule] }));
+      newConfig = { ...config, rules: [...config.rules, rule] };
     }
+    setConfig(newConfig);
     setEditingRule(null);
+    setIsNewRule(false);
+    // Auto-save to backend
+    try {
+      await saveSmsSettings(newConfig);
+      queryClient.invalidateQueries({ queryKey: ["smsSettings"] });
+      toast.success(exists ? "রুল আপডেট হয়েছে!" : "নতুন রুল যোগ হয়েছে!");
+    } catch (err: any) {
+      toast.error(err.message || "সেভ করতে সমস্যা হয়েছে");
+    }
   };
 
   const deleteRule = (id: string) => {
@@ -194,6 +207,8 @@ const SmsSettings = () => {
 
   const targetLabels: Record<string, string> = {
     all: "সকল সদস্য",
+    administrators: "অ্যাডমিনিস্ট্রেটর",
+    admins: "অ্যাডমিন",
     due_members: "বকেয়া আছে এমন সদস্য",
     paid_members: "জমা দিয়েছে এমন সদস্য",
     specific_group: "নির্দিষ্ট দল",
@@ -402,7 +417,7 @@ const SmsSettings = () => {
                       onCheckedChange={() => toggleRule(rule.id)}
                     />
                     <button
-                      onClick={() => setEditingRule({ ...rule })}
+                      onClick={() => { setIsNewRule(false); setEditingRule({ ...rule }); }}
                       className="text-[10px] text-primary underline"
                     >
                       সম্পাদনা
@@ -425,7 +440,7 @@ const SmsSettings = () => {
           <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
             <div className="w-full max-w-lg bg-card rounded-t-2xl p-5 max-h-[85vh] overflow-y-auto animate-fade-in space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-foreground">রুল সম্পাদনা</h3>
+                <h3 className="text-base font-semibold text-foreground">{isNewRule ? "নতুন রুল তৈরি" : "রুল সম্পাদনা"}</h3>
                 <button
                   onClick={() => setEditingRule(null)}
                   className="text-sm text-muted-foreground"
@@ -504,6 +519,8 @@ const SmsSettings = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">সকল সদস্য</SelectItem>
+                      <SelectItem value="administrators">অ্যাডমিনিস্ট্রেটর</SelectItem>
+                      <SelectItem value="admins">অ্যাডমিন</SelectItem>
                       <SelectItem value="due_members">বকেয়া আছে এমন সদস্য</SelectItem>
                       <SelectItem value="paid_members">জমা দিয়েছে এমন সদস্য</SelectItem>
                       <SelectItem value="specific_group">নির্দিষ্ট দল</SelectItem>
@@ -593,16 +610,92 @@ const SmsSettings = () => {
         </Button>
 
         {/* Info */}
-        <div className="rounded-lg bg-info/10 border border-info/20 p-3 space-y-1.5">
+        <div className="rounded-lg bg-info/10 border border-info/20 p-3 space-y-2">
           <p className="text-[11px] font-bold text-info flex items-center gap-1.5">
             <Info className="h-3.5 w-3.5" /> এসএমএস সিস্টেম সম্পর্কে
           </p>
           <ul className="text-[10px] text-info/80 leading-relaxed space-y-1 list-disc list-inside">
-            <li>এসএমএস API হিসেবে যেকোনো বাংলাদেশী SMS গেটওয়ে (BulkSMSBD, Elitbuzz, Sms.net.bd ইত্যাদি) ব্যবহার করতে পারেন</li>
+            <li>এসএমএস API হিসেবে যেকোনো বাংলাদেশী SMS গেটওয়ে (smsinbd, BulkSMSBD, Elitbuzz, Sms.net.bd ইত্যাদি) ব্যবহার করতে পারেন</li>
             <li>শর্টকোড ব্যবহার করলে প্রতিটি সদস্যের জন্য আলাদা আলাদা তথ্য স্বয়ংক্রিয়ভাবে বসে যাবে</li>
-            <li>সময়সূচী অনুযায়ী এসএমএস পাঠাতে Google Apps Script এর Time-driven Trigger সেট করতে হবে</li>
             <li>টেস্ট এসএমএস পাঠিয়ে আগে যাচাই করুন API সঠিকভাবে কাজ করছে কিনা</li>
           </ul>
+        </div>
+
+        {/* GAS Trigger Setup Guide */}
+        <div className="rounded-lg bg-muted/30 border border-border/50 p-4 space-y-3">
+          <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-primary" /> Google Apps Script Time-driven Trigger সেটআপ
+          </p>
+          <p className="text-[10px] text-muted-foreground leading-relaxed">
+            সময়সূচী অনুযায়ী স্বয়ংক্রিয়ভাবে এসএমএস পাঠাতে হলে Google Apps Script এ একটি Time-driven Trigger সেট করতে হবে। নিচের ধাপগুলো অনুসরণ করুন:
+          </p>
+
+          <div className="space-y-2">
+            <div className="rounded-lg bg-card border border-border/50 p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-foreground">ধাপ ১: Apps Script Editor খুলুন</p>
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                আপনার Google Spreadsheet থেকে <strong>Extensions → Apps Script</strong> এ যান।
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-card border border-border/50 p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-foreground">ধাপ ২: Trigger পেজে যান</p>
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                বাম পাশে ⏰ (ঘড়ি) আইকনে ক্লিক করুন অথবা <strong>Edit → Current project's triggers</strong> মেনুতে যান। তারপর <strong>"+ Add Trigger"</strong> বাটনে ক্লিক করুন।
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-card border border-border/50 p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-foreground">ধাপ ৩: Trigger কনফিগারেশন</p>
+              <div className="text-[10px] text-muted-foreground leading-relaxed space-y-1.5">
+                <p>নিচের অপশনগুলো সেট করুন:</p>
+                <div className="bg-muted/50 rounded p-2 space-y-1 font-mono">
+                  <p>• <strong>Choose which function to run:</strong> <code>autoSendScheduledSms</code></p>
+                  <p>• <strong>Choose which deployment should run:</strong> <code>Head</code></p>
+                  <p>• <strong>Select event source:</strong> <code>Time-driven</code></p>
+                  <p>• <strong>Select type of time based trigger:</strong></p>
+                  <p className="pl-3">— <code>Day timer</code> = প্রতিদিন নির্দিষ্ট সময়ে চলবে</p>
+                  <p className="pl-3">— <code>Hour timer</code> = প্রতি X ঘণ্টা পর পর চলবে</p>
+                  <p className="pl-3">— <code>Minutes timer</code> = প্রতি X মিনিট পর চলবে (বেশি API কল হবে)</p>
+                  <p className="pl-3">— <code>Week timer</code> = সপ্তাহে নির্দিষ্ট দিনে চলবে</p>
+                  <p className="pl-3">— <code>Month timer</code> = মাসে নির্দিষ্ট দিনে চলবে</p>
+                  <p>• <strong>Select time of day (Day timer):</strong> <code>9am to 10am</code> (সকাল ৯-১০টা, আপনার পছন্দ অনুযায়ী)</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-card border border-border/50 p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-foreground">ধাপ ৪: Authorization দিন</p>
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                প্রথমবার Trigger সেট করলে Google পারমিশন চাইবে। <strong>"Review Permissions" → আপনার অ্যাকাউন্ট সিলেক্ট → "Advanced" → "Go to (project name)" → "Allow"</strong> ক্লিক করুন।
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-card border border-border/50 p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-foreground">ধাপ ৫: যাচাই করুন</p>
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                Trigger সেট হওয়ার পর <strong>"Executions"</strong> পেজে (▶ আইকন) গিয়ে দেখুন ফাংশনটি সফলভাবে রান হচ্ছে কিনা। ব্যর্থ হলে লাল রঙে এরর দেখাবে।
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-primary/5 border border-primary/20 p-2.5 space-y-1">
+            <p className="text-[10px] font-bold text-primary">💡 প্রস্তাবিত সেটিং:</p>
+            <p className="text-[10px] text-primary/80 leading-relaxed">
+              বকেয়া রিমাইন্ডারের জন্য <strong>Day timer</strong> ব্যবহার করুন এবং সময় <strong>9am to 10am</strong> সিলেক্ট করুন। 
+              এতে প্রতিদিন সকালে সিস্টেম চেক করবে আজকের তারিখে কোনো রুল ম্যাচ করে কিনা এবং ম্যাচ করলে এসএমএস পাঠাবে।
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-destructive/5 border border-destructive/20 p-2.5 space-y-1">
+            <p className="text-[10px] font-bold text-destructive">⚠️ গুরুত্বপূর্ণ:</p>
+            <ul className="text-[10px] text-destructive/80 leading-relaxed space-y-0.5 list-disc list-inside">
+              <li>Apps Script এ কোড পরিবর্তন করলে অবশ্যই <strong>নতুন Deployment</strong> করতে হবে</li>
+              <li>Trigger এর ফাংশন নাম অবশ্যই <code>autoSendScheduledSms</code> হতে হবে</li>
+              <li>প্রতি মাসে Google Apps Script এর ফ্রি কোটা: ৬ ঘণ্টা রানটাইম ও ১০০টি ইমেইল/দিন</li>
+              <li>SMS গেটওয়ের ব্যালেন্স ফুরিয়ে গেলে এসএমএস পাঠানো বন্ধ হয়ে যাবে</li>
+            </ul>
+          </div>
         </div>
       </div>
 
