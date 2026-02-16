@@ -438,7 +438,7 @@ const SmsSettings = () => {
         {/* Rule Editor Modal */}
         {editingRule && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
-            <div className="w-full max-w-lg bg-card rounded-t-2xl p-5 max-h-[85vh] overflow-y-auto animate-fade-in space-y-4">
+          <div className="w-full max-w-lg bg-card rounded-t-2xl p-5 pb-28 max-h-[85vh] overflow-y-auto animate-fade-in space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-semibold text-foreground">{isNewRule ? "নতুন রুল তৈরি" : "রুল সম্পাদনা"}</h3>
                 <button
