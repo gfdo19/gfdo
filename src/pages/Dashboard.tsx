@@ -3,7 +3,9 @@ import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCirc
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings } from "@/lib/googleSheets";
+import { formatBDShortDate } from "@/lib/dateUtils";
+import InvoiceDownload from "@/components/InvoiceDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
@@ -126,6 +128,18 @@ const Dashboard = () => {
     enabled: configured && !!user && !isAdminUser,
   });
 
+  const { data: memberPaymentRecords = [] } = useQuery({
+    queryKey: ["myPaymentRecords", user?.id],
+    queryFn: () => getPaymentRecords(user!.id),
+    enabled: configured && !!user && !isAdminUser,
+  });
+
+  const { data: memberSettings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    enabled: configured && !!user && !isAdminUser,
+  });
+
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications"],
     queryFn: getNotifications,
@@ -209,10 +223,36 @@ const Dashboard = () => {
   }).length;
 
   if (!isAdminUser) {
-    const totalPaid = summary?.grandTotal ?? 0;
-    const paidMonthlyCount = summary?.paidMonthly ?? 0;
-    const totalMonthlyCount = summary?.totalMonthly ?? 0;
-    const unpaidMonthly = totalMonthlyCount - paidMonthlyCount;
+    const memberShares = (user as any)?.shares || 1;
+    const userGroup = groups2.find(g => g.name === (user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group)));
+    const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+    
+    // Calculate totals from actual dues data
+    const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+    const totalAnnualPaid = annualDues.reduce((sum, d) => {
+      if (d.payments && d.payments.length > 0) {
+        const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+        return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+      }
+      return sum + (d.amount || 0);
+    }, 0);
+    const totalSpecialPaid = specialDues.reduce((sum, d) => {
+      if (d.payments && d.payments.length > 0) {
+        const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+        return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+      }
+      return sum + (d.amount || 0);
+    }, 0);
+    const grandTotalPaid = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
+    
+    // Calculate total dues remaining
+    const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
+    const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+    const annualDueRemaining = annualDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+    const specialDueRemaining = specialDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+    const grandTotalDue = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
+    
+    const samitiCode = localStorage.getItem("samiti_code") || "";
 
     return (
       <div className="min-h-screen bg-background pb-24">
@@ -258,23 +298,28 @@ const Dashboard = () => {
           {/* Summary Stats */}
           <div className="grid grid-cols-2 gap-3 mb-4 animate-fade-in">
             <div className="rounded-xl bg-success/10 border border-success/20 p-4 text-center">
-              <p className="text-2xl font-bold text-success">{formatTaka(totalPaid)}</p>
-              <p className="text-xs text-muted-foreground mt-1">মোট জমা</p>
+              <p className="text-2xl font-bold text-success">{formatTaka(grandTotalPaid)}</p>
+              <p className="text-xs text-muted-foreground mt-1">সর্বমোট জমা</p>
             </div>
             <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
-              <p className="text-2xl font-bold text-destructive">{(() => {
-                const memberShares = user?.shares || 1;
-                const userGroup = groups2.find(g => g.name === (user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group)));
-                const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
-                const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
-                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-                const annualDueRem = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-                const specialDueRem = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-                const totalDue = monthlyDueRemaining + annualDueRem + specialDueRem;
-                return totalDue > 0 ? formatTaka(totalDue) : "নেই";
-              })()}</p>
-              <p className="text-xs text-muted-foreground mt-1">মোট বকেয়া</p>
+              <p className="text-2xl font-bold text-destructive">{grandTotalDue > 0 ? formatTaka(grandTotalDue) : "নেই"}</p>
+              <p className="text-xs text-muted-foreground mt-1">সর্বমোট বকেয়া</p>
+            </div>
+          </div>
+
+          {/* Breakdown Stats */}
+          <div className="grid grid-cols-3 gap-2 mb-4 animate-fade-in">
+            <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+              <p className="text-sm font-bold text-foreground">{formatTaka(totalMonthlyPaid)}</p>
+              <p className="text-[9px] text-muted-foreground">মাসিক জমা</p>
+            </div>
+            <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+              <p className="text-sm font-bold text-foreground">{formatTaka(totalAnnualPaid)}</p>
+              <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
+            </div>
+            <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+              <p className="text-sm font-bold text-foreground">{formatTaka(totalSpecialPaid)}</p>
+              <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা</p>
             </div>
           </div>
 
@@ -296,6 +341,7 @@ const Dashboard = () => {
                groups={groups2}
               isAdmin={false}
               memberId={user?.id || ""}
+              memberShares={memberShares}
             />
           </div>
 
@@ -306,8 +352,67 @@ const Dashboard = () => {
               definitions={specialDefs}
               isAdmin={false}
               memberId={user?.id || ""}
+              memberShares={memberShares}
             />
           </div>
+
+          {/* Receipts / Invoice Download */}
+          {memberPaymentRecords.length > 0 && (
+            <div className="animate-fade-in mb-3">
+              <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+                <div className="p-3 border-b border-border/50">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-primary" />
+                    পেমেন্ট রেকর্ড ({memberPaymentRecords.length})
+                  </h3>
+                </div>
+                <div className="divide-y divide-border/30">
+                  {[...memberPaymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
+                    const specialAmounts = typeof pr.specialAmounts === "string" ? (() => { try { return JSON.parse(pr.specialAmounts); } catch { return {}; } })() : (pr.specialAmounts || {});
+                    return (
+                      <div key={pr.id} className="px-4 py-3">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground">রিসিপ্ট #{pr.receiptNumber || "—"}</p>
+                            <p className="text-[11px] text-muted-foreground">{formatBDShortDate(pr.paidDate)} • গ্রহীতা: {pr.receiver || "—"}</p>
+                          </div>
+                          <p className="text-sm font-bold text-success">৳{Number(pr.grandTotal || 0).toLocaleString("bn-BD")}</p>
+                        </div>
+                        <div className="space-y-1 rounded-lg bg-secondary/30 p-2.5">
+                          {Number(pr.monthlyAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">মাসিক: {pr.monthFrom} → {pr.monthTo} ({pr.monthCount} মাস)</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.monthlyAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Number(pr.annualAmount || 0) > 0 && (
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">বাৎসরিক এককালীন</span>
+                              <span className="font-medium text-foreground">৳{Number(pr.annualAmount).toLocaleString("bn-BD")}</span>
+                            </div>
+                          )}
+                          {Object.entries(specialAmounts).map(([title, amt]) => (
+                            <div key={title} className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">{title}</span>
+                              <span className="font-medium text-foreground">৳{Number(amt || 0).toLocaleString("bn-BD")}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-2">
+                          <InvoiceDownload
+                            record={pr}
+                            orgName={memberSettings?.orgName || ""}
+                            samitiCode={samitiCode}
+                            memberName={user?.name}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Group Info */}
           <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in mb-3">
