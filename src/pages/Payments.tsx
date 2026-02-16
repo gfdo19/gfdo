@@ -156,9 +156,11 @@ const Payments = () => {
   function generateMonthsFromGroup(group: typeof groups[0]): MonthOption[] {
     const startDate = new Date(group.startDate);
     const now = new Date();
+    // Allow advance payments up to 2 years in the future
+    const futureLimit = new Date(now.getFullYear() + 2, now.getMonth(), 1);
     const options: MonthOption[] = [];
     let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-    while (current <= now) {
+    while (current <= futureLimit) {
       const y = current.getFullYear();
       const m = current.getMonth();
       options.push({
