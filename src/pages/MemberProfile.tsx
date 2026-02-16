@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions, getPaymentRecords } from "@/lib/googleSheets";
-import { isAdmin, getAuth } from "@/lib/auth";
+import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue } from "@/lib/types";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
@@ -69,6 +69,7 @@ const MemberProfile = () => {
   const queryClient = useQueryClient();
   const configured = isConfigured();
   const admin = isAdmin();
+  const administrator = isAdministrator();
   const currentUser = getAuth();
   const [editing, setEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<"info" | "dues" | "receipts">("info");
@@ -408,6 +409,10 @@ const MemberProfile = () => {
                   { label: "দল/গ্রুপ", value: member.group || "—" },
                   { label: "যোগদান তারিখ", value: member.joinDate || "—" },
                   { label: "ইউজারনেম", value: member.username || "—" },
+                  ...(administrator ? [
+                    { label: "সদস্য অ্যাড ফি", value: member.addFee ? `৳${Number(member.addFee).toLocaleString("bn-BD")}` : "—" },
+                    { label: "রিসিপ্ট নম্বর (অ্যাড ফি)", value: member.addFeeReceipt || "—" },
+                  ] : []),
                 ].map((item) => (
                   <div key={item.label} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2">
                     <span className="text-xs text-muted-foreground">{item.label}</span>

@@ -39,6 +39,7 @@ const emptyForm = {
   username: "", password: "", role: "member" as UserRole,
   assignedAdmin: "", designation: "সাধারণ সদস্য", shares: "1",
   nomineeName: "", nomineePhone: "", nomineeNid: "", nomineeRelationship: "",
+  addFee: "", addFeeReceipt: "",
 };
 
 const roleLabels: Record<UserRole, string> = {
@@ -178,6 +179,8 @@ const Members = () => {
       joinDate: new Date().toISOString().split("T")[0],
       active: true,
       agreementPaper: "",
+      addFee: form.addFee ? Number(form.addFee) : undefined,
+      addFeeReceipt: form.addFeeReceipt || undefined,
     });
   };
 
@@ -343,6 +346,21 @@ const Members = () => {
                             <Label>সম্পর্ক</Label>
                             <Input placeholder="যেমন: স্ত্রী, ভাই" value={form.nomineeRelationship} onChange={(e) => updateForm("nomineeRelationship", e.target.value)} />
                           </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Member Add Fee */}
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">সদস্য অ্যাড ফি</p>
+                      <div className="space-y-2.5 rounded-lg border border-border/50 p-3">
+                        <div className="space-y-1">
+                          <Label>ফি পরিমাণ (৳)</Label>
+                          <Input type="number" placeholder="টাকার পরিমাণ" value={form.addFee} onChange={(e) => updateForm("addFee", e.target.value)} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label>রিসিপ্ট নম্বর</Label>
+                          <Input placeholder="রিসিপ্ট নম্বর লিখুন" value={form.addFeeReceipt} onChange={(e) => updateForm("addFeeReceipt", e.target.value)} />
                         </div>
                       </div>
                     </div>

@@ -47,6 +47,8 @@ export interface Member {
   joinDate: string;
   active: boolean;
   agreementPaper: string;
+  addFee?: number;
+  addFeeReceipt?: string;
 }
 
 export interface MonthlyDue {
