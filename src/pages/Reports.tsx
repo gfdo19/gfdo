@@ -1,0 +1,179 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  FileText, Download, Loader2, ArrowLeft, Landmark, Wallet,
+  Users, TrendingDown, HandCoins, BarChart3, User
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getAuth, isAdmin, isAdministrator } from "@/lib/auth";
+import {
+  isConfigured, getFinanceSummary, getPaymentRecords, getBankTransactions,
+  getExpenses, getInvestments, getMembers, getMemberSummary, getSettings
+} from "@/lib/googleSheets";
+import {
+  generateFinanceSummaryHTML, generateReceiptListHTML, generateBankStatementHTML,
+  generateExpenseListHTML, generateInvestmentListHTML, generateMemberListHTML,
+  generateMemberSummaryHTML, printHTML
+} from "@/lib/invoiceGenerator";
+import BottomNav from "@/components/BottomNav";
+import PageHeader from "@/components/PageHeader";
+
+interface ReportOption {
+  id: string;
+  label: string;
+  description: string;
+  icon: React.ElementType;
+  roles: ("administrator" | "admin" | "member")[];
+}
+
+const reportOptions: ReportOption[] = [
+  { id: "finance", label: "সমিতির মোট হিসাব", description: "আয়, ব্যয়, ব্যালেন্স, ইনভেস্টমেন্ট সামারি", icon: BarChart3, roles: ["administrator"] },
+  { id: "receipts", label: "রিসিপ্ট তালিকা", description: "রিসিপ্ট নম্বর অনুযায়ী সব জমার তালিকা", icon: FileText, roles: ["administrator", "admin"] },
+  { id: "bank", label: "ব্যাংক স্টেটমেন্ট", description: "সব ব্যাংক লেনদেনের তালিকা", icon: Landmark, roles: ["administrator"] },
+  { id: "expenses", label: "খরচের তালিকা", description: "সব খরচের বিবরণ ও পরিমাণ", icon: TrendingDown, roles: ["administrator", "admin"] },
+  { id: "investments", label: "বিনিয়োগ তালিকা", description: "সব বিনিয়োগের বিবরণ ও আদায়", icon: HandCoins, roles: ["administrator"] },
+  { id: "members", label: "সদস্যদের তালিকা", description: "সব সদস্যের নাম, কোড, ফোন, দল", icon: Users, roles: ["administrator", "admin"] },
+  { id: "my-summary", label: "আমার পেমেন্ট সামারি", description: "নিজের জমা ও বকেয়ার সামারি", icon: User, roles: ["administrator", "admin", "member"] },
+];
+
+const Reports = () => {
+  const navigate = useNavigate();
+  const user = getAuth();
+  const isAdminUser = isAdmin();
+  const isAdministratorUser = isAdministrator();
+  const configured = isConfigured();
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+
+  const userRole: "administrator" | "admin" | "member" = isAdministratorUser ? "administrator" : isAdminUser ? "admin" : "member";
+
+  const availableReports = reportOptions.filter(r => r.roles.includes(userRole));
+
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: getSettings, enabled: configured });
+  const samitiCode = localStorage.getItem("samiti_code") || "";
+  const orgName = settings?.orgName || "";
+
+  const handleDownload = async (reportId: string) => {
+    if (!configured || !user) return;
+    setLoadingId(reportId);
+
+    try {
+      let html = "";
+
+      switch (reportId) {
+        case "finance": {
+          const data = await getFinanceSummary();
+          html = generateFinanceSummaryHTML(data, orgName, samitiCode);
+          break;
+        }
+        case "receipts": {
+          let records = await getPaymentRecords();
+          // Admin: filter to own collections only
+          if (userRole === "admin") {
+            records = records.filter(r => r.receiver === user.name);
+          }
+          html = generateReceiptListHTML(records, orgName, samitiCode);
+          break;
+        }
+        case "bank": {
+          const txns = await getBankTransactions();
+          html = generateBankStatementHTML(txns, orgName, samitiCode);
+          break;
+        }
+        case "expenses": {
+          let expenses = await getExpenses();
+          if (userRole === "admin") {
+            expenses = expenses.filter(e => e.approvedBy === user.name);
+          }
+          html = generateExpenseListHTML(expenses, orgName, samitiCode);
+          break;
+        }
+        case "investments": {
+          const investments = await getInvestments();
+          html = generateInvestmentListHTML(investments, orgName, samitiCode);
+          break;
+        }
+        case "members": {
+          let members = await getMembers();
+          if (userRole === "admin") {
+            members = members.filter(m => m.assignedAdmin === user.id);
+          }
+          html = generateMemberListHTML(members, orgName, samitiCode);
+          break;
+        }
+        case "my-summary": {
+          const [records, summary] = await Promise.all([
+            getPaymentRecords(user.id),
+            getMemberSummary(user.id),
+          ]);
+          html = generateMemberSummaryHTML(user, records, summary, orgName, samitiCode);
+          break;
+        }
+      }
+
+      if (html) printHTML(html);
+    } catch (err) {
+      console.error("Report generation failed:", err);
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background pb-20">
+      <PageHeader title="রিপোর্ট ডাউনলোড" />
+
+      <div className="px-4 py-3">
+        <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="mb-3 -ml-2 text-muted-foreground">
+          <ArrowLeft className="h-4 w-4 mr-1" /> ফিরে যান
+        </Button>
+
+        <p className="text-xs text-muted-foreground mb-4">
+          আপনার প্রয়োজনীয় রিপোর্ট সিলেক্ট করুন। ডাউনলোড বাটনে ক্লিক করলে PDF হিসেবে সেভ করতে পারবেন।
+        </p>
+
+        <div className="space-y-3">
+          {availableReports.map((report) => {
+            const Icon = report.icon;
+            const isLoading = loadingId === report.id;
+            return (
+              <div
+                key={report.id}
+                className="flex items-center justify-between rounded-xl bg-card border border-border/50 shadow-sm p-4"
+              >
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className="flex-shrink-0 rounded-lg bg-primary/10 p-2.5">
+                    <Icon className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{report.label}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">{report.description}</p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleDownload(report.id)}
+                  disabled={isLoading || !configured}
+                  className="flex-shrink-0 ml-2"
+                >
+                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+
+        {!configured && (
+          <p className="text-xs text-destructive text-center mt-6">
+            সমিতি কনফিগার করা হয়নি। প্রথমে লগইন করুন।
+          </p>
+        )}
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+};
+
+export default Reports;
