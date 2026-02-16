@@ -2,22 +2,37 @@ import type { PaymentRecord, Member, Expense, Investment } from "./types";
 
 // --- CSS ---
 const baseCss = `
+  @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap');
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; color: #1a1a1a; font-size: 12px; }
-  .header { text-align: center; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 14px; }
-  .header h1 { font-size: 18px; color: #2563eb; margin-bottom: 2px; }
+  body { font-family: 'Hind Siliguri', sans-serif; padding: 20px; color: #1a1a1a; font-size: 12px; }
+  .header { text-align: center; border-bottom: 2px solid #047857; padding-bottom: 10px; margin-bottom: 14px; }
+  .header h1 { font-size: 18px; color: #047857; margin-bottom: 2px; }
   .header p { font-size: 11px; color: #666; }
   .sub-header { font-size: 14px; font-weight: 600; color: #1e40af; margin: 12px 0 6px; }
   table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
-  th { background: #2563eb; color: white; text-align: left; padding: 5px 8px; font-size: 10px; white-space: nowrap; }
+  th { background: #047857; color: white; text-align: left; padding: 5px 8px; font-size: 10px; white-space: nowrap; }
   td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
   tr:nth-child(even) { background: #f8fafc; }
-  .total-row td { font-weight: 700; border-top: 2px solid #2563eb; background: #eff6ff; }
+  .total-row td { font-weight: 700; border-top: 2px solid #047857; background: #ecfdf5; }
   .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   .summary-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; }
   .summary-card label { font-size: 10px; color: #64748b; display: block; }
   .summary-card .val { font-size: 16px; font-weight: 700; color: #1e293b; }
   .footer { text-align: center; margin-top: 16px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 9px; color: #94a3b8; }
+
+  /* Box-style section cards */
+  .section-box { border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+  .section-box .section-title { padding: 10px 14px; font-size: 14px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; }
+  .section-box .section-title.income { background: linear-gradient(135deg, #047857, #059669); }
+  .section-box .section-title.expense { background: linear-gradient(135deg, #dc2626, #ef4444); }
+  .section-box .section-title.summary { background: linear-gradient(135deg, #1e40af, #3b82f6); }
+  .section-box table { margin: 0; }
+  .section-box th { background: #f1f5f9; color: #334155; }
+  .section-box .total-row td { border-top: 2px solid #cbd5e1; }
+  .section-box.income-box .total-row td { background: #ecfdf5; color: #047857; }
+  .section-box.expense-box .total-row td { background: #fef2f2; color: #dc2626; }
+  .section-box.summary-box .total-row td { background: #eff6ff; color: #1e40af; }
+  .highlight-row td { background: #fefce8; font-weight: 600; }
   @media print { body { padding: 12px; } @page { size: A4; margin: 12mm; } }
 `;
 
@@ -46,41 +61,47 @@ export function generateFinanceSummaryHTML(
   const balance = totalIncome - totalExpense;
 
   const body = `
-    <p class="sub-header">📥 আয়ের উৎস</p>
-    <table>
-      <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
-      <tbody>
-        <tr><td>মাসিক চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.monthlyIncome)}</td></tr>
-        <tr><td>বাৎসরিক এককালীন চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.annualIncome)}</td></tr>
-        <tr><td>বিশেষ চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.specialIncome)}</td></tr>
-        <tr><td>বিনিয়োগ থেকে লাভ</td><td style="text-align:right">${fmt(data.investmentProfit)}</td></tr>
-        <tr><td>সদস্য অ্যাড ফি</td><td style="text-align:right">${fmt(data.addFeeIncome)}</td></tr>
-        <tr class="total-row"><td><b>সর্বমোট আয়</b></td><td style="text-align:right"><b>${fmt(totalIncome)}</b></td></tr>
-      </tbody>
-    </table>
+    <div class="section-box income-box">
+      <div class="section-title income">📥 আয়ের উৎস</div>
+      <table>
+        <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+        <tbody>
+          <tr><td>মাসিক চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.monthlyIncome)}</td></tr>
+          <tr><td>বাৎসরিক এককালীন চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.annualIncome)}</td></tr>
+          <tr><td>বিশেষ চাঁদা থেকে আয়</td><td style="text-align:right">${fmt(data.specialIncome)}</td></tr>
+          <tr><td>বিনিয়োগ থেকে লাভ</td><td style="text-align:right">${fmt(data.investmentProfit)}</td></tr>
+          <tr><td>সদস্য অ্যাড ফি</td><td style="text-align:right">${fmt(data.addFeeIncome)}</td></tr>
+          <tr class="total-row"><td><b>সর্বমোট আয়</b></td><td style="text-align:right"><b>${fmt(totalIncome)}</b></td></tr>
+        </tbody>
+      </table>
+    </div>
 
-    <p class="sub-header">📤 ব্যয়ের খাত</p>
-    <table>
-      <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
-      <tbody>
-        <tr><td>মোট খরচ (Expenses)</td><td style="text-align:right">${fmt(data.totalExpenseAmount)}</td></tr>
-        <tr><td>বিনিয়োগে ক্ষতি (Investment Loss)</td><td style="text-align:right">${fmt(data.investmentLoss)}</td></tr>
-        <tr><td>চলমান বিনিয়োগে আটকে থাকা অর্থ</td><td style="text-align:right">${fmt(data.activeInvestmentOutstanding)}</td></tr>
-        <tr class="total-row"><td><b>সর্বমোট ব্যয়/বরাদ্দ</b></td><td style="text-align:right"><b>${fmt(totalExpense)}</b></td></tr>
-      </tbody>
-    </table>
+    <div class="section-box expense-box">
+      <div class="section-title expense">📤 ব্যয়ের খাত</div>
+      <table>
+        <thead><tr><th>খাত</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+        <tbody>
+          <tr><td>মোট খরচ (Expenses)</td><td style="text-align:right">${fmt(data.totalExpenseAmount)}</td></tr>
+          <tr><td>বিনিয়োগে ক্ষতি (Investment Loss)</td><td style="text-align:right">${fmt(data.investmentLoss)}</td></tr>
+          <tr><td>চলমান বিনিয়োগে আটকে থাকা অর্থ</td><td style="text-align:right">${fmt(data.activeInvestmentOutstanding)}</td></tr>
+          <tr class="total-row"><td><b>সর্বমোট ব্যয়/বরাদ্দ</b></td><td style="text-align:right"><b>${fmt(totalExpense)}</b></td></tr>
+        </tbody>
+      </table>
+    </div>
 
-    <p class="sub-header">📊 মোট হিসাব</p>
-    <table>
-      <thead><tr><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th></tr></thead>
-      <tbody>
-        <tr><td>সর্বমোট আয়</td><td style="text-align:right">${fmt(totalIncome)}</td></tr>
-        <tr><td>সর্বমোট ব্যয়/বরাদ্দ</td><td style="text-align:right">${fmt(totalExpense)}</td></tr>
-        <tr class="total-row"><td><b>অবশিষ্ট ব্যালেন্স</b></td><td style="text-align:right"><b>${fmt(balance)}</b></td></tr>
-        <tr><td>ব্যাংকে আছে</td><td style="text-align:right">${fmt(data.bankBalance)}</td></tr>
-        <tr><td>অ্যাডমিনদের হাতে আছে</td><td style="text-align:right">${fmt(data.cashInHand)}</td></tr>
-      </tbody>
-    </table>`;
+    <div class="section-box summary-box">
+      <div class="section-title summary">📊 মোট হিসাব</div>
+      <table>
+        <thead><tr><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+        <tbody>
+          <tr><td>সর্বমোট আয়</td><td style="text-align:right">${fmt(totalIncome)}</td></tr>
+          <tr><td>সর্বমোট ব্যয়/বরাদ্দ</td><td style="text-align:right">${fmt(totalExpense)}</td></tr>
+          <tr class="total-row highlight-row"><td><b>অবশিষ্ট ব্যালেন্স</b></td><td style="text-align:right"><b>${fmt(balance)}</b></td></tr>
+          <tr><td>ব্যাংকে আছে</td><td style="text-align:right">${fmt(data.bankBalance)}</td></tr>
+          <tr><td>অ্যাডমিনদের হাতে আছে</td><td style="text-align:right">${fmt(data.cashInHand)}</td></tr>
+        </tbody>
+      </table>
+    </div>`;
   return wrap("সমিতির মোট হিসাব", orgName, samitiCode, body);
 }
 
