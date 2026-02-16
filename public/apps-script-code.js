@@ -32,7 +32,7 @@ function initSheets() {
     "dateOfBirth", "group", "assignedAdmin", "designation",
     "nomineeName", "nomineePhone", "nomineeNid", "nomineeNidUrl", "nomineeRelationship",
     "username", "password", "role", "avatar", "joinDate", "active", "agreementPaper",
-    "memberGroup", "shares"
+    "memberGroup", "shares", "addFee", "addFeeReceipt"
   ]);
   
   // groups শিট
@@ -103,7 +103,7 @@ function initSheets() {
   migrateAddMissingColumns("special_dues", ["totalAmount", "payments"]);
   migrateAddMissingColumns("bank_transactions", ["adminId"]);
   migrateAddMissingColumns("groups", ["monthlyRates"]);
-  migrateAddMissingColumns("members", ["designation", "nomineeNidUrl", "memberGroup", "shares"]);
+  migrateAddMissingColumns("members", ["designation", "nomineeNidUrl", "memberGroup", "shares", "addFee", "addFeeReceipt"]);
   migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments", "adminId"]);
   
   // JSON payments কে কলামে মাইগ্রেট
