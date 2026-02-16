@@ -52,6 +52,7 @@ const PaymentRequestForm = () => {
   });
 
    const userGroup = groups.find(g => g.name === user?.group);
+   const memberShares = user?.shares || 1;
    const assignedAdminId = user?.assignedAdmin || user?.id;
 
   // Generate month options from group start date
@@ -103,8 +104,8 @@ const PaymentRequestForm = () => {
       const mo = monthOptions[i];
       total += getMonthlyRateForMonth(mo.label, rates);
     }
-    return total;
-  }, [monthFrom, monthTo, selectedMonthCount, monthOptions, userGroup]);
+    return total * memberShares;
+  }, [monthFrom, monthTo, selectedMonthCount, monthOptions, userGroup, memberShares]);
 
   const totalAmount = calculatedMonthlyAmount + (Number(annualAmount) || 0);
 
@@ -240,7 +241,7 @@ const PaymentRequestForm = () => {
             </h4>
             <Input
               type="number"
-              placeholder={userGroup?.annualDueAmount ? `৳${userGroup.annualDueAmount}` : "টাকার পরিমাণ"}
+              placeholder={userGroup?.annualDueAmount ? `৳${(userGroup.annualDueAmount * memberShares).toLocaleString("bn-BD")}` : "টাকার পরিমাণ"}
               value={annualAmount}
               onChange={(e) => setAnnualAmount(e.target.value)}
               className="h-9"
