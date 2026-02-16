@@ -316,10 +316,19 @@ const Payments = () => {
     }
   }, [autoCalculatedAmount, monthFrom, monthTo]);
 
-  const perMonthAmount = useMemo(() => {
-    if (!monthlyAmount || selectedMonthCount === 0) return 0;
-    return Math.round(Number(monthlyAmount) / selectedMonthCount);
-  }, [monthlyAmount, selectedMonthCount]);
+  // Get the per-month rate for each month based on group rates (NOT dividing total equally)
+  const getPerMonthRate = (monthLabel: string): number => {
+    const member = members.find(m => m.id === selectedMemberId);
+    if (!member) return 0;
+    const shares = member.shares || 1;
+    const memberGroupName = member.memberGroup || member.group;
+    const group = groups.find(g => g.name === memberGroupName) || groups.find(g => g.name === memberGroupName?.split(",")[0]?.trim());
+    if (group?.monthlyRates && group.monthlyRates.length > 0) {
+      return getMonthlyRateForMonth(monthLabel, group.monthlyRates) * shares;
+    }
+    const rate = settings?.monthlyAmount ? Number(settings.monthlyAmount) : 0;
+    return rate * shares;
+  };
 
   const resetForm = () => {
     setSelectedMemberId("");
@@ -363,16 +372,17 @@ const Payments = () => {
     const member = members.find(m => m.id === selectedMemberId);
 
     try {
-      // 1. Monthly dues - distribute amount across months
+      // 1. Monthly dues - each month gets its defined rate from the group
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
         for (let i = fromIdx; i <= toIdx; i++) {
           const mo = monthOptions[i];
+          const monthRate = getPerMonthRate(mo.label);
           await addMonthlyDue({
             memberId: selectedMemberId,
             month: mo.label,
-            amount: perMonthAmount,
+            amount: monthRate,
             status: "paid",
             paidDate: today,
             receiver: receiverName,
@@ -467,7 +477,7 @@ const Payments = () => {
         monthTo: monthTo || "",
         monthCount: selectedMonthCount,
         monthlyAmount: totalMonthlyVal,
-        perMonthAmount: perMonthAmount,
+        perMonthAmount: 0, // Each month uses its defined rate
         annualAmount: totalAnnualVal,
         specialAmounts: specialAmountsForRecord,
         grandTotal: totalMonthlyVal + totalAnnualVal + totalSpecialVal,
@@ -648,7 +658,7 @@ const Payments = () => {
                         </div>
                         {selectedMonthCount > 0 && monthlyAmount && (
                           <p className="text-[11px] text-muted-foreground bg-primary/5 rounded px-2 py-1">
-                            {selectedMonthCount}টি মাস × ৳{perMonthAmount} = ৳{Number(monthlyAmount)}
+                            {selectedMonthCount}টি মাস = ৳{Number(monthlyAmount).toLocaleString("bn-BD")} (প্রতি মাসে সেকশন রেট অনুযায়ী)
                           </p>
                         )}
                       </div>

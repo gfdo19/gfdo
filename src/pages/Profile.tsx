@@ -500,12 +500,13 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
         {activeTab === "monthly" && (
           <div className="space-y-4 animate-fade-in">
            {(user.memberGroup || user.group) && groups.length > 0 && (
-               <MonthlyDuesGrid
-                 monthlyDues={monthlyDues}
-                 memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group)}
-                 groups={groups}
-                isAdmin={false}
-              />
+                <MonthlyDuesGrid
+                  monthlyDues={monthlyDues}
+                  memberGroup={user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group)}
+                  groups={groups}
+                 isAdmin={false}
+                 memberShares={user.shares || 1}
+               />
             )}
           </div>
         )}

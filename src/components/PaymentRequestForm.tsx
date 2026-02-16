@@ -146,7 +146,7 @@ const PaymentRequestForm = () => {
          monthTo: monthTo || "",
          monthCount: selectedMonthCount,
          monthlyAmount: calculatedMonthlyAmount,
-         perMonthAmount: selectedMonthCount > 0 ? Math.round(calculatedMonthlyAmount / selectedMonthCount) : 0,
+         perMonthAmount: 0, // Each month uses its defined rate, not a flat division
          annualAmount: Number(annualAmount) || 0,
          grandTotal: totalAmount,
          paymentMethod: paymentMethod as PaymentMethod,

@@ -361,6 +361,7 @@ const Dashboard = () => {
                memberGroup={user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group) || ""}
                groups={groups2}
               isAdmin={false}
+              memberShares={user?.shares || 1}
             />
           </div>
 

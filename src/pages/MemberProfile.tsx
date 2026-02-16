@@ -459,6 +459,7 @@ const MemberProfile = () => {
                memberGroup={member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group)}
               groups={groups}
               isAdmin={admin}
+              memberShares={member.shares || 1}
               onCellTap={(year, monthIndex, due) => {
                 const banglaMonthsFull = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
                 setDueEditCell({ year, month: banglaMonthsFull[monthIndex], dueId: due?.id });
