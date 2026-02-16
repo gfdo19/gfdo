@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, CheckCircle2, XCircle, Wifi } from "lucide-react";
 import { login, isConfigured, setScriptUrl, getScriptUrl, lookupSamiti, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +24,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showCodeField, setShowCodeField] = useState(true);
+  const [urlStatus, setUrlStatus] = useState<"idle" | "checking" | "ok" | "error">("idle");
 
   useEffect(() => {
     const savedCode = localStorage.getItem(SAMITI_CODE_KEY);
@@ -37,6 +38,61 @@ const Login = () => {
     localStorage.removeItem(SAMITI_CODE_KEY);
     setSamitiCode("");
     setShowCodeField(true);
+    setUrlStatus("idle");
+  };
+
+  const handleTestUrl = async () => {
+    if (!samitiCode) {
+      toast({ title: "ত্রুটি", description: "প্রথমে সমিতি কোড দিন", variant: "destructive" });
+      return;
+    }
+    if (samitiCode.toUpperCase() === "NEW") return;
+
+    setUrlStatus("checking");
+    try {
+      let scriptUrl = getScriptUrl();
+      if (!scriptUrl) {
+        const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
+        scriptUrl = localRegistry[samitiCode.toUpperCase()];
+      }
+      if (!scriptUrl && getRegistryUrl()) {
+        try {
+          const data = await lookupSamiti(samitiCode.toUpperCase());
+          if (data?.script_url) scriptUrl = data.script_url;
+        } catch {}
+      }
+
+      if (!scriptUrl) {
+        setUrlStatus("error");
+        toast({ title: "URL পাওয়া যায়নি", description: "এই সমিতি কোডের জন্য কোনো স্ক্রিপ্ট URL নেই।", variant: "destructive" });
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "ping" }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (res.ok) {
+        setUrlStatus("ok");
+        toast({ title: "সংযোগ সফল ✅", description: "স্ক্রিপ্ট সার্ভার সচল আছে।" });
+      } else {
+        setUrlStatus("error");
+        toast({ title: "সংযোগ ব্যর্থ", description: `সার্ভার স্ট্যাটাস: ${res.status}`, variant: "destructive" });
+      }
+    } catch (err) {
+      setUrlStatus("error");
+      toast({
+        title: "সংযোগ ব্যর্থ ❌",
+        description: "স্ক্রিপ্ট সার্ভারে পৌঁছানো যাচ্ছে না। URL পুরনো হতে পারে বা স্ক্রিপ্ট বন্ধ আছে। Google Apps Script রি-ডিপ্লয় করুন।",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -137,7 +193,25 @@ const Login = () => {
                     className="h-11 font-mono uppercase"
                     disabled={loading}
                   />
-                </div>
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     onClick={handleTestUrl}
+                     disabled={urlStatus === "checking" || !samitiCode}
+                     className="mt-1 w-full text-xs"
+                   >
+                     {urlStatus === "checking" ? (
+                       <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> পরীক্ষা করা হচ্ছে...</>
+                     ) : urlStatus === "ok" ? (
+                       <><CheckCircle2 className="h-3 w-3 mr-1 text-primary" /> সংযোগ সফল</>
+                     ) : urlStatus === "error" ? (
+                       <><XCircle className="h-3 w-3 mr-1 text-destructive" /> সংযোগ ব্যর্থ — আবার চেষ্টা করুন</>
+                     ) : (
+                       <><Wifi className="h-3 w-3 mr-1" /> স্ক্রিপ্ট সংযোগ পরীক্ষা</>
+                     )}
+                   </Button>
+                 </div>
               ) : (
                 <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2">
                   <div>
