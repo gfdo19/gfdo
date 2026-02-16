@@ -243,6 +243,9 @@ const Dashboard = () => {
                   <Badge className="text-[10px]">
                     {(user as any)?.designation && (user as any).designation !== "সাধারণ সদস্য" ? (user as any).designation : (user?.group || "—")}
                   </Badge>
+                  {((user as any)?.shares || 1) > 1 && (
+                    <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{(user as any).shares} শেয়ার</Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">
                   <Phone className="h-3 w-3" />

@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff, FileText, Image } from "lucide-react";
+import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff, FileText, Image, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
-import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember } from "@/lib/googleSheets";
+import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember, getSettings } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
@@ -18,6 +18,7 @@ import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
 import PaymentRequestForm from "@/components/PaymentRequestForm";
+import InvoiceDownload from "@/components/InvoiceDownload";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -309,6 +310,14 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
     enabled: configured,
   });
 
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    enabled: configured,
+  });
+
+  const samitiCode = localStorage.getItem("samiti_code") || "";
+
   const { data: adminPaymentRecords = [] } = useQuery({
     queryKey: ["adminPaymentRecords", user?.id],
     queryFn: async () => {
@@ -367,6 +376,9 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                 <Badge className="text-[10px]">
                   {user.designation && user.designation !== "সাধারণ সদস্য" ? user.designation : (user.role === "admin" ? "অ্যাডমিন" : "সদস্য")}
                 </Badge>
+                {(user.shares || 1) > 1 && (
+                  <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{user.shares} শেয়ার</Badge>
+                )}
                 <span className="text-xs text-primary font-medium">{user.memberGroup || (user.group?.includes(",") ? user.group.split(",")[0].trim() : user.group)}</span>
               </div>
             </div>
@@ -511,14 +523,22 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                             </div>
                           ))}
                         </div>
-                        {pr.receiptUrl && (
-                          <button
-                            onClick={() => handleImageView(pr.receiptUrl, `রিসিপ্ট #${pr.receiptNumber || "—"}`)}
-                            className="mt-2 text-[11px] text-primary hover:underline flex items-center gap-1"
-                          >
-                            <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
-                          </button>
-                        )}
+                        <div className="mt-2 flex items-center gap-3">
+                          {pr.receiptUrl && (
+                            <button
+                              onClick={() => handleImageView(pr.receiptUrl, `রিসিপ্ট #${pr.receiptNumber || "—"}`)}
+                              className="text-[11px] text-primary hover:underline flex items-center gap-1"
+                            >
+                              <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
+                            </button>
+                          )}
+                          <InvoiceDownload
+                            record={pr}
+                            orgName={settings?.orgName || ""}
+                            samitiCode={samitiCode}
+                            memberName={user?.name}
+                          />
+                        </div>
                       </div>
                     );
                   })}
