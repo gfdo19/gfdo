@@ -140,13 +140,23 @@ const Payments = () => {
     if (!selectedMemberId) return [];
     const member = members.find(m => m.id === selectedMemberId);
     if (!member) return [];
-    const group = groups.find(g => g.name === member.group);
-    if (!group) return [];
+    // For members with role admin, their own group may be in memberGroup
+    const memberGroupName = member.memberGroup || member.group;
+    const group = groups.find(g => g.name === memberGroupName);
+    if (!group) {
+      // Fallback: try matching first comma-separated group
+      const firstGroup = memberGroupName?.split(",")[0]?.trim();
+      const fallbackGroup = firstGroup ? groups.find(g => g.name === firstGroup) : null;
+      if (!fallbackGroup) return [];
+      return generateMonthsFromGroup(fallbackGroup);
+    }
+    return generateMonthsFromGroup(group);
+  }, [selectedMemberId, members, groups]);
 
+  function generateMonthsFromGroup(group: typeof groups[0]): MonthOption[] {
     const startDate = new Date(group.startDate);
     const now = new Date();
     const options: MonthOption[] = [];
-
     let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
     while (current <= now) {
       const y = current.getFullYear();
@@ -159,7 +169,7 @@ const Payments = () => {
       current.setMonth(current.getMonth() + 1);
     }
     return options;
-  }, [selectedMemberId, members, groups]);
+  }
 
   // Helper: convert Bangla month label to numeric value for comparison
   const monthLabelToNumeric = (label: string): number => {
@@ -195,7 +205,8 @@ const Payments = () => {
     if (!selectedMemberId) return null;
     const member = members.find(m => m.id === selectedMemberId);
     if (!member) return null;
-    const group = groups.find(g => g.name === member.group);
+    const memberGroupName = member.memberGroup || member.group;
+    const group = groups.find(g => g.name === memberGroupName) || groups.find(g => g.name === memberGroupName?.split(",")[0]?.trim());
     const shares = member.shares || 1;
 
     const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === selectedMemberId);
@@ -282,7 +293,8 @@ const Payments = () => {
     const member = members.find(m => m.id === selectedMemberId);
     if (!member) return 0;
     const shares = member.shares || 1;
-    const group = groups.find(g => g.name === member.group);
+    const memberGroupName = member.memberGroup || member.group;
+    const group = groups.find(g => g.name === memberGroupName) || groups.find(g => g.name === memberGroupName?.split(",")[0]?.trim());
     if (!group?.monthlyRates || group.monthlyRates.length === 0) {
       const rate = settings?.monthlyAmount ? Number(settings.monthlyAmount) : 0;
       return rate * selectedMonthCount * shares;
