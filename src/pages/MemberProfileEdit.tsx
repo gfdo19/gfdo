@@ -80,6 +80,8 @@ const MemberProfileEdit = () => {
       nidCard: member.nidCard,
       agreementPaper: member.agreementPaper,
       nominee: member.nominee,
+      username: member.username,
+      password: "",
       addFee: member.addFee,
       addFeeReceipt: member.addFeeReceipt || "",
     });
@@ -336,6 +338,33 @@ const MemberProfileEdit = () => {
                    </SelectContent>
                  </Select>
                 <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
+                </div>
+
+                {/* লগইন তথ্য */}
+                <div className="space-y-2 pt-2 border-t border-border/30">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">লগইন তথ্য</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="username" className="text-sm font-medium">ইউজারনেম</Label>
+                    <Input
+                      id="username"
+                      value={(formData.username as string) || ""}
+                      onChange={(e) => handleInputChange("username", e.target.value)}
+                      className="rounded-lg"
+                      placeholder="ইউজারনেম"
+                      disabled={updateMutation.isPending}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password" className="text-sm font-medium">পাসওয়ার্ড</Label>
+                    <Input
+                      id="password"
+                      value={(formData.password as string) || ""}
+                      onChange={(e) => handleInputChange("password", e.target.value)}
+                      className="rounded-lg"
+                      placeholder="নতুন পাসওয়ার্ড দিন"
+                      disabled={updateMutation.isPending}
+                    />
+                  </div>
                 </div>
 
                 {/* সদস্য অ্যাড ফি */}
