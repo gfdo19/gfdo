@@ -173,17 +173,38 @@ const Dashboard = () => {
         memberDue += Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
       }
 
-      // Annual dues remaining
-      const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
-      memberDue += memberAnnualDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+      // Annual dues remaining: use group annualDueAmount × shares × expected years
+      if (memberGroupData) {
+        const groupStartDate2 = new Date(memberGroupData.startDate);
+        const annualRate = (memberGroupData.annualDueAmount || 0) * memberShares;
+        const sm = groupStartDate2.getMonth();
+        const sy = groupStartDate2.getFullYear();
+        const ffy = sm === 0 ? sy : sy + 1;
+        const cy = new Date().getFullYear();
+        const expYears = Math.max(0, cy - ffy + 1);
+        const totalAnnualExpected = annualRate * expYears;
+        const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
+        const totalAnnualPaid = memberAnnualDues.reduce((sum, d) => {
+          const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+          if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+          return sum + (d.amount || 0);
+        }, 0);
+        memberDue += Math.max(0, totalAnnualExpected - totalAnnualPaid);
+      }
 
-      // Special dues remaining
+      // Special dues remaining: use definitions × shares
       const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
-      memberDue += memberSpecialDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+      const totalSpecialPaid = memberSpecialDues.reduce((sum, d) => {
+        const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+        if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+        return sum + (d.amount || 0);
+      }, 0);
+      const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+      memberDue += Math.max(0, totalSpecialExpected - totalSpecialPaid);
 
       totalDue += memberDue;
       if (memberDue === 0) fullyPaid++;
-      else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || memberAnnualDues.some(d => (d.amount || 0) > 0))) partialPaid++;
+      else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || allAnnualDues.some(d => d.memberId === member.id && (d.amount || 0) > 0))) partialPaid++;
       else unpaidCount++;
     }
 
@@ -248,8 +269,18 @@ const Dashboard = () => {
     // Calculate total dues remaining
     const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
     const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-    const annualDueRemaining = annualDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-    const specialDueRemaining = specialDues.reduce((sum, d) => sum + Math.max(0, ((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
+    // Annual: use group annualDueAmount × shares × expected years
+    const annualRate = (userGroup?.annualDueAmount || 0) * memberShares;
+    const startMonth2 = groupStartDate.getMonth();
+    const startYear2 = groupStartDate.getFullYear();
+    const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
+    const currentYear = new Date().getFullYear();
+    const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
+    const totalAnnualExpected = annualRate * expectedAnnualYears;
+    const annualDueRemaining = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+    // Special: use definitions × shares
+    const totalSpecialExpected = specialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+    const specialDueRemaining = Math.max(0, totalSpecialExpected - totalSpecialPaid);
     const grandTotalDue = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
     
     const samitiCode = localStorage.getItem("samiti_code") || "";

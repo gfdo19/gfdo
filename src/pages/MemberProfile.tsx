@@ -259,14 +259,25 @@ const MemberProfile = () => {
              const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
              const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
 
-             // Calculate total monthly due using rate ranges × shares
-             const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
-             const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-             
-             // Annual & Special due remaining × shares
-             const annualDueRemaining = annualDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-             const specialDueRemaining = specialDues.reduce((sum, d) => sum + (((d.totalAmount || 0) * memberShares) - (d.amount || 0)), 0);
-             const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
+              // Calculate total monthly due using rate ranges × shares
+              const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
+              const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+              
+              // Annual due remaining: use group's annualDueAmount × shares × number of expected years
+              const annualRate = (memberGroup?.annualDueAmount || 0) * memberShares;
+              const startMonth2 = groupStartDate.getMonth();
+              const startYear2 = groupStartDate.getFullYear();
+              const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
+              const currentYear = now.getFullYear();
+              const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
+              const totalAnnualExpected = annualRate * expectedAnnualYears;
+              const annualDueRemaining = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+
+              // Special due remaining: use definitions × shares
+              const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+              const specialDueRemaining = Math.max(0, totalSpecialExpected - totalSpecialPaid);
+
+              const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
 
              return (
                <>
