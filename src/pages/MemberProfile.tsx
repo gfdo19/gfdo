@@ -23,6 +23,8 @@ import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import InvoiceDownload from "@/components/InvoiceDownload";
+import { getSettings } from "@/lib/googleSheets";
 
 const banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
@@ -131,6 +133,14 @@ const MemberProfile = () => {
     queryFn: () => getPaymentRecords(id!),
     enabled: configured && !!id,
   });
+
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    enabled: configured,
+  });
+
+  const samitiCode = localStorage.getItem("samiti_code") || "";
 
   // Build the dues grid: year → month → status
   const years = generateYears(2024);
@@ -586,15 +596,22 @@ const MemberProfile = () => {
                             </div>
                           ))}
                         </div>
-                        {/* Receipt image */}
-                        {pr.receiptUrl && (
-                          <button
-                            onClick={() => setShowImageDialog({ url: pr.receiptUrl, title: `রিসিপ্ট #${pr.receiptNumber}` })}
-                            className="mt-2 text-[11px] text-primary hover:underline flex items-center gap-1"
-                          >
-                            <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
-                          </button>
-                        )}
+                        <div className="mt-2 flex items-center gap-3">
+                          {pr.receiptUrl && (
+                            <button
+                              onClick={() => setShowImageDialog({ url: pr.receiptUrl, title: `রিসিপ্ট #${pr.receiptNumber}` })}
+                              className="text-[11px] text-primary hover:underline flex items-center gap-1"
+                            >
+                              <Image className="h-3 w-3" /> রিসিপ্ট দেখুন
+                            </button>
+                          )}
+                          <InvoiceDownload
+                            record={pr}
+                            orgName={settings?.orgName || ""}
+                            samitiCode={samitiCode}
+                            memberName={member?.name}
+                          />
+                        </div>
                       </div>
                     );
                   })}
