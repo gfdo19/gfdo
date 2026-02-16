@@ -1,0 +1,226 @@
+import type { PaymentRecord, Member, Expense, Investment } from "./types";
+
+// --- CSS ---
+const baseCss = `
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; color: #1a1a1a; font-size: 12px; }
+  .header { text-align: center; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 14px; }
+  .header h1 { font-size: 18px; color: #2563eb; margin-bottom: 2px; }
+  .header p { font-size: 11px; color: #666; }
+  .sub-header { font-size: 14px; font-weight: 600; color: #1e40af; margin: 12px 0 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
+  th { background: #2563eb; color: white; text-align: left; padding: 5px 8px; font-size: 10px; white-space: nowrap; }
+  td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .total-row td { font-weight: 700; border-top: 2px solid #2563eb; background: #eff6ff; }
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .summary-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; }
+  .summary-card label { font-size: 10px; color: #64748b; display: block; }
+  .summary-card .val { font-size: 16px; font-weight: 700; color: #1e293b; }
+  .footer { text-align: center; margin-top: 16px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 9px; color: #94a3b8; }
+  @media print { body { padding: 12px; } @page { size: A4; margin: 12mm; } }
+`;
+
+const fmt = (n: number) => `৳${Number(n || 0).toLocaleString("bn-BD")}`;
+const today = () => new Date().toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" });
+
+const wrap = (title: string, orgName: string, samitiCode: string, body: string) => `
+<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><title>${title}</title><style>${baseCss}</style></head><body>
+<div class="header"><h1>${orgName || "সমিতি"}</h1><p>${title} • ${today()}</p></div>
+${body}
+<div class="footer">সমিতি কোড: ${samitiCode || "—"} | এটি একটি কম্পিউটার জেনারেটেড রিপোর্ট</div>
+</body></html>`;
+
+// 1. Finance Summary
+export function generateFinanceSummaryHTML(
+  data: { totalIncome: number; totalExpense: number; totalBalance: number; cashInHand: number; bankBalance: number; totalInvestment: number; totalReturn: number },
+  orgName: string, samitiCode: string
+) {
+  const body = `
+    <div class="summary-grid">
+      <div class="summary-card"><label>মোট আয়</label><div class="val">${fmt(data.totalIncome)}</div></div>
+      <div class="summary-card"><label>মোট ব্যয়</label><div class="val">${fmt(data.totalExpense)}</div></div>
+      <div class="summary-card"><label>মোট ব্যালেন্স</label><div class="val">${fmt(data.totalBalance)}</div></div>
+      <div class="summary-card"><label>হাতে নগদ</label><div class="val">${fmt(data.cashInHand)}</div></div>
+      <div class="summary-card"><label>ব্যাংক ব্যালেন্স</label><div class="val">${fmt(data.bankBalance)}</div></div>
+      <div class="summary-card"><label>মোট বিনিয়োগ</label><div class="val">${fmt(data.totalInvestment)}</div></div>
+      <div class="summary-card"><label>মোট আদায়</label><div class="val">${fmt(data.totalReturn)}</div></div>
+      <div class="summary-card"><label>নিট ব্যালেন্স (আয়-ব্যয়-বিনিয়োগ+আদায়)</label><div class="val">${fmt(data.totalIncome - data.totalExpense - data.totalInvestment + data.totalReturn)}</div></div>
+    </div>`;
+  return wrap("সমিতির মোট হিসাব", orgName, samitiCode, body);
+}
+
+// 2. Receipt List
+export function generateReceiptListHTML(records: PaymentRecord[], orgName: string, samitiCode: string) {
+  const rows = [...records].sort((a, b) => (a.receiptNumber || "").localeCompare(b.receiptNumber || "")).map(r => {
+    const sp = typeof r.specialAmounts === "string" ? (() => { try { return JSON.parse(r.specialAmounts); } catch { return {}; } })() : (r.specialAmounts || {});
+    const specialTotal: number = Object.values(sp).reduce<number>((s, v) => s + Number(v || 0), 0);
+    return `<tr>
+      <td>${r.receiptNumber || "—"}</td>
+      <td>${r.paidDate || "—"}</td>
+      <td>${r.memberId || "—"}</td>
+      <td>${r.memberName || "—"}</td>
+      <td style="text-align:right">${fmt(r.monthlyAmount)}</td>
+      <td style="text-align:right">${fmt(r.annualAmount)}</td>
+      <td style="text-align:right">${fmt(specialTotal)}</td>
+      <td style="text-align:right"><b>${fmt(r.grandTotal)}</b></td>
+    </tr>`;
+  }).join("");
+
+  const grandTotal = records.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+  const body = `
+    <table>
+      <thead><tr><th>রিসিপ্ট নম্বর</th><th>তারিখ</th><th>সদস্য কোড</th><th>নাম</th><th style="text-align:right">মাসিক জমা</th><th style="text-align:right">এককালীন জমা</th><th style="text-align:right">বিশেষ জমা</th><th style="text-align:right">মোট</th></tr></thead>
+      <tbody>${rows}
+        <tr class="total-row"><td colspan="7">সর্বমোট জমা</td><td style="text-align:right">${fmt(grandTotal)}</td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:10px;color:#64748b;">মোট রিসিপ্ট: ${records.length} টি</p>`;
+  return wrap("রিসিপ্ট তালিকা", orgName, samitiCode, body);
+}
+
+// 3. Bank Statement
+export function generateBankStatementHTML(
+  transactions: Array<{ id: string; type: string; amount: number; date: string; description: string; bankName: string; recordedBy: string; status?: string }>,
+  orgName: string, samitiCode: string
+) {
+  const rows = transactions.map(t => `<tr>
+    <td>${t.date || "—"}</td>
+    <td>${t.type === "deposit" ? "জমা" : "উত্তোলন"}</td>
+    <td style="text-align:right">${fmt(t.amount)}</td>
+    <td>${t.bankName || "—"}</td>
+    <td>${t.description || "—"}</td>
+    <td>${t.recordedBy || "—"}</td>
+    <td>${t.status === "approved" ? "✅" : t.status === "pending" ? "⏳" : "—"}</td>
+  </tr>`).join("");
+
+  const totalDeposit = transactions.filter(t => t.type === "deposit").reduce((s, t) => s + Number(t.amount || 0), 0);
+  const totalWithdraw = transactions.filter(t => t.type !== "deposit").reduce((s, t) => s + Number(t.amount || 0), 0);
+
+  const body = `
+    <table>
+      <thead><tr><th>তারিখ</th><th>ধরন</th><th style="text-align:right">পরিমাণ</th><th>ব্যাংক</th><th>বিবরণ</th><th>রেকর্ডকারী</th><th>স্ট্যাটাস</th></tr></thead>
+      <tbody>${rows}
+        <tr class="total-row"><td colspan="2">মোট জমা</td><td style="text-align:right">${fmt(totalDeposit)}</td><td colspan="4"></td></tr>
+        <tr class="total-row"><td colspan="2">মোট উত্তোলন</td><td style="text-align:right">${fmt(totalWithdraw)}</td><td colspan="4"></td></tr>
+        <tr class="total-row"><td colspan="2">নিট ব্যালেন্স</td><td style="text-align:right">${fmt(totalDeposit - totalWithdraw)}</td><td colspan="4"></td></tr>
+      </tbody>
+    </table>`;
+  return wrap("ব্যাংক স্টেটমেন্ট", orgName, samitiCode, body);
+}
+
+// 4. Expense List
+export function generateExpenseListHTML(expenses: Expense[], orgName: string, samitiCode: string) {
+  const rows = expenses.map(e => `<tr>
+    <td>${e.date || "—"}</td>
+    <td>${e.description || "—"}</td>
+    <td>${e.category || "—"}</td>
+    <td style="text-align:right">${fmt(e.amount)}</td>
+    <td>${e.approvedBy || "—"}</td>
+  </tr>`).join("");
+  const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const body = `
+    <table>
+      <thead><tr><th>তারিখ</th><th>বিবরণ</th><th>ক্যাটাগরি</th><th style="text-align:right">পরিমাণ</th><th>অনুমোদনকারী</th></tr></thead>
+      <tbody>${rows}
+        <tr class="total-row"><td colspan="3">মোট খরচ</td><td style="text-align:right">${fmt(total)}</td><td></td></tr>
+      </tbody>
+    </table>`;
+  return wrap("খরচের তালিকা", orgName, samitiCode, body);
+}
+
+// 5. Investment List
+export function generateInvestmentListHTML(investments: Investment[], orgName: string, samitiCode: string) {
+  const rows = investments.map(inv => `<tr>
+    <td>${inv.description || "—"}</td>
+    <td>${inv.type || "—"}</td>
+    <td>${inv.recipientName || "—"}</td>
+    <td style="text-align:right">${fmt(inv.amount)}</td>
+    <td style="text-align:right">${fmt(inv.totalPaid || 0)}</td>
+    <td style="text-align:right">${fmt(inv.profitAmount || 0)}</td>
+    <td style="text-align:right">${fmt(inv.lossAmount || 0)}</td>
+    <td>${inv.status === "active" ? "চলমান" : inv.status === "completed" ? "সম্পন্ন" : "বাতিল"}</td>
+  </tr>`).join("");
+  const totalInvested = investments.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalCollected = investments.reduce((s, i) => s + Number(i.totalPaid || 0), 0);
+  const body = `
+    <table>
+      <thead><tr><th>বিবরণ</th><th>ধরন</th><th>গ্রহীতা</th><th style="text-align:right">পরিমাণ</th><th style="text-align:right">আদায়</th><th style="text-align:right">লাভ</th><th style="text-align:right">ক্ষতি</th><th>অবস্থা</th></tr></thead>
+      <tbody>${rows}
+        <tr class="total-row"><td colspan="3">সর্বমোট</td><td style="text-align:right">${fmt(totalInvested)}</td><td style="text-align:right">${fmt(totalCollected)}</td><td colspan="3"></td></tr>
+      </tbody>
+    </table>`;
+  return wrap("বিনিয়োগ তালিকা", orgName, samitiCode, body);
+}
+
+// 6. Member List
+export function generateMemberListHTML(members: Member[], orgName: string, samitiCode: string) {
+  const rows = members.map(m => `<tr>
+    <td>${m.memberId || "—"}</td>
+    <td>${m.name}</td>
+    <td>${m.phone || "—"}</td>
+    <td>${m.group || "—"}</td>
+    <td>${m.designation || "সাধারণ সদস্য"}</td>
+    <td>${m.shares || 1}</td>
+    <td>${m.active !== false ? "✅" : "❌"}</td>
+  </tr>`).join("");
+  const body = `
+    <table>
+      <thead><tr><th>সদস্য কোড</th><th>নাম</th><th>ফোন</th><th>দল</th><th>পদবি</th><th>শেয়ার</th><th>সক্রিয়</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p style="font-size:10px;color:#64748b;">মোট সদস্য: ${members.length} জন</p>`;
+  return wrap("সদস্যদের তালিকা", orgName, samitiCode, body);
+}
+
+// 7. Member personal summary
+export function generateMemberSummaryHTML(
+  member: Member,
+  records: PaymentRecord[],
+  summary: { totalMonthly: number; paidMonthly: number; totalAnnual: number; totalSpecial: number; grandTotal: number },
+  orgName: string, samitiCode: string
+) {
+  const dueTotal = summary.grandTotal;
+  const paid = records.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+
+  const receiptRows = records.map(r => {
+    const sp = typeof r.specialAmounts === "string" ? (() => { try { return JSON.parse(r.specialAmounts); } catch { return {}; } })() : (r.specialAmounts || {});
+    const specialTotal: number = Object.values(sp).reduce<number>((s, v) => s + Number(v || 0), 0);
+    return `<tr>
+      <td>${r.receiptNumber || "—"}</td>
+      <td>${r.paidDate || "—"}</td>
+      <td style="text-align:right">${fmt(r.monthlyAmount)}</td>
+      <td style="text-align:right">${fmt(r.annualAmount)}</td>
+      <td style="text-align:right">${fmt(specialTotal)}</td>
+      <td style="text-align:right"><b>${fmt(r.grandTotal)}</b></td>
+    </tr>`;
+  }).join("");
+
+  const body = `
+    <div class="summary-grid">
+      <div class="summary-card"><label>সদস্যের নাম</label><div class="val" style="font-size:14px">${member.name}</div></div>
+      <div class="summary-card"><label>সদস্য কোড</label><div class="val" style="font-size:14px">${member.memberId || "—"}</div></div>
+      <div class="summary-card"><label>মোট বকেয়া</label><div class="val">${fmt(dueTotal)}</div></div>
+      <div class="summary-card"><label>মোট জমা</label><div class="val">${fmt(paid)}</div></div>
+      <div class="summary-card"><label>অবশিষ্ট বকেয়া</label><div class="val">${fmt(Math.max(0, dueTotal - paid))}</div></div>
+      <div class="summary-card"><label>দল</label><div class="val" style="font-size:14px">${member.group || "—"}</div></div>
+    </div>
+    ${records.length > 0 ? `
+    <p class="sub-header">পেমেন্ট রেকর্ড</p>
+    <table>
+      <thead><tr><th>রিসিপ্ট</th><th>তারিখ</th><th style="text-align:right">মাসিক</th><th style="text-align:right">এককালীন</th><th style="text-align:right">বিশেষ</th><th style="text-align:right">মোট</th></tr></thead>
+      <tbody>${receiptRows}
+        <tr class="total-row"><td colspan="5">সর্বমোট জমা</td><td style="text-align:right">${fmt(paid)}</td></tr>
+      </tbody>
+    </table>` : "<p>কোনো পেমেন্ট রেকর্ড নেই</p>"}`;
+  return wrap(`সদস্য সামারি — ${member.name}`, orgName, samitiCode, body);
+}
+
+// Print utility
+export function printHTML(html: string) {
+  const w = window.open("", "_blank", "width=800,height=600");
+  if (!w) return;
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => w.print(), 350);
+}

@@ -441,6 +441,13 @@ const Dashboard = () => {
             <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">{isAdminOnly ? "আমার হিসাব" : "সমিতির অর্থ দেখুন"}</p>
           </button>
+          <button onClick={() => navigate("/reports")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-2">
+              <Download className="h-5 w-5 text-primary" />
+            </div>
+            <p className="text-xs font-semibold text-foreground">রিপোর্ট ডাউনলোড</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">PDF রিপোর্ট</p>
+          </button>
           {/* Administrator-only tools */}
           {isAdministratorUser && (
             <>
