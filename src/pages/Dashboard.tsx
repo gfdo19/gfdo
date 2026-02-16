@@ -420,13 +420,6 @@ const Dashboard = () => {
             <p className="text-xs font-semibold text-foreground">সদস্য ব্যবস্থাপনা</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${displayMembers.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
           </button>
-          <button onClick={() => navigate("/payments")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
-              <FileText className="h-5 w-5 text-info" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকর্ড</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">চাঁদা আদায় রেকর্ড করুন</p>
-          </button>
           <button onClick={() => navigate("/payment-requests")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
               <Send className="h-5 w-5 text-accent" />
