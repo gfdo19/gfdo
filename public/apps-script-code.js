@@ -1930,24 +1930,106 @@ function handleSendTestSms(phone) {
   var settings = handleGetSettings();
   var orgName = settings.orgName || "সমিতি";
   var message = "টেস্ট এসএমএস: " + orgName + " থেকে পাঠানো হয়েছে। আপনার SMS সিস্টেম সঠিকভাবে কাজ করছে।";
-  
+  return sendSmsViaGateway(smsConfig, phone, message);
+}
+
+// সব BD SMS গেটওয়ে সাপোর্ট করে এমন ইউনিভার্সাল SMS সেন্ডার
+function sendSmsViaGateway(smsConfig, phone, message) {
   try {
     var url = smsConfig.apiUrl;
-    var payload = {
-      api_key: smsConfig.apiKey,
-      senderid: smsConfig.senderId,
+    var apiKey = smsConfig.apiKey;
+    var senderId = smsConfig.senderId;
+    
+    // URL থেকে গেটওয়ে ডিটেক্ট
+    var urlLower = url.toLowerCase();
+    var payload, options, response, result;
+    
+    // --- GET-based গেটওয়ে (smsinbd, bulksmsbd, greenweb ইত্যাদি) ---
+    if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
+      // SMSinBD / BulkSMSBD - GET method with query params
+      var getUrl = url + 
+        "?api_key=" + encodeURIComponent(apiKey) + 
+        "&senderid=" + encodeURIComponent(senderId) + 
+        "&number=" + encodeURIComponent(phone) + 
+        "&message=" + encodeURIComponent(message) +
+        "&type=text";
+      options = { method: "get", muteHttpExceptions: true };
+      response = UrlFetchApp.fetch(getUrl, options);
+      result = response.getContentText();
+      try { result = JSON.parse(result); } catch(e) {}
+      return { success: true, response: result };
+    }
+    
+    if (urlLower.indexOf("sms.net.bd") !== -1 || urlLower.indexOf("alphanet") !== -1) {
+      // Alpha Net / sms.net.bd
+      var getUrl = url + 
+        "?api_key=" + encodeURIComponent(apiKey) + 
+        "&msg=" + encodeURIComponent(message) + 
+        "&to=" + encodeURIComponent(phone);
+      options = { method: "get", muteHttpExceptions: true };
+      response = UrlFetchApp.fetch(getUrl, options);
+      result = response.getContentText();
+      try { result = JSON.parse(result); } catch(e) {}
+      return { success: true, response: result };
+    }
+    
+    if (urlLower.indexOf("greenweb") !== -1) {
+      // GreenWeb
+      payload = {
+        to: phone,
+        message: message,
+        token: apiKey
+      };
+      options = {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      };
+      response = UrlFetchApp.fetch(url, options);
+      result = response.getContentText();
+      try { result = JSON.parse(result); } catch(e) {}
+      return { success: true, response: result };
+    }
+    
+    if (urlLower.indexOf("elitbuzz") !== -1) {
+      // Elitbuzz
+      var getUrl = url + 
+        "?api_key=" + encodeURIComponent(apiKey) + 
+        "&sender_id=" + encodeURIComponent(senderId) + 
+        "&contacts=" + encodeURIComponent(phone) + 
+        "&msg=" + encodeURIComponent(message) +
+        "&type=text";
+      options = { method: "get", muteHttpExceptions: true };
+      response = UrlFetchApp.fetch(getUrl, options);
+      result = response.getContentText();
+      try { result = JSON.parse(result); } catch(e) {}
+      return { success: true, response: result };
+    }
+    
+    // --- ডিফল্ট: POST JSON (অন্যান্য গেটওয়ে) ---
+    // সব কমন ফিল্ড পাঠায় যাতে বেশিরভাগ গেটওয়ে কাজ করে
+    payload = {
+      api_key: apiKey,
+      apikey: apiKey,
+      senderid: senderId,
+      sender_id: senderId,
       number: phone,
+      contacts: phone,
+      to: phone,
       message: message,
+      msg: message,
       type: "text"
     };
-    var options = {
+    options = {
       method: "post",
       contentType: "application/json",
       payload: JSON.stringify(payload),
       muteHttpExceptions: true
     };
-    var response = UrlFetchApp.fetch(url, options);
-    var result = JSON.parse(response.getContentText());
+    response = UrlFetchApp.fetch(url, options);
+    result = response.getContentText();
+    try { result = JSON.parse(result); } catch(e) {}
     return { success: true, response: result };
   } catch (err) {
     throw new Error("এসএমএস পাঠাতে ব্যর্থ: " + err.message);
