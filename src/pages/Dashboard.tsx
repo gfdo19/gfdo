@@ -226,9 +226,17 @@ const Dashboard = () => {
     ? members.find(m => m.id === user.assignedAdmin || m.memberId === user.assignedAdmin)
     : null;
 
-  // Members under this admin (for admin-only role)
+  // Members under this admin (for admin-only role) — admin themselves is always included as a member
   const myMembers = isAdminOnly
-    ? members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId)
+    ? (() => {
+        const filtered = members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId);
+        // Ensure admin's own record is included (self-assigned member)
+        const adminSelf = members.find(m => m.id === user?.id || m.memberId === user?.memberId);
+        if (adminSelf && !filtered.some(m => m.id === adminSelf.id)) {
+          filtered.push(adminSelf);
+        }
+        return filtered;
+      })()
     : members;
 
   const adminDuesCalc = isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null;
