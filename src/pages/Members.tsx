@@ -134,7 +134,7 @@ const Members = () => {
   ];
 
   const filtered = displayMembers.filter((m) => {
-    const matchSearch = (m.name || "").toLowerCase().includes(search.toLowerCase()) || (m.phone || "").includes(search) || (m.memberId || "").includes(search);
+    const matchSearch = String(m.name || "").toLowerCase().includes(search.toLowerCase()) || String(m.phone || "").includes(search) || String(m.memberId || "").includes(search);
     const matchGroup = activeGroup === "সব" || m.group === activeGroup;
     const memberStatus = m.memberStatus || "active";
     const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
