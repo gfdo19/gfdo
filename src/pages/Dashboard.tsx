@@ -1,3 +1,4 @@
+import { useMemo, useCallback } from "react";
 import type { Member } from "@/lib/types";
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -31,6 +32,8 @@ const statusLabels: Record<string, string> = {
   pending: "অপেক্ষমাণ",
   unpaid: "বাকি",
 };
+
+const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -151,7 +154,7 @@ const Dashboard = () => {
   const specialDefs = isAdminUser ? allSpecialDefs : memberSpecialDefs;
 
   // Calculate accurate total dues for admin/administrator
-  const calculateTotalDuesForMembers = (targetMembers: Member[]) => {
+  const calculateTotalDuesForMembers = useCallback((targetMembers: Member[]) => {
     let totalDue = 0;
     let totalPaid = 0;
     let totalExpected = 0;
@@ -222,35 +225,37 @@ const Dashboard = () => {
     }
 
     return { totalDue, totalPaid, totalExpected, fullyPaid, partialPaid, unpaidCount };
-  };
+  }, [allGroups, allMonthlyDues, allAnnualDues, allSpecialDues, allSpecialDefs]);
 
-  const handleOpenSettings = () => navigate("/settings");
-  const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
-  const groups = [...new Set(members.map((m) => m.group).filter(Boolean))];
+  const handleOpenSettings = useCallback(() => navigate("/settings"), [navigate]);
+  const groups = useMemo(() => [...new Set(members.map((m) => m.group).filter(Boolean))], [members]);
 
-  // Find assigned admin for the member
-  const assignedAdmin = !isAdminUser && user?.assignedAdmin
-    ? members.find(m => m.id === user.assignedAdmin || m.memberId === user.assignedAdmin)
-    : null;
+  const assignedAdmin = useMemo(() => 
+    !isAdminUser && user?.assignedAdmin
+      ? members.find(m => m.id === user.assignedAdmin || m.memberId === user.assignedAdmin)
+      : null,
+    [isAdminUser, user, members]
+  );
 
   // Members under this admin (for admin-only role) — admin themselves is always included as a member
-  const myMembers = isAdminOnly
-    ? (() => {
-        const filtered = members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId);
-        // Ensure admin's own record is included (self-assigned member)
-        const adminSelf = members.find(m => m.id === user?.id || m.memberId === user?.memberId);
-        if (adminSelf && !filtered.some(m => m.id === adminSelf.id)) {
-          filtered.push(adminSelf);
-        }
-        return filtered;
-      })()
-    : members;
+  const myMembers = useMemo(() => {
+    if (!isAdminOnly) return members;
+    const filtered = members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId);
+    const adminSelf = members.find(m => m.id === user?.id || m.memberId === user?.memberId);
+    if (adminSelf && !filtered.some(m => m.id === adminSelf.id)) {
+      filtered.push(adminSelf);
+    }
+    return filtered;
+  }, [isAdminOnly, members, user]);
 
-  const adminDuesCalc = isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null;
+  const adminDuesCalc = useMemo(() => 
+    isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null,
+    [isAdminUser, isAdminOnly, myMembers, members, calculateTotalDuesForMembers]
+  );
 
 
   // Calculate unread notification count for current user
-  const unreadNotificationCount = notifications.filter(n => {
+  const unreadNotificationCount = useMemo(() => notifications.filter(n => {
     if (!user) return false;
     const dismissedList = (n.dismissedBy || "").split(",").map(s => s.trim()).filter(Boolean);
     if (dismissedList.includes(user.id)) return false;
@@ -263,7 +268,9 @@ const Dashboard = () => {
     }
     const readList = (n.readBy || "").split(",").map(s => s.trim()).filter(Boolean);
     return !readList.includes(user.id);
-  }).length;
+  }).length, [notifications, user]);
+
+  const displayMembers = useMemo(() => isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator'), [isAdminOnly, myMembers, members]);
 
   if (!isAdminUser) {
     const memberShares = (user as any)?.shares || 1;
@@ -508,7 +515,6 @@ const Dashboard = () => {
   }
 
   // ====== ADMIN/ADMINISTRATOR DASHBOARD ======
-  const displayMembers = isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator');
 
   return (
     <div className="min-h-screen bg-background pb-24">
