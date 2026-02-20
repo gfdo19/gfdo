@@ -1952,10 +1952,13 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
       var getUrl = url + 
         "?api_key=" + encodeURIComponent(apiKey) + 
-        "&senderid=" + encodeURIComponent(senderId) + 
         "&number=" + encodeURIComponent(phone) + 
         "&message=" + encodeURIComponent(message) +
         "&type=text";
+      // মাস্কিং SMS হলে senderid যোগ করো, নন-মাস্কিং হলে বাদ দাও
+      if (senderId && senderId.trim() !== "") {
+        getUrl += "&senderid=" + encodeURIComponent(senderId);
+      }
       options = { method: "get", muteHttpExceptions: true };
       response = UrlFetchApp.fetch(getUrl, options);
       responseCode = response.getResponseCode();
