@@ -73,6 +73,7 @@ const Members = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [activeGroup, setActiveGroup] = useState("সব");
+  const [activeStatus, setActiveStatus] = useState("সব");
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const { toast } = useToast();
@@ -125,10 +126,19 @@ const Members = () => {
     (form.group ? adminManagesGroup(m, form.group) : true)
   );
 
+  const statusTabs = [
+    { label: "সব", value: "সব" },
+    { label: "একটিভ", value: "active" },
+    { label: "ইনঅ্যাক্টিভ", value: "inactive" },
+    { label: "লিভ", value: "leave" },
+  ];
+
   const filtered = displayMembers.filter((m) => {
     const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.phone.includes(search) || m.memberId.includes(search);
     const matchGroup = activeGroup === "সব" || m.group === activeGroup;
-    return matchSearch && matchGroup;
+    const memberStatus = m.memberStatus || "active";
+    const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
+    return matchSearch && matchGroup && matchStatus;
   });
 
   const handleAddMember = () => {
@@ -395,7 +405,7 @@ const Members = () => {
         </div>
 
         {/* Group Filter */}
-        <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-hide">
+        <div className="mb-2 flex gap-2 overflow-x-auto scrollbar-hide">
           {filterTabs.map((g) => (
             <button
               key={g}
@@ -407,6 +417,26 @@ const Members = () => {
               }`}
             >
               {g}
+            </button>
+          ))}
+        </div>
+
+        {/* Status Filter */}
+        <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-hide">
+          {statusTabs.map((s) => (
+            <button
+              key={s.value}
+              onClick={() => setActiveStatus(s.value)}
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-all flex items-center gap-1.5 ${
+                activeStatus === s.value
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground"
+              }`}
+            >
+              {s.value === "active" && <span className="h-2 w-2 rounded-full bg-success inline-block" />}
+              {s.value === "inactive" && <span className="h-2 w-2 rounded-full bg-destructive inline-block" />}
+              {s.value === "leave" && <span className="h-2 w-2 rounded-full bg-warning inline-block" />}
+              {s.label}
             </button>
           ))}
         </div>
