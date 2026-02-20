@@ -1950,19 +1950,29 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     
     // --- GET-based গেটওয়ে (smsinbd, bulksmsbd, greenweb ইত্যাদি) ---
     if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
+      // ফোন নম্বর ফরম্যাট - 88 প্রিফিক্স নিশ্চিত করো
+      var formattedPhone = String(phone).replace(/[^0-9]/g, "");
+      if (formattedPhone.indexOf("88") !== 0) {
+        formattedPhone = "88" + formattedPhone;
+      }
+      
       var getUrl = url + 
         "?api_key=" + encodeURIComponent(apiKey) + 
-        "&number=" + encodeURIComponent(phone) + 
+        "&number=" + encodeURIComponent(formattedPhone) + 
         "&message=" + encodeURIComponent(message) +
         "&type=text";
-      // মাস্কিং SMS হলে senderid যোগ করো, নন-মাস্কিং হলে বাদ দাও
+      // senderid সবসময় পাঠাতে হবে - নন-মাস্কিং হলেও (রেজিস্টার্ড নম্বর/আইডি)
       if (senderId && String(senderId).trim() !== "") {
-        getUrl += "&senderid=" + encodeURIComponent(senderId);
+        getUrl += "&senderid=" + encodeURIComponent(String(senderId).trim());
       }
+      
+      Logger.log("SMS Request URL: " + getUrl);
+      
       options = { method: "get", muteHttpExceptions: true };
       response = UrlFetchApp.fetch(getUrl, options);
       responseCode = response.getResponseCode();
       result = response.getContentText();
+      Logger.log("SMS Response Code: " + responseCode + ", Body: " + result);
       try { result = JSON.parse(result); } catch(e) {}
       if (responseCode < 200 || responseCode >= 300) {
         throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
