@@ -139,10 +139,10 @@ const SmsSettings = () => {
       return;
     }
     try {
-      await sendTestSms(testPhone.trim());
-      toast.success("টেস্ট এসএমএস পাঠানো হয়েছে!");
+      const result: any = await sendTestSms(testPhone.trim());
+      toast.success("টেস্ট এসএমএস পাঠানো হয়েছে! রেসপন্স: " + JSON.stringify(result?.response || result));
     } catch (err: any) {
-      toast.error(err.message || "এসএমএস পাঠাতে সমস্যা হয়েছে");
+      toast.error("এসএমএস ব্যর্থ: " + (err.message || "অজানা সমস্যা"));
     }
   };
 
