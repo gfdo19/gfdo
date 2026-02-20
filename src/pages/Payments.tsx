@@ -112,21 +112,27 @@ const Payments = () => {
   });
 
   // Filter for admin-only role
-  const myMemberIds = isAdminOnly
+  const myMemberIds = useMemo(() => isAdminOnly
     ? members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId).map(m => m.id)
-    : null;
+    : null,
+    [isAdminOnly, members, user]
+  );
   
-  const paymentRecords = isAdminOnly
+  const paymentRecords = useMemo(() => isAdminOnly
     ? allPaymentRecords.filter(r => myMemberIds?.includes(r.memberId))
-    : allPaymentRecords;
+    : allPaymentRecords,
+    [isAdminOnly, allPaymentRecords, myMemberIds]
+  );
   
   // Members available for payment form
-  const payableMembers = isAdminOnly
+  const payableMembers = useMemo(() => isAdminOnly
     ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id))
-    : members.filter(m => m.active !== false && m.role !== "administrator");
+    : members.filter(m => m.active !== false && m.role !== "administrator"),
+    [isAdminOnly, members, user]
+  );
 
   // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
-  const adminMembers = members.filter(m => m.role === "admin" || m.role === "administrator");
+  const adminMembers = useMemo(() => members.filter(m => m.role === "admin" || m.role === "administrator"), [members]);
 
   // Auto-set receiver for non-administrator admins
   useEffect(() => {

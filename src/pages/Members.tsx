@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Plus, Phone, ChevronRight, Loader2, User, Shield, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -111,20 +111,25 @@ const Members = () => {
   const allDisplayMembers = configured ? members : mockMembers;
   
   // Admin sees only their assigned members; administrator sees all
-  const displayMembers = (admin && !administrator)
+  const displayMembers = useMemo(() => (admin && !administrator)
     ? allDisplayMembers.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id)
-    : allDisplayMembers;
+    : allDisplayMembers,
+    [admin, administrator, allDisplayMembers, user]
+  );
+
   // Build group filter tabs from groups API + fallback
-  const groupNames = groups.length > 0
+  const groupNames = useMemo(() => groups.length > 0
     ? groups.map(g => g.name)
-    : [...new Set(displayMembers.map(m => m.group).filter(Boolean))];
-  const filterTabs = ["সব", ...groupNames];
+    : [...new Set(displayMembers.map(m => m.group).filter(Boolean))],
+    [groups, displayMembers]
+  );
+  const filterTabs = useMemo(() => ["সব", ...groupNames], [groupNames]);
 
   // Admins filtered by selected group in form
-  const adminsForSelectedGroup = displayMembers.filter(m =>
+  const adminsForSelectedGroup = useMemo(() => displayMembers.filter(m =>
     (m.role === "admin" || m.role === "administrator") &&
     (form.group ? adminManagesGroup(m, form.group) : true)
-  );
+  ), [displayMembers, form.group]);
 
   const statusTabs = [
     { label: "সব", value: "সব" },
@@ -133,13 +138,13 @@ const Members = () => {
     { label: "লিভ", value: "leave" },
   ];
 
-  const filtered = displayMembers.filter((m) => {
+  const filtered = useMemo(() => displayMembers.filter((m) => {
     const matchSearch = String(m.name || "").toLowerCase().includes(search.toLowerCase()) || String(m.phone || "").includes(search) || String(m.memberId || "").includes(search);
     const matchGroup = activeGroup === "সব" || m.group === activeGroup;
     const memberStatus = m.memberStatus || "active";
     const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
     return matchSearch && matchGroup && matchStatus;
-  });
+  }), [displayMembers, search, activeGroup, activeStatus]);
 
   const handleAddMember = () => {
     if (!form.name || !form.phone || !form.username || !form.password) {
