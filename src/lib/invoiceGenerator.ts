@@ -107,20 +107,46 @@ export function generateFinanceSummaryHTML(
 
 // 2. Receipt List
 export function generateReceiptListHTML(records: PaymentRecord[], orgName: string, samitiCode: string) {
-  const rows = [...records].sort((a, b) => (a.receiptNumber || "").localeCompare(b.receiptNumber || "")).map(r => {
+  // Aggregate records by receipt number
+  const receiptMap = new Map<string, { receiptNumber: string; paidDate: string; memberId: string; memberName: string; monthlyAmount: number; annualAmount: number; specialTotal: number; grandTotal: number }>();
+
+  for (const r of records) {
+    const key = String(r.receiptNumber || "—");
     const sp = typeof r.specialAmounts === "string" ? (() => { try { return JSON.parse(r.specialAmounts); } catch { return {}; } })() : (r.specialAmounts || {});
     const specialTotal: number = Object.values(sp).reduce<number>((s, v) => s + Number(v || 0), 0);
-    return `<tr>
-      <td>${r.receiptNumber || "—"}</td>
-      <td>${r.paidDate || "—"}</td>
-      <td>${r.memberId || "—"}</td>
-      <td>${r.memberName || "—"}</td>
+
+    if (receiptMap.has(key)) {
+      const existing = receiptMap.get(key)!;
+      existing.monthlyAmount += Number(r.monthlyAmount || 0);
+      existing.annualAmount += Number(r.annualAmount || 0);
+      existing.specialTotal += specialTotal;
+      existing.grandTotal += Number(r.grandTotal || 0);
+    } else {
+      receiptMap.set(key, {
+        receiptNumber: key,
+        paidDate: r.paidDate || "—",
+        memberId: String(r.memberId || "—"),
+        memberName: r.memberName || "—",
+        monthlyAmount: Number(r.monthlyAmount || 0),
+        annualAmount: Number(r.annualAmount || 0),
+        specialTotal,
+        grandTotal: Number(r.grandTotal || 0),
+      });
+    }
+  }
+
+  const aggregated = [...receiptMap.values()].sort((a, b) => a.receiptNumber.localeCompare(b.receiptNumber));
+
+  const rows = aggregated.map(r => `<tr>
+      <td>${r.receiptNumber}</td>
+      <td>${r.paidDate}</td>
+      <td>${r.memberId}</td>
+      <td>${r.memberName}</td>
       <td style="text-align:right">${fmt(r.monthlyAmount)}</td>
       <td style="text-align:right">${fmt(r.annualAmount)}</td>
-      <td style="text-align:right">${fmt(specialTotal)}</td>
+      <td style="text-align:right">${fmt(r.specialTotal)}</td>
       <td style="text-align:right"><b>${fmt(r.grandTotal)}</b></td>
-    </tr>`;
-  }).join("");
+    </tr>`).join("");
 
   const grandTotal = records.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
   const body = `
@@ -130,7 +156,7 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
         <tr class="total-row"><td colspan="7">সর্বমোট জমা</td><td style="text-align:right">${fmt(grandTotal)}</td></tr>
       </tbody>
     </table>
-    <p style="font-size:10px;color:#64748b;">মোট রিসিপ্ট: ${records.length} টি</p>`;
+    <p style="font-size:10px;color:#64748b;">মোট রিসিপ্ট: ${aggregated.length} টি</p>`;
   return wrap("রিসিপ্ট তালিকা", orgName, samitiCode, body);
 }
 

@@ -374,6 +374,27 @@ const Payments = () => {
     const member = members.find(m => m.id === selectedMemberId);
 
     try {
+      // Receipt number validation
+      if (receiptNumber) {
+        const existingRecords = await getPaymentRecords();
+        const matchingRecords = existingRecords.filter(r => String(r.receiptNumber) === String(receiptNumber));
+        
+        // Check if receipt is used by another member
+        const otherMemberUsage = matchingRecords.find(r => r.memberId !== selectedMemberId);
+        if (otherMemberUsage) {
+          toast({ title: "রিসিপ্ট ত্রুটি", description: `এই রিসিপ্ট নম্বর (${receiptNumber}) অন্য সদস্যের (${otherMemberUsage.memberName}) জন্য ব্যবহৃত হয়েছে।`, variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+        
+        // Check if same member used this receipt 4+ times
+        const sameMemberUsage = matchingRecords.filter(r => r.memberId === selectedMemberId);
+        if (sameMemberUsage.length >= 4) {
+          toast({ title: "রিসিপ্ট ত্রুটি", description: `এই রিসিপ্ট নম্বর (${receiptNumber}) ইতিমধ্যে ৪ বার ব্যবহার হয়েছে। আর ব্যবহার করা যাবে না।`, variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+      }
       // 1. Monthly dues - each month gets its defined rate from the group
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
