@@ -1948,7 +1948,7 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     var urlLower = url.toLowerCase();
     var payload, options, response, result, responseCode;
     
-    // --- GET-based গেটওয়ে (smsinbd, bulksmsbd, greenweb ইত্যাদি) ---
+    // --- smsinbd / bulksmsbd গেটওয়ে ---
     if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
       // ফোন নম্বর ফরম্যাট - 88 প্রিফিক্স নিশ্চিত করো
       var formattedPhone = String(phone).replace(/[^0-9]/g, "");
@@ -1956,30 +1956,37 @@ function sendSmsViaGateway(smsConfig, phone, message) {
         formattedPhone = "88" + formattedPhone;
       }
       
-      var getUrl = url + 
-        "?api_key=" + encodeURIComponent(apiKey) + 
-        "&number=" + encodeURIComponent(formattedPhone) + 
-        "&message=" + encodeURIComponent(message) +
-        "&type=text";
-      // senderid সবসময় পাঠাতে হবে - নন-মাস্কিং হলেও (রেজিস্টার্ড নম্বর/আইডি)
+      // POST with JSON body (smsinbd/bulksmsbd official format)
+      var jsonBody = {
+        "api_key": String(apiKey).trim(),
+        "number": formattedPhone,
+        "message": message,
+        "type": "text"
+      };
       if (senderId && String(senderId).trim() !== "") {
-        getUrl += "&senderid=" + encodeURIComponent(String(senderId).trim());
+        jsonBody["senderid"] = String(senderId).trim();
       }
       
-      Logger.log("SMS Request URL: " + getUrl);
+      Logger.log("SMS POST Body: " + JSON.stringify(jsonBody));
       
-      options = { method: "get", muteHttpExceptions: true };
-      response = UrlFetchApp.fetch(getUrl, options);
+      options = {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify(jsonBody),
+        muteHttpExceptions: true
+      };
+      response = UrlFetchApp.fetch(url, options);
       responseCode = response.getResponseCode();
       result = response.getContentText();
       Logger.log("SMS Response Code: " + responseCode + ", Body: " + result);
       try { result = JSON.parse(result); } catch(e) {}
+      
+      // এরর চেক
       if (responseCode < 200 || responseCode >= 300) {
         throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
       }
-      // smsinbd specific error check
-      if (result && result.error) {
-        throw new Error("Gateway error: " + JSON.stringify(result));
+      if (result && (result.error || result.errormsg)) {
+        throw new Error("Gateway error: " + (result.errormsg || result.error || JSON.stringify(result)));
       }
       return { success: true, response: result, httpCode: responseCode };
     }
