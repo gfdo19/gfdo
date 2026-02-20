@@ -8,7 +8,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMember, updateMember, isConfigured, getGroups } from "@/lib/googleSheets";
 import { useToast } from "@/hooks/use-toast";
 import type { Member } from "@/lib/types";
-import { DESIGNATION_OPTIONS } from "@/lib/types";
+import { DESIGNATION_OPTIONS, MEMBER_STATUS_OPTIONS } from "@/lib/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FileUpload from "@/components/FileUpload";
@@ -75,6 +75,7 @@ const MemberProfileEdit = () => {
       group: member.group,
       memberGroup: member.memberGroup || "",
       designation: member.designation || "সাধারণ সদস্য",
+      memberStatus: member.memberStatus || "active",
       shares: member.shares || 1,
       photo: member.photo,
       nidCard: member.nidCard,
@@ -338,6 +339,26 @@ const MemberProfileEdit = () => {
                    </SelectContent>
                  </Select>
                 <p className="text-[10px] text-muted-foreground">বেশি শেয়ারে সব চাঁদা গুণিতক হবে</p>
+                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="memberStatus" className="text-sm font-medium">
+                    সদস্যের স্ট্যাটাস
+                  </Label>
+                  <div className="w-full">
+                    <select
+                      id="memberStatus"
+                      value={(formData.memberStatus as string) || "active"}
+                      onChange={(e) => handleInputChange("memberStatus", e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={updateMutation.isPending}
+                    >
+                      {MEMBER_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">ইনঅ্যাক্টিভ বা লিভ মেম্বারদের বকেয়া ড্যাশবোর্ডে দেখাবে না</p>
                 </div>
 
                 {/* লগইন তথ্য */}

@@ -340,3 +340,10 @@ export const saveSmsSettings = (config: any): Promise<{ success: boolean }> =>
 export const sendTestSms = (phone: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("sendTestSms", { phone });
 
+// ===== Withdrawals =====
+export const getWithdrawals = (memberId?: string): Promise<import("./types").WithdrawalRecord[]> =>
+  apiCall<import("./types").WithdrawalRecord[]>("getWithdrawals", { memberId });
+
+export const addWithdrawal = (withdrawal: Omit<import("./types").WithdrawalRecord, "id" | "createdAt">): Promise<import("./types").WithdrawalRecord> =>
+  apiCall<import("./types").WithdrawalRecord>("addWithdrawal", { withdrawal });
+
