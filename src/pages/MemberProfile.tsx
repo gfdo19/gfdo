@@ -236,13 +236,13 @@ const MemberProfile = () => {
                   <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{member.shares} শেয়ার</Badge>
                 )}
                 {memberStatus === "active" && (
-                  <Badge className="text-[10px] bg-success/20 text-success border-success/30">একটিভ</Badge>
+                  <span className="h-2.5 w-2.5 rounded-full bg-success inline-block" title="একটিভ" />
                 )}
                 {memberStatus === "inactive" && (
-                  <Badge variant="destructive" className="text-[10px]">ইনঅ্যাক্টিভ</Badge>
+                  <span className="h-2.5 w-2.5 rounded-full bg-destructive inline-block" title="ইনঅ্যাক্টিভ" />
                 )}
                 {memberStatus === "leave" && (
-                  <Badge className="text-[10px] bg-warning/20 text-warning border-warning/30">লিভ মেম্বার</Badge>
+                  <span className="h-2.5 w-2.5 rounded-full bg-warning inline-block" title="লিভ মেম্বার" />
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

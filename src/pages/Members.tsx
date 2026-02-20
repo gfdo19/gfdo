@@ -449,9 +449,9 @@ const Members = () => {
                      )}
                       {(() => {
                         const status = member.memberStatus || "active";
-                        if (status === "active") return <span className="text-[10px] font-medium bg-success/10 text-success px-1 rounded">একটিভ</span>;
-                        if (status === "inactive") return <span className="text-[10px] font-medium bg-destructive/10 text-destructive px-1 rounded">ইনঅ্যাক্টিভ</span>;
-                        return <span className="text-[10px] font-medium bg-warning/10 text-warning px-1 rounded">লিভ</span>;
+                        if (status === "active") return <span className="h-2 w-2 rounded-full bg-success inline-block" title="একটিভ" />;
+                        if (status === "inactive") return <span className="h-2 w-2 rounded-full bg-destructive inline-block" title="ইনঅ্যাক্টিভ" />;
+                        return <span className="h-2 w-2 rounded-full bg-warning inline-block" title="লিভ" />;
                       })()}
                    <Phone className="h-3 w-3" />
                    <span>{member.phone}</span>
