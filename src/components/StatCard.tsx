@@ -1,3 +1,4 @@
+import React from "react";
 import { LucideIcon } from "lucide-react";
 
 interface StatCardProps {
@@ -15,21 +16,24 @@ const variantStyles = {
   default: "bg-muted text-muted-foreground",
 };
 
-const StatCard = ({ icon: Icon, label, value, subtext, variant = "default" }: StatCardProps) => {
-  return (
-    <div className="rounded-xl bg-card p-4 shadow-sm stat-shadow animate-fade-in border border-border/50">
-      <div className="flex items-center gap-3">
-        <div className={`rounded-lg p-2.5 ${variantStyles[variant]}`}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-lg font-bold text-foreground">{value}</p>
-          {subtext && <p className="text-[11px] text-muted-foreground">{subtext}</p>}
+const StatCard = React.forwardRef<HTMLDivElement, StatCardProps>(
+  ({ icon: Icon, label, value, subtext, variant = "default" }, ref) => {
+    return (
+      <div ref={ref} className="rounded-xl bg-card p-4 shadow-sm stat-shadow animate-fade-in border border-border/50">
+        <div className="flex items-center gap-3">
+          <div className={`rounded-lg p-2.5 ${variantStyles[variant]}`}>
+            <Icon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-lg font-bold text-foreground">{value}</p>
+            {subtext && <p className="text-[11px] text-muted-foreground">{subtext}</p>}
+          </div>
         </div>
       </div>
-    </div>
-  );
-};
+    );
+  }
+);
+StatCard.displayName = "StatCard";
 
 export default StatCard;
