@@ -228,21 +228,15 @@ const MemberProfile = () => {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-foreground truncate">{member.name}</h2>
+                {memberStatus === "active" && <span className="h-2.5 w-2.5 rounded-full bg-success inline-block shrink-0" title="একটিভ" />}
+                {memberStatus === "inactive" && <span className="h-2.5 w-2.5 rounded-full bg-destructive inline-block shrink-0" title="ইনঅ্যাক্টিভ" />}
+                {memberStatus === "leave" && <span className="h-2.5 w-2.5 rounded-full bg-warning inline-block shrink-0" title="লিভ মেম্বার" />}
                 <Badge variant="outline" className="text-[10px] font-mono shrink-0">#{member.memberId}</Badge>
               </div>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <Badge className="text-[10px]">{member.designation && member.designation !== "সাধারণ সদস্য" ? member.designation : roleLabels[member.role] || "সদস্য"}</Badge>
                 {(member.shares || 1) > 1 && (
                   <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{member.shares} শেয়ার</Badge>
-                )}
-                {memberStatus === "active" && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-success inline-block" title="একটিভ" />
-                )}
-                {memberStatus === "inactive" && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-destructive inline-block" title="ইনঅ্যাক্টিভ" />
-                )}
-                {memberStatus === "leave" && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-warning inline-block" title="লিভ মেম্বার" />
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
