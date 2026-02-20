@@ -3,18 +3,19 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   FileText, Download, Loader2, ArrowLeft, Landmark, Wallet,
-  Users, TrendingDown, HandCoins, BarChart3, User
+  Users, TrendingDown, HandCoins, BarChart3, User, UserMinus, UserX
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAuth, isAdmin, isAdministrator } from "@/lib/auth";
 import {
   isConfigured, getFinanceSummary, getPaymentRecords, getBankTransactions,
-  getExpenses, getInvestments, getMembers, getMemberSummary, getSettings
+  getExpenses, getInvestments, getMembers, getMemberSummary, getSettings,
+  getWithdrawals
 } from "@/lib/googleSheets";
 import {
   generateFinanceSummaryHTML, generateReceiptListHTML, generateBankStatementHTML,
   generateExpenseListHTML, generateInvestmentListHTML, generateMemberListHTML,
-  generateMemberSummaryHTML, printHTML
+  generateMemberSummaryHTML, generateWithdrawalListHTML, printHTML
 } from "@/lib/invoiceGenerator";
 import BottomNav from "@/components/BottomNav";
 import PageHeader from "@/components/PageHeader";
@@ -34,6 +35,8 @@ const reportOptions: ReportOption[] = [
   { id: "expenses", label: "খরচের তালিকা", description: "সব খরচের বিবরণ ও পরিমাণ", icon: TrendingDown, roles: ["administrator", "admin"] },
   { id: "investments", label: "বিনিয়োগ তালিকা", description: "সব বিনিয়োগের বিবরণ ও আদায়", icon: HandCoins, roles: ["administrator"] },
   { id: "members", label: "সদস্যদের তালিকা", description: "সব সদস্যের নাম, কোড, ফোন, দল", icon: Users, roles: ["administrator", "admin"] },
+  { id: "withdrawal-inactive", label: "ইনঅ্যাক্টিভ সদস্য উত্তোলন", description: "ইনঅ্যাক্টিভ সদস্যদের উত্তোলিত টাকার তালিকা", icon: UserMinus, roles: ["administrator", "admin"] },
+  { id: "withdrawal-leave", label: "লিভ সদস্য উত্তোলন", description: "লিভ মেম্বারদের উত্তোলিত টাকার তালিকা", icon: UserX, roles: ["administrator", "admin"] },
   { id: "my-summary", label: "আমার পেমেন্ট সামারি", description: "নিজের জমা ও বকেয়ার সামারি", icon: User, roles: ["administrator", "admin", "member"] },
 ];
 
@@ -137,6 +140,30 @@ const Reports = () => {
             members = members.filter(m => m.assignedAdmin === user.id);
           }
           html = generateMemberListHTML(members, orgName, samitiCode);
+          break;
+        }
+        case "withdrawal-inactive": {
+          const [allMembers, allWithdrawals] = await Promise.all([getMembers(), getWithdrawals()]);
+          const inactiveIds = new Set(allMembers.filter(m => m.memberStatus === "inactive").map(m => m.id));
+          let filteredWithdrawals = allWithdrawals.filter(w => inactiveIds.has(w.memberId));
+          if (userRole === "admin") {
+            const myMemberIds = new Set(allMembers.filter(m => m.assignedAdmin === user.id).map(m => m.id));
+            filteredWithdrawals = filteredWithdrawals.filter(w => myMemberIds.has(w.memberId));
+          }
+          const memberMap = new Map(allMembers.map(m => [m.id, m]));
+          html = generateWithdrawalListHTML(filteredWithdrawals, memberMap, "ইনঅ্যাক্টিভ সদস্য উত্তোলন তালিকা", orgName, samitiCode);
+          break;
+        }
+        case "withdrawal-leave": {
+          const [allMembers, allWithdrawals] = await Promise.all([getMembers(), getWithdrawals()]);
+          const leaveIds = new Set(allMembers.filter(m => m.memberStatus === "leave").map(m => m.id));
+          let filteredWithdrawals = allWithdrawals.filter(w => leaveIds.has(w.memberId));
+          if (userRole === "admin") {
+            const myMemberIds = new Set(allMembers.filter(m => m.assignedAdmin === user.id).map(m => m.id));
+            filteredWithdrawals = filteredWithdrawals.filter(w => myMemberIds.has(w.memberId));
+          }
+          const memberMap = new Map(allMembers.map(m => [m.id, m]));
+          html = generateWithdrawalListHTML(filteredWithdrawals, memberMap, "লিভ সদস্য উত্তোলন তালিকা", orgName, samitiCode);
           break;
         }
         case "my-summary": {

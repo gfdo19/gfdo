@@ -1,4 +1,4 @@
-import type { PaymentRecord, Member, Expense, Investment } from "./types";
+import type { PaymentRecord, Member, Expense, Investment, WithdrawalRecord } from "./types";
 
 // --- CSS ---
 const baseCss = `
@@ -295,6 +295,41 @@ export function generateMemberSummaryHTML(
       </tbody>
     </table>` : "<p>কোনো পেমেন্ট রেকর্ড নেই</p>"}`;
   return wrap(`সদস্য সামারি — ${member.name}`, orgName, samitiCode, body);
+}
+
+// 8. Withdrawal List
+export function generateWithdrawalListHTML(
+  withdrawals: WithdrawalRecord[],
+  memberMap: Map<string, Member>,
+  title: string,
+  orgName: string,
+  samitiCode: string
+) {
+  const rows = [...withdrawals]
+    .sort((a, b) => (b.date || b.createdAt || "").localeCompare(a.date || a.createdAt || ""))
+    .map(w => {
+      const member = memberMap.get(w.memberId);
+      return `<tr>
+        <td>${member?.memberId || "—"}</td>
+        <td>${member?.name || "—"}</td>
+        <td>${w.date || "—"}</td>
+        <td style="text-align:right">${fmt(w.amount)}</td>
+        <td style="text-align:right">${fmt(w.totalDeposited)}</td>
+        <td>${w.adminName || "—"}</td>
+        <td>${w.note || "—"}</td>
+      </tr>`;
+    }).join("");
+
+  const totalWithdrawn = withdrawals.reduce((s, w) => s + Number(w.amount || 0), 0);
+  const body = `
+    <table>
+      <thead><tr><th>সদস্য কোড</th><th>নাম</th><th>তারিখ</th><th style="text-align:right">উত্তোলন</th><th style="text-align:right">মোট জমা</th><th>অ্যাডমিন</th><th>নোট</th></tr></thead>
+      <tbody>${rows}
+        <tr class="total-row"><td colspan="3">সর্বমোট উত্তোলন</td><td style="text-align:right">${fmt(totalWithdrawn)}</td><td colspan="3"></td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:10px;color:#64748b;">মোট রেকর্ড: ${withdrawals.length} টি</p>`;
+  return wrap(title, orgName, samitiCode, body);
 }
 
 // Print utility
