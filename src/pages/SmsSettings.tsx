@@ -45,6 +45,7 @@ export interface SmsConfig {
   apiUrl: string;
   apiKey: string;
   senderId: string;
+  smsType: "masking" | "non-masking";
   enabled: boolean;
   rules: SmsRule[];
 }
@@ -53,6 +54,7 @@ const DEFAULT_CONFIG: SmsConfig = {
   apiUrl: "",
   apiKey: "",
   senderId: "",
+  smsType: "non-masking",
   enabled: false,
   rules: [],
 };
@@ -134,7 +136,7 @@ const SmsSettings = () => {
       toast.error("টেস্ট নম্বর দিন");
       return;
     }
-    if (!config.apiUrl || !config.apiKey || !config.senderId) {
+    if (!config.apiUrl || !config.apiKey || (config.smsType === "masking" && !config.senderId)) {
       toast.error("প্রথমে API সেটিংস পূরণ করুন");
       return;
     }
@@ -292,16 +294,53 @@ const SmsSettings = () => {
               </div>
             </div>
 
+            {/* SMS Type Selection */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Sender ID</Label>
-              <Input
-                placeholder="GFDO বা আপনার সমিতির নাম"
-                value={config.senderId}
-                onChange={(e) => setConfig(prev => ({ ...prev, senderId: e.target.value }))}
-                className="h-10 text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground">প্রাপকের ফোনে যে নাম দেখাবে (Masking)</p>
+              <Label className="text-xs font-semibold">এসএমএস টাইপ</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfig(prev => ({ ...prev, smsType: "non-masking", senderId: "" }))}
+                  className={`flex-1 rounded-lg border px-3 py-2.5 text-xs font-medium transition-all ${
+                    config.smsType === "non-masking"
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "bg-muted/30 text-muted-foreground border-border hover:bg-muted/50"
+                  }`}
+                >
+                  নন-মাস্কিং
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfig(prev => ({ ...prev, smsType: "masking" }))}
+                  className={`flex-1 rounded-lg border px-3 py-2.5 text-xs font-medium transition-all ${
+                    config.smsType === "masking"
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "bg-muted/30 text-muted-foreground border-border hover:bg-muted/50"
+                  }`}
+                >
+                  মাস্কিং
+                </button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {config.smsType === "masking"
+                  ? "মাস্কিং: প্রাপক আপনার সমিতির নাম/ব্র্যান্ড দেখবে"
+                  : "নন-মাস্কিং: প্রাপক একটি র‍্যান্ডম নম্বর থেকে SMS পাবে"}
+              </p>
             </div>
+
+            {/* Sender ID - only for masking */}
+            {config.smsType === "masking" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Sender ID</Label>
+                <Input
+                  placeholder="GFDO বা আপনার সমিতির নাম"
+                  value={config.senderId}
+                  onChange={(e) => setConfig(prev => ({ ...prev, senderId: e.target.value }))}
+                  className="h-10 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">প্রাপকের ফোনে যে নাম দেখাবে</p>
+              </div>
+            )}
 
             {/* Test SMS */}
             <div className="rounded-lg bg-muted/30 border border-border/50 p-3 space-y-2">
