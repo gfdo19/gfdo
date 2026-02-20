@@ -300,7 +300,7 @@ const SmsSettings = () => {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfig(prev => ({ ...prev, smsType: "non-masking", senderId: "" }))}
+                  onClick={() => setConfig(prev => ({ ...prev, smsType: "non-masking" }))}
                   className={`flex-1 rounded-lg border px-3 py-2.5 text-xs font-medium transition-all ${
                     config.smsType === "non-masking"
                       ? "bg-primary text-primary-foreground border-primary shadow-sm"
@@ -328,19 +328,23 @@ const SmsSettings = () => {
               </p>
             </div>
 
-            {/* Sender ID - only for masking */}
-            {config.smsType === "masking" && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Sender ID</Label>
-                <Input
-                  placeholder="GFDO বা আপনার সমিতির নাম"
-                  value={config.senderId}
-                  onChange={(e) => setConfig(prev => ({ ...prev, senderId: e.target.value }))}
-                  className="h-10 text-xs"
-                />
-                <p className="text-[10px] text-muted-foreground">প্রাপকের ফোনে যে নাম দেখাবে</p>
-              </div>
-            )}
+            {/* Sender ID - always show with different labels */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">
+                {config.smsType === "masking" ? "Sender ID (ব্র্যান্ড নাম)" : "Sender ID (রেজিস্টার্ড নম্বর)"}
+              </Label>
+              <Input
+                placeholder={config.smsType === "masking" ? "GFDO বা আপনার সমিতির নাম" : "01XXXXXXXXX (গেটওয়ে প্যানেলে রেজিস্টার্ড নম্বর)"}
+                value={config.senderId}
+                onChange={(e) => setConfig(prev => ({ ...prev, senderId: e.target.value }))}
+                className="h-10 text-xs"
+              />
+              <p className="text-[10px] text-muted-foreground">
+                {config.smsType === "masking"
+                  ? "প্রাপকের ফোনে যে নাম দেখাবে"
+                  : "⚠️ smsinbd/bulksmsbd তে নন-মাস্কিং এও Sender ID বাধ্যতামূলক। আপনার গেটওয়ে প্যানেল থেকে অনুমোদিত Sender ID/নম্বর দিন।"}
+              </p>
+            </div>
 
             {/* Test SMS */}
             <div className="rounded-lg bg-muted/30 border border-border/50 p-3 space-y-2">
