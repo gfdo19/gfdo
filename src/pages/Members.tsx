@@ -447,11 +447,12 @@ const Members = () => {
                      {(member.shares || 1) > 1 && (
                        <span className="text-[10px] font-medium bg-primary/10 text-primary px-1 rounded">{member.shares}x শেয়ার</span>
                      )}
-                     {(member.memberStatus === "inactive" || member.memberStatus === "leave") && (
-                       <span className="text-[10px] font-medium bg-destructive/10 text-destructive px-1 rounded">
-                         {member.memberStatus === "inactive" ? "ইনঅ্যাক্টিভ" : "লিভ"}
-                       </span>
-                     )}
+                      {(() => {
+                        const status = member.memberStatus || "active";
+                        if (status === "active") return <span className="text-[10px] font-medium bg-success/10 text-success px-1 rounded">একটিভ</span>;
+                        if (status === "inactive") return <span className="text-[10px] font-medium bg-destructive/10 text-destructive px-1 rounded">ইনঅ্যাক্টিভ</span>;
+                        return <span className="text-[10px] font-medium bg-warning/10 text-warning px-1 rounded">লিভ</span>;
+                      })()}
                    <Phone className="h-3 w-3" />
                    <span>{member.phone}</span>
                  </div>

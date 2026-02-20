@@ -235,10 +235,14 @@ const MemberProfile = () => {
                 {(member.shares || 1) > 1 && (
                   <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{member.shares} শেয়ার</Badge>
                 )}
-                {isInactiveOrLeave && (
-                  <Badge variant="destructive" className="text-[10px]">
-                    {memberStatus === "inactive" ? "ইনঅ্যাক্টিভ" : "লিভ মেম্বার"}
-                  </Badge>
+                {memberStatus === "active" && (
+                  <Badge className="text-[10px] bg-success/20 text-success border-success/30">একটিভ</Badge>
+                )}
+                {memberStatus === "inactive" && (
+                  <Badge variant="destructive" className="text-[10px]">ইনঅ্যাক্টিভ</Badge>
+                )}
+                {memberStatus === "leave" && (
+                  <Badge className="text-[10px] bg-warning/20 text-warning border-warning/30">লিভ মেম্বার</Badge>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
