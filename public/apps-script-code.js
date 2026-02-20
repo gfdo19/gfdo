@@ -1956,7 +1956,7 @@ function sendSmsViaGateway(smsConfig, phone, message) {
         "&message=" + encodeURIComponent(message) +
         "&type=text";
       // মাস্কিং SMS হলে senderid যোগ করো, নন-মাস্কিং হলে বাদ দাও
-      if (senderId && senderId.trim() !== "") {
+      if (senderId && String(senderId).trim() !== "") {
         getUrl += "&senderid=" + encodeURIComponent(senderId);
       }
       options = { method: "get", muteHttpExceptions: true };
