@@ -233,6 +233,56 @@ const Dashboard = () => {
 
   const adminDuesCalc = isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null;
 
+  // Calculate admin's own personal member summary (admin is also a member)
+  const adminOwnSummary = (() => {
+    if (!isAdminOnly || !user) return null;
+    const adminMember = members.find(m => m.id === user.id || m.memberId === user.memberId);
+    if (!adminMember) return null;
+    const memberShares = adminMember.shares || 1;
+    const effectiveGroup = adminMember.memberGroup || (adminMember.group?.includes(",") ? adminMember.group.split(",")[0].trim() : adminMember.group);
+    const adminGroupData = allGroups.find(g => g.name === effectiveGroup);
+
+    // Monthly
+    const totalMonthlyDueAmount = adminGroupData ? calculateTotalMonthlyDue(new Date(adminGroupData.startDate), adminGroupData.monthlyRates) * memberShares : 0;
+    const myMonthlyDues = allMonthlyDues.filter(d => d.memberId === (adminMember.id || user.id));
+    const totalMonthlyPaid = myMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+    const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+
+    // Annual
+    const annualRate = (adminGroupData?.annualDueAmount || 0) * memberShares;
+    const gsd = adminGroupData ? new Date(adminGroupData.startDate) : new Date();
+    const sm = gsd.getMonth(); const sy = gsd.getFullYear();
+    const ffy = sm === 0 ? sy : sy + 1;
+    const cy = new Date().getFullYear();
+    const expYears = Math.max(0, cy - ffy + 1);
+    const totalAnnualExpected = annualRate * expYears;
+    const myAnnualDues = allAnnualDues.filter(d => d.memberId === (adminMember.id || user.id));
+    const totalAnnualPaid = myAnnualDues.reduce((sum, d) => {
+      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+      return sum + (d.amount || 0);
+    }, 0);
+    const annualDueRemaining = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+
+    // Special
+    const mySpecialDues = allSpecialDues.filter(d => d.memberId === (adminMember.id || user.id));
+    const totalSpecialPaid = mySpecialDues.reduce((sum, d) => {
+      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
+      return sum + (d.amount || 0);
+    }, 0);
+    const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+    const specialDueRemaining = Math.max(0, totalSpecialExpected - totalSpecialPaid);
+
+    return {
+      totalPaid: totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid,
+      totalDue: monthlyDueRemaining + annualDueRemaining + specialDueRemaining,
+      monthlyPaid: totalMonthlyPaid,
+      annualPaid: totalAnnualPaid,
+      specialPaid: totalSpecialPaid,
+    };
+  })();
+
   // Calculate unread notification count for current user
   const unreadNotificationCount = notifications.filter(n => {
     if (!user) return false;
@@ -658,10 +708,46 @@ const Dashboard = () => {
 
         {/* Admin-only: show own member count & summary */}
         {isAdminOnly && (
-          <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
-            <StatCard icon={Users} label="আমার সদস্য" value={`${myMembers.length}`} variant="primary" />
-            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="আমার সদস্যদের" />
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
+              <StatCard icon={Users} label="আমার সদস্য" value={`${myMembers.length}`} variant="primary" />
+              <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="আমার সদস্যদের (আমাসহ)" />
+            </div>
+
+            {/* Admin's own personal member summary */}
+            {adminOwnSummary && (
+              <div className="mb-5 animate-fade-in">
+                <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                  <User className="h-4 w-4 text-primary" />
+                  আমার ব্যক্তিগত হিসাব (সদস্য হিসেবে)
+                </h3>
+                <div className="grid grid-cols-2 gap-3 mb-3">
+                  <div className="rounded-xl bg-success/10 border border-success/20 p-4 text-center">
+                    <p className="text-xl font-bold text-success">{formatTaka(adminOwnSummary.totalPaid)}</p>
+                    <p className="text-xs text-muted-foreground mt-1">সর্বমোট জমা</p>
+                  </div>
+                  <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 text-center">
+                    <p className="text-xl font-bold text-destructive">{adminOwnSummary.totalDue > 0 ? formatTaka(adminOwnSummary.totalDue) : "নেই"}</p>
+                    <p className="text-xs text-muted-foreground mt-1">সর্বমোট বকেয়া</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+                    <p className="text-sm font-bold text-foreground">{formatTaka(adminOwnSummary.monthlyPaid)}</p>
+                    <p className="text-[9px] text-muted-foreground">মাসিক জমা</p>
+                  </div>
+                  <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+                    <p className="text-sm font-bold text-foreground">{formatTaka(adminOwnSummary.annualPaid)}</p>
+                    <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
+                  </div>
+                  <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
+                    <p className="text-sm font-bold text-foreground">{formatTaka(adminOwnSummary.specialPaid)}</p>
+                    <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {/* Payment Status Chart - Administrator only */}
