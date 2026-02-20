@@ -73,7 +73,7 @@ const AdminManagement = () => {
   const admins = configured ? allMembers.filter(m => m.role === "admin") : mockAdmins;
   const regularMembers = allMembers.filter(m => m.role === "member");
   const filtered = admins.filter(a =>
-    a.name.toLowerCase().includes(search.toLowerCase()) || a.phone.includes(search)
+    (a.name || "").toLowerCase().includes(search.toLowerCase()) || (a.phone || "").includes(search)
   );
 
   const getMemberCount = (adminId: string) =>
