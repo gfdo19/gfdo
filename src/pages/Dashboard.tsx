@@ -153,19 +153,21 @@ const Dashboard = () => {
   // Calculate accurate total dues for admin/administrator
   const calculateTotalDuesForMembers = (targetMembers: Member[]) => {
     let totalDue = 0;
+    let totalPaid = 0;
+    let totalExpected = 0;
     let fullyPaid = 0;
     let partialPaid = 0;
     let unpaidCount = 0;
 
     for (const member of targetMembers) {
       if (member.role === 'administrator') continue;
-      // Skip arrears for inactive/leave members
       const memberStatus = member.memberStatus || "active";
       const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
       const memberShares = member.shares || 1;
       let memberDue = 0;
+      let memberPaid = 0;
+      let memberExpected = 0;
 
-      // Monthly dues calculation using group rates (use memberGroup for admins)
       const effectiveGroup = member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group);
       const memberGroupData = allGroups.find(g => g.name === effectiveGroup);
       if (memberGroupData) {
@@ -174,9 +176,10 @@ const Dashboard = () => {
         const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === member.id);
         const totalMonthlyPaid = memberMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
         memberDue += Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+        memberPaid += totalMonthlyPaid;
+        memberExpected += totalMonthlyDueAmount;
       }
 
-      // Annual dues remaining: use group annualDueAmount × shares × expected years
       if (memberGroupData) {
         const groupStartDate2 = new Date(memberGroupData.startDate);
         const annualRate = (memberGroupData.annualDueAmount || 0) * memberShares;
@@ -193,9 +196,10 @@ const Dashboard = () => {
           return sum + (d.amount || 0);
         }, 0);
         memberDue += Math.max(0, totalAnnualExpected - totalAnnualPaid);
+        memberPaid += totalAnnualPaid;
+        memberExpected += totalAnnualExpected;
       }
 
-      // Special dues remaining: use definitions × shares
       const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
       const totalSpecialPaid = memberSpecialDues.reduce((sum, d) => {
         const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
@@ -204,17 +208,20 @@ const Dashboard = () => {
       }, 0);
       const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
       memberDue += Math.max(0, totalSpecialExpected - totalSpecialPaid);
+      memberPaid += totalSpecialPaid;
+      memberExpected += totalSpecialExpected;
 
-      // Only count arrears for active members
       if (!isInactiveOrLeave) {
         totalDue += memberDue;
+        totalPaid += memberPaid;
+        totalExpected += memberExpected;
       }
       if (memberDue === 0 || isInactiveOrLeave) fullyPaid++;
       else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || allAnnualDues.some(d => d.memberId === member.id && (d.amount || 0) > 0))) partialPaid++;
       else unpaidCount++;
     }
 
-    return { totalDue, fullyPaid, partialPaid, unpaidCount };
+    return { totalDue, totalPaid, totalExpected, fullyPaid, partialPaid, unpaidCount };
   };
 
   const handleOpenSettings = () => navigate("/settings");
@@ -673,7 +680,73 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* Payment Status Chart - Administrator only */}
+        {/* Admin Payment Summary Chart */}
+        {isAdminOnly && adminDuesCalc && adminDuesCalc.totalExpected > 0 && (
+          <div className="mb-5 rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
+            <h3 className="mb-3 text-sm font-semibold text-foreground flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              পেমেন্ট সামারি
+            </h3>
+            {/* Payment Rate Progress */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs text-muted-foreground">পরিশোধের হার</span>
+                <span className="text-sm font-bold text-primary">
+                  {Math.round((adminDuesCalc.totalPaid / adminDuesCalc.totalExpected) * 100)}%
+                </span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${Math.min(100, (adminDuesCalc.totalPaid / adminDuesCalc.totalExpected) * 100)}%` }}
+                />
+              </div>
+            </div>
+            {/* Paid vs Due bars */}
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <div className="h-2.5 w-2.5 rounded-full bg-success" />
+                    মোট পরিশোধিত
+                  </span>
+                  <span className="text-xs font-bold text-success">{formatTaka(adminDuesCalc.totalPaid)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-success transition-all" style={{ width: `${Math.min(100, (adminDuesCalc.totalPaid / adminDuesCalc.totalExpected) * 100)}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <div className="h-2.5 w-2.5 rounded-full bg-destructive" />
+                    মোট বকেয়া
+                  </span>
+                  <span className="text-xs font-bold text-destructive">{formatTaka(adminDuesCalc.totalDue)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-destructive transition-all" style={{ width: `${Math.min(100, (adminDuesCalc.totalDue / adminDuesCalc.totalExpected) * 100)}%` }} />
+                </div>
+              </div>
+            </div>
+            {/* Member payment status */}
+            <div className="mt-4 pt-3 border-t border-border/50 grid grid-cols-3 gap-2 text-center">
+              <div>
+                <p className="text-lg font-bold text-success">{adminDuesCalc.fullyPaid}</p>
+                <p className="text-[9px] text-muted-foreground">সম্পূর্ণ পরিশোধিত</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-accent">{adminDuesCalc.partialPaid}</p>
+                <p className="text-[9px] text-muted-foreground">আংশিক পরিশোধিত</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-destructive">{adminDuesCalc.unpaidCount}</p>
+                <p className="text-[9px] text-muted-foreground">বকেয়া আছে</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {isAdministratorUser && adminDuesCalc && (adminDuesCalc.fullyPaid > 0 || adminDuesCalc.partialPaid > 0 || adminDuesCalc.unpaidCount > 0) && (
           <div className="mb-5 rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
             <h3 className="mb-3 text-sm font-semibold text-foreground">সদস্যদের পেমেন্ট অবস্থা</h3>
