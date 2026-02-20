@@ -434,8 +434,8 @@ const Members = () => {
               }`}
             >
               {s.value === "active" && <span className="h-2 w-2 rounded-full bg-success inline-block" />}
-              {s.value === "inactive" && <span className="h-2 w-2 rounded-full bg-destructive inline-block" />}
-              {s.value === "leave" && <span className="h-2 w-2 rounded-full bg-warning inline-block" />}
+              {s.value === "inactive" && <span className="h-2 w-2 rounded-full bg-warning inline-block" />}
+              {s.value === "leave" && <span className="h-2 w-2 rounded-full bg-destructive inline-block" />}
               {s.label}
             </button>
           ))}
@@ -480,8 +480,8 @@ const Members = () => {
                       {(() => {
                         const status = member.memberStatus || "active";
                         if (status === "active") return <span className="h-2 w-2 rounded-full bg-success inline-block" title="একটিভ" />;
-                        if (status === "inactive") return <span className="h-2 w-2 rounded-full bg-destructive inline-block" title="ইনঅ্যাক্টিভ" />;
-                        return <span className="h-2 w-2 rounded-full bg-warning inline-block" title="লিভ" />;
+                        if (status === "inactive") return <span className="h-2 w-2 rounded-full bg-warning inline-block" title="ইনঅ্যাক্টিভ" />;
+                        return <span className="h-2 w-2 rounded-full bg-destructive inline-block" title="লিভ" />;
                       })()}
                    <Phone className="h-3 w-3" />
                    <span>{member.phone}</span>
