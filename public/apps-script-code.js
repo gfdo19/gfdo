@@ -1948,45 +1948,57 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     var urlLower = url.toLowerCase();
     var payload, options, response, result, responseCode;
     
-    // --- smsinbd / bulksmsbd গেটওয়ে ---
-    if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
-      // ফোন নম্বর ফরম্যাট - 88 প্রিফিক্স নিশ্চিত করো
+    // --- smsinbd গেটওয়ে (api_token, contact_number, senderid, message) ---
+    if (urlLower.indexOf("smsinbd") !== -1) {
       var formattedPhone = String(phone).replace(/[^0-9]/g, "");
       if (formattedPhone.indexOf("88") !== 0) {
         formattedPhone = "88" + formattedPhone;
       }
       
-      // POST with JSON body (smsinbd/bulksmsbd official format)
-      var jsonBody = {
-        "api_key": String(apiKey).trim(),
-        "number": formattedPhone,
-        "message": message,
-        "type": "text"
-      };
-      if (senderId && String(senderId).trim() !== "") {
-        jsonBody["senderid"] = String(senderId).trim();
-      }
+      var getUrl = url + 
+        "?api_token=" + encodeURIComponent(String(apiKey).trim()) + 
+        "&senderid=" + encodeURIComponent(String(senderId).trim()) + 
+        "&message=" + encodeURIComponent(message) + 
+        "&contact_number=" + encodeURIComponent(formattedPhone);
       
-      Logger.log("SMS POST Body: " + JSON.stringify(jsonBody));
+      Logger.log("smsinbd URL: " + getUrl);
       
-      options = {
-        method: "post",
-        contentType: "application/json",
-        payload: JSON.stringify(jsonBody),
-        muteHttpExceptions: true
-      };
-      response = UrlFetchApp.fetch(url, options);
+      options = { method: "get", muteHttpExceptions: true };
+      response = UrlFetchApp.fetch(getUrl, options);
       responseCode = response.getResponseCode();
       result = response.getContentText();
-      Logger.log("SMS Response Code: " + responseCode + ", Body: " + result);
+      Logger.log("smsinbd Response: " + responseCode + " - " + result);
       try { result = JSON.parse(result); } catch(e) {}
       
-      // এরর চেক
+      if (result && result.errormsg) {
+        throw new Error("Gateway error: " + result.errormsg);
+      }
       if (responseCode < 200 || responseCode >= 300) {
         throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
       }
-      if (result && (result.error || result.errormsg)) {
-        throw new Error("Gateway error: " + (result.errormsg || result.error || JSON.stringify(result)));
+      return { success: true, response: result, httpCode: responseCode };
+    }
+    
+    // --- bulksmsbd গেটওয়ে (api_key, number, senderid, message) ---
+    if (urlLower.indexOf("bulksmsbd") !== -1) {
+      var formattedPhone = String(phone).replace(/[^0-9]/g, "");
+      if (formattedPhone.indexOf("88") !== 0) {
+        formattedPhone = "88" + formattedPhone;
+      }
+      var getUrl = url + 
+        "?api_key=" + encodeURIComponent(String(apiKey).trim()) + 
+        "&number=" + encodeURIComponent(formattedPhone) + 
+        "&message=" + encodeURIComponent(message) + "&type=text";
+      if (senderId && String(senderId).trim() !== "") {
+        getUrl += "&senderid=" + encodeURIComponent(String(senderId).trim());
+      }
+      options = { method: "get", muteHttpExceptions: true };
+      response = UrlFetchApp.fetch(getUrl, options);
+      responseCode = response.getResponseCode();
+      result = response.getContentText();
+      try { result = JSON.parse(result); } catch(e) {}
+      if (responseCode < 200 || responseCode >= 300) {
+        throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
       }
       return { success: true, response: result, httpCode: responseCode };
     }
