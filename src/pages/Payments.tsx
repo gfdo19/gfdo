@@ -122,7 +122,7 @@ const Payments = () => {
   
   // Members available for payment form
   const payableMembers = isAdminOnly
-    ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId))
+    ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id))
     : members.filter(m => m.active !== false && m.role !== "administrator");
 
   // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
