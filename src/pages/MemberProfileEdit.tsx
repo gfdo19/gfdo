@@ -146,6 +146,10 @@ const MemberProfileEdit = () => {
     if (member.role === "admin") {
       delete dataToSave.group; // দায়িত্বপ্রাপ্ত দল পরিবর্তন হবে না
     }
+    // পাসওয়ার্ড খালি থাকলে আপডেট করবে না (আগেরটাই থাকবে)
+    if (!dataToSave.password) {
+      delete dataToSave.password;
+    }
     updateMutation.mutate(dataToSave);
   };
 
