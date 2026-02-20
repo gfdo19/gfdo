@@ -1940,13 +1940,16 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     var apiKey = smsConfig.apiKey;
     var senderId = smsConfig.senderId;
     
+    if (!url || !apiKey) {
+      throw new Error("API URL বা API Key খালি আছে");
+    }
+    
     // URL থেকে গেটওয়ে ডিটেক্ট
     var urlLower = url.toLowerCase();
-    var payload, options, response, result;
+    var payload, options, response, result, responseCode;
     
     // --- GET-based গেটওয়ে (smsinbd, bulksmsbd, greenweb ইত্যাদি) ---
     if (urlLower.indexOf("smsinbd") !== -1 || urlLower.indexOf("bulksmsbd") !== -1) {
-      // SMSinBD / BulkSMSBD - GET method with query params
       var getUrl = url + 
         "?api_key=" + encodeURIComponent(apiKey) + 
         "&senderid=" + encodeURIComponent(senderId) + 
@@ -1955,26 +1958,39 @@ function sendSmsViaGateway(smsConfig, phone, message) {
         "&type=text";
       options = { method: "get", muteHttpExceptions: true };
       response = UrlFetchApp.fetch(getUrl, options);
+      responseCode = response.getResponseCode();
       result = response.getContentText();
       try { result = JSON.parse(result); } catch(e) {}
-      return { success: true, response: result };
+      if (responseCode < 200 || responseCode >= 300) {
+        throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
+      }
+      // smsinbd specific error check
+      if (result && result.error) {
+        throw new Error("Gateway error: " + JSON.stringify(result));
+      }
+      return { success: true, response: result, httpCode: responseCode };
     }
     
     if (urlLower.indexOf("sms.net.bd") !== -1 || urlLower.indexOf("alphanet") !== -1) {
-      // Alpha Net / sms.net.bd
       var getUrl = url + 
         "?api_key=" + encodeURIComponent(apiKey) + 
         "&msg=" + encodeURIComponent(message) + 
         "&to=" + encodeURIComponent(phone);
       options = { method: "get", muteHttpExceptions: true };
       response = UrlFetchApp.fetch(getUrl, options);
+      responseCode = response.getResponseCode();
       result = response.getContentText();
       try { result = JSON.parse(result); } catch(e) {}
-      return { success: true, response: result };
+      if (responseCode < 200 || responseCode >= 300) {
+        throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
+      }
+      if (result && result.error) {
+        throw new Error("Gateway error: " + JSON.stringify(result));
+      }
+      return { success: true, response: result, httpCode: responseCode };
     }
     
     if (urlLower.indexOf("greenweb") !== -1) {
-      // GreenWeb
       payload = {
         to: phone,
         message: message,
@@ -1987,13 +2003,16 @@ function sendSmsViaGateway(smsConfig, phone, message) {
         muteHttpExceptions: true
       };
       response = UrlFetchApp.fetch(url, options);
+      responseCode = response.getResponseCode();
       result = response.getContentText();
       try { result = JSON.parse(result); } catch(e) {}
-      return { success: true, response: result };
+      if (responseCode < 200 || responseCode >= 300) {
+        throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
+      }
+      return { success: true, response: result, httpCode: responseCode };
     }
     
     if (urlLower.indexOf("elitbuzz") !== -1) {
-      // Elitbuzz
       var getUrl = url + 
         "?api_key=" + encodeURIComponent(apiKey) + 
         "&sender_id=" + encodeURIComponent(senderId) + 
@@ -2002,13 +2021,16 @@ function sendSmsViaGateway(smsConfig, phone, message) {
         "&type=text";
       options = { method: "get", muteHttpExceptions: true };
       response = UrlFetchApp.fetch(getUrl, options);
+      responseCode = response.getResponseCode();
       result = response.getContentText();
       try { result = JSON.parse(result); } catch(e) {}
-      return { success: true, response: result };
+      if (responseCode < 200 || responseCode >= 300) {
+        throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
+      }
+      return { success: true, response: result, httpCode: responseCode };
     }
     
     // --- ডিফল্ট: POST JSON (অন্যান্য গেটওয়ে) ---
-    // সব কমন ফিল্ড পাঠায় যাতে বেশিরভাগ গেটওয়ে কাজ করে
     payload = {
       api_key: apiKey,
       apikey: apiKey,
@@ -2028,10 +2050,15 @@ function sendSmsViaGateway(smsConfig, phone, message) {
       muteHttpExceptions: true
     };
     response = UrlFetchApp.fetch(url, options);
+    responseCode = response.getResponseCode();
     result = response.getContentText();
     try { result = JSON.parse(result); } catch(e) {}
-    return { success: true, response: result };
+    if (responseCode < 200 || responseCode >= 300) {
+      throw new Error("Gateway HTTP " + responseCode + ": " + JSON.stringify(result));
+    }
+    return { success: true, response: result, httpCode: responseCode };
   } catch (err) {
+    Logger.log("SMS Error: " + err.message);
     throw new Error("এসএমএস পাঠাতে ব্যর্থ: " + err.message);
   }
 }
