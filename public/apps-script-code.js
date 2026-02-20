@@ -1924,8 +1924,8 @@ function handleSaveSmsSettings(config) {
 
 function handleSendTestSms(phone) {
   var smsConfig = handleGetSmsSettings();
-  if (!smsConfig.apiUrl || !smsConfig.apiKey || !smsConfig.senderId) {
-    throw new Error("এসএমএস API সেটিংস পূরণ করা হয়নি");
+  if (!smsConfig.apiUrl || !smsConfig.apiKey) {
+    throw new Error("এসএমএস API URL ও API Key পূরণ করা হয়নি");
   }
   var settings = handleGetSettings();
   var orgName = settings.orgName || "সমিতি";
