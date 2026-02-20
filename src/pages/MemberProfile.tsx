@@ -3,17 +3,18 @@ import { formatBDShortDate } from "@/lib/dateUtils";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Phone, Mail, Calendar, Shield, ShieldCheck, User, Edit2, Save, X,
-  CheckCircle2, Clock, XCircle, Loader2, Image, FileText, CreditCard
+  CheckCircle2, Clock, XCircle, Loader2, Image, FileText, CreditCard, ArrowDownCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions, getPaymentRecords } from "@/lib/googleSheets";
+import { getMember, getMonthlyDues, getAnnualDues, getSpecialDues, getMemberSummary, updateMember, updateMonthlyDue, addMonthlyDue, isConfigured, getGroups, getSpecialDueDefinitions, getPaymentRecords, getWithdrawals, addWithdrawal, getMembers } from "@/lib/googleSheets";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import type { Member, MonthlyDue } from "@/lib/types";
+import type { Member, MonthlyDue, WithdrawalRecord } from "@/lib/types";
+import { MEMBER_STATUS_OPTIONS } from "@/lib/types";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
@@ -24,6 +25,7 @@ import SpecialDuesCard from "@/components/SpecialDuesCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import InvoiceDownload from "@/components/InvoiceDownload";
+import FileUpload from "@/components/FileUpload";
 import { getSettings } from "@/lib/googleSheets";
 
 const banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
@@ -78,6 +80,12 @@ const MemberProfile = () => {
   const [dueEditStatus, setDueEditStatus] = useState("unpaid");
   const [dueEditAmount, setDueEditAmount] = useState("");
   const [dueSaving, setDueSaving] = useState(false);
+  const [showWithdrawalDialog, setShowWithdrawalDialog] = useState(false);
+  const [withdrawalAmount, setWithdrawalAmount] = useState("");
+  const [withdrawalAdmin, setWithdrawalAdmin] = useState("");
+  const [withdrawalNote, setWithdrawalNote] = useState("");
+  const [withdrawalAppUrl, setWithdrawalAppUrl] = useState("");
+  const [withdrawalSaving, setWithdrawalSaving] = useState(false);
 
   // Mock member data for demo
   const mockMember: Member = {
@@ -135,6 +143,18 @@ const MemberProfile = () => {
     enabled: configured && !!id,
   });
 
+  const { data: withdrawals = [] } = useQuery({
+    queryKey: ["withdrawals", id],
+    queryFn: () => getWithdrawals(id!),
+    enabled: configured && !!id,
+  });
+
+  const { data: allMembers = [] } = useQuery({
+    queryKey: ["members"],
+    queryFn: getMembers,
+    enabled: configured,
+  });
+
   const { data: settings } = useQuery({
     queryKey: ["settings"],
     queryFn: getSettings,
@@ -142,6 +162,9 @@ const MemberProfile = () => {
   });
 
   const samitiCode = localStorage.getItem("samiti_code") || "";
+  const memberStatus = member.memberStatus || "active";
+  const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
+  const adminMembers = allMembers.filter(m => m.role === "admin" || m.role === "administrator");
 
   // Build the dues grid: year → month → status
   const years = generateYears(2024);
@@ -207,10 +230,15 @@ const MemberProfile = () => {
                 <h2 className="text-lg font-bold text-foreground truncate">{member.name}</h2>
                 <Badge variant="outline" className="text-[10px] font-mono shrink-0">#{member.memberId}</Badge>
               </div>
-              <div className="flex items-center gap-1.5 mt-1">
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <Badge className="text-[10px]">{member.designation && member.designation !== "সাধারণ সদস্য" ? member.designation : roleLabels[member.role] || "সদস্য"}</Badge>
                 {(member.shares || 1) > 1 && (
                   <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary">{member.shares} শেয়ার</Badge>
+                )}
+                {isInactiveOrLeave && (
+                  <Badge variant="destructive" className="text-[10px]">
+                    {memberStatus === "inactive" ? "ইনঅ্যাক্টিভ" : "লিভ মেম্বার"}
+                  </Badge>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -307,11 +335,37 @@ const MemberProfile = () => {
                      <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
                    </div>
                  </div>
-                 {/* Total Due */}
-                 <div className="mt-2 rounded-xl bg-destructive/10 p-2.5 text-center">
-                   <p className="text-base font-bold text-destructive">৳{totalDueRemaining.toLocaleString("bn-BD")}</p>
-                   <p className="text-[9px] text-muted-foreground">সমন্বিত মোট বকেয়া</p>
-                 </div>
+                 {/* Total Due - hide for inactive/leave members when viewed by admin */}
+                 {!isInactiveOrLeave && (
+                   <div className="mt-2 rounded-xl bg-destructive/10 p-2.5 text-center">
+                     <p className="text-base font-bold text-destructive">৳{totalDueRemaining.toLocaleString("bn-BD")}</p>
+                     <p className="text-[9px] text-muted-foreground">সমন্বিত মোট বকেয়া</p>
+                   </div>
+                 )}
+
+                 {/* Withdrawal section for inactive/leave members */}
+                 {isInactiveOrLeave && admin && (
+                   <>
+                     {/* Total withdrawn so far */}
+                     <div className="mt-2 rounded-xl bg-warning/10 p-2.5 text-center">
+                       <p className="text-base font-bold text-warning">
+                         ৳{withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0).toLocaleString("bn-BD")}
+                       </p>
+                       <p className="text-[9px] text-muted-foreground">মোট উত্তোলন</p>
+                     </div>
+                     <div className="mt-2">
+                       <Button
+                         onClick={() => setShowWithdrawalDialog(true)}
+                         className="w-full"
+                         variant="outline"
+                         size="sm"
+                       >
+                         <ArrowDownCircle className="h-4 w-4 mr-2" />
+                         উত্তোলন করুন
+                       </Button>
+                     </div>
+                   </>
+                 )}
                </>
              );
            })()}
@@ -684,6 +738,42 @@ const MemberProfile = () => {
                 </div>
               );
             })()}
+
+            {/* Withdrawal History */}
+            {withdrawals.length > 0 && (
+              <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
+                <div className="p-3 border-b border-border/50">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <ArrowDownCircle className="h-4 w-4 text-warning" />
+                    উত্তোলন হিস্ট্রি ({withdrawals.length})
+                  </h3>
+                </div>
+                <div className="divide-y divide-border/30">
+                  {[...withdrawals].sort((a, b) => (b.date || b.createdAt || "").localeCompare(a.date || a.createdAt || "")).map((w) => (
+                    <div key={w.id} className="px-4 py-3">
+                      <div className="flex items-start justify-between mb-1">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-foreground">উত্তোলন</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {w.date ? formatBDShortDate(w.date) : "—"} • অ্যাডমিন: {w.adminName || "—"}
+                          </p>
+                          {w.note && <p className="text-[11px] text-muted-foreground mt-0.5">নোট: {w.note}</p>}
+                        </div>
+                        <p className="text-sm font-bold text-warning">৳{Number(w.amount || 0).toLocaleString("bn-BD")}</p>
+                      </div>
+                      {w.applicationUrl && (
+                        <button
+                          onClick={() => setShowImageDialog({ url: w.applicationUrl, title: "আবেদনপত্র" })}
+                          className="mt-1 text-[11px] text-primary hover:underline flex items-center gap-1"
+                        >
+                          <Image className="h-3 w-3" /> আবেদনপত্র দেখুন
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -759,6 +849,135 @@ const MemberProfile = () => {
               }}>
                 {dueSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                 {dueSaving ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Withdrawal Dialog */}
+      {showWithdrawalDialog && (
+        <Dialog open={showWithdrawalDialog} onOpenChange={setShowWithdrawalDialog}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-sm">উত্তোলন ফর্ম</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs">অ্যাডমিন নির্বাচন *</Label>
+                <Select value={withdrawalAdmin} onValueChange={setWithdrawalAdmin}>
+                  <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
+                  <SelectContent>
+                    {adminMembers.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">মোট জমা (নির্ধারিত)</Label>
+                <div className="rounded-lg bg-success/10 px-3 py-2 text-center">
+                  <p className="text-sm font-bold text-success">
+                    ৳{(() => {
+                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
+                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                        return sum + (d.amount || 0);
+                      }, 0);
+                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                        return sum + (d.amount || 0);
+                      }, 0);
+                      return (totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid).toLocaleString("bn-BD");
+                    })()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">মোট উত্তোলিত</Label>
+                <div className="rounded-lg bg-warning/10 px-3 py-2 text-center">
+                  <p className="text-sm font-bold text-warning">
+                    ৳{withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0).toLocaleString("bn-BD")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">উত্তোলনের পরিমাণ (৳) *</Label>
+                <Input
+                  type="number"
+                  value={withdrawalAmount}
+                  onChange={(e) => setWithdrawalAmount(e.target.value)}
+                  placeholder="টাকার পরিমাণ"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">নোট</Label>
+                <Input
+                  value={withdrawalNote}
+                  onChange={(e) => setWithdrawalNote(e.target.value)}
+                  placeholder="বিস্তারিত নোট (ঐচ্ছিক)"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">আবেদনপত্র আপলোড</Label>
+                <FileUpload
+                  label="আবেদনপত্র"
+                  currentUrl={withdrawalAppUrl}
+                  memberId={member.memberId}
+                  fileType="withdrawalApp"
+                  onUploadComplete={(url) => setWithdrawalAppUrl(url)}
+                />
+              </div>
+
+              <Button
+                className="w-full"
+                disabled={withdrawalSaving || !withdrawalAmount || !withdrawalAdmin}
+                onClick={async () => {
+                  setWithdrawalSaving(true);
+                  try {
+                    const selectedAdmin = adminMembers.find(a => a.id === withdrawalAdmin);
+                    const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                    const totalAnnualPaid = annualDues.reduce((sum, d) => {
+                      if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                      return sum + (d.amount || 0);
+                    }, 0);
+                    const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                      if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                      return sum + (d.amount || 0);
+                    }, 0);
+
+                    await addWithdrawal({
+                      memberId: id!,
+                      amount: Number(withdrawalAmount),
+                      totalDeposited: totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid,
+                      adminId: withdrawalAdmin,
+                      adminName: selectedAdmin?.name || "",
+                      applicationUrl: withdrawalAppUrl,
+                      note: withdrawalNote,
+                      date: new Date().toISOString().split("T")[0],
+                    });
+
+                    queryClient.invalidateQueries({ queryKey: ["withdrawals", id] });
+                    toast({ title: "সফল!", description: "উত্তোলন রেকর্ড সংরক্ষিত হয়েছে" });
+                    setShowWithdrawalDialog(false);
+                    setWithdrawalAmount("");
+                    setWithdrawalAdmin("");
+                    setWithdrawalNote("");
+                    setWithdrawalAppUrl("");
+                  } catch (err) {
+                    toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "উত্তোলন সেভ করা যায়নি", variant: "destructive" });
+                  } finally {
+                    setWithdrawalSaving(false);
+                  }
+                }}
+              >
+                {withdrawalSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ArrowDownCircle className="h-4 w-4 mr-2" />}
+                {withdrawalSaving ? "সংরক্ষণ হচ্ছে..." : "উত্তোলন সংরক্ষণ করুন"}
               </Button>
             </div>
           </DialogContent>

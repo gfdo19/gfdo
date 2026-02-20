@@ -159,6 +159,9 @@ const Dashboard = () => {
 
     for (const member of targetMembers) {
       if (member.role === 'administrator') continue;
+      // Skip arrears for inactive/leave members
+      const memberStatus = member.memberStatus || "active";
+      const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
       const memberShares = member.shares || 1;
       let memberDue = 0;
 
@@ -202,8 +205,11 @@ const Dashboard = () => {
       const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
       memberDue += Math.max(0, totalSpecialExpected - totalSpecialPaid);
 
-      totalDue += memberDue;
-      if (memberDue === 0) fullyPaid++;
+      // Only count arrears for active members
+      if (!isInactiveOrLeave) {
+        totalDue += memberDue;
+      }
+      if (memberDue === 0 || isInactiveOrLeave) fullyPaid++;
       else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || allAnnualDues.some(d => d.memberId === member.id && (d.amount || 0) > 0))) partialPaid++;
       else unpaidCount++;
     }

@@ -2,6 +2,27 @@
 
 export type UserRole = "administrator" | "admin" | "member";
 
+export type MemberStatus = "active" | "inactive" | "leave";
+
+export const MEMBER_STATUS_OPTIONS: { value: MemberStatus; label: string }[] = [
+  { value: "active", label: "একটিভ" },
+  { value: "inactive", label: "ইনঅ্যাক্টিভ" },
+  { value: "leave", label: "লিভ মেম্বার" },
+];
+
+export interface WithdrawalRecord {
+  id: string;
+  memberId: string;
+  amount: number;
+  totalDeposited: number;
+  adminId: string;
+  adminName: string;
+  applicationUrl: string;
+  note: string;
+  date: string;
+  createdAt: string;
+}
+
 export interface NomineeInfo {
   name: string;
   phone: string;
@@ -46,6 +67,7 @@ export interface Member {
   avatar: string;
   joinDate: string;
   active: boolean;
+  memberStatus?: MemberStatus; // active | inactive | leave
   agreementPaper: string;
   addFee?: number;
   addFeeReceipt?: string;

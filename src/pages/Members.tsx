@@ -444,9 +444,14 @@ const Members = () => {
                     {member.designation && member.designation !== "সাধারণ সদস্য" && (
                       <span className="text-[10px] font-medium text-primary">{member.designation}</span>
                     )}
-                    {(member.shares || 1) > 1 && (
-                      <span className="text-[10px] font-medium bg-primary/10 text-primary px-1 rounded">{member.shares}x শেয়ার</span>
-                    )}
+                     {(member.shares || 1) > 1 && (
+                       <span className="text-[10px] font-medium bg-primary/10 text-primary px-1 rounded">{member.shares}x শেয়ার</span>
+                     )}
+                     {(member.memberStatus === "inactive" || member.memberStatus === "leave") && (
+                       <span className="text-[10px] font-medium bg-destructive/10 text-destructive px-1 rounded">
+                         {member.memberStatus === "inactive" ? "ইনঅ্যাক্টিভ" : "লিভ"}
+                       </span>
+                     )}
                    <Phone className="h-3 w-3" />
                    <span>{member.phone}</span>
                  </div>
