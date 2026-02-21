@@ -401,14 +401,15 @@ const Payments = () => {
           return;
         }
       }
-      // 1. Monthly dues - each month gets its defined rate from the group
+      // 1. Monthly dues - run ALL months in parallel for speed
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
+        const monthlyPromises = [];
         for (let i = fromIdx; i <= toIdx; i++) {
           const mo = monthOptions[i];
           const monthRate = getPerMonthRate(mo.label);
-          await addMonthlyDue({
+          monthlyPromises.push(addMonthlyDue({
             memberId: selectedMemberId,
             month: mo.label,
             amount: monthRate,
@@ -416,12 +417,14 @@ const Payments = () => {
             paidDate: today,
             receiver: receiverName,
             receiptUrl: receiptUrl,
-          });
+          }));
         }
+        await Promise.all(monthlyPromises);
       }
 
       // 2. Annual due payment
-      if (hasAnnual) {
+      const annualPromise = (async () => {
+        if (!hasAnnual) return;
         const group = groups.find(g => g.name === member?.group);
         const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
         if (memberAnnualDues.length > 0) {
@@ -452,17 +455,19 @@ const Payments = () => {
             receiptUrl: receiptUrl,
           });
         }
-      }
+      })();
 
-      // 3. Special dues payment
+      // 3. Special dues payment - run all in parallel
       const specialAmountsForRecord: Record<string, number> = {};
-      for (const [defId, amount] of Object.entries(specialAmounts)) {
-        if (!amount || Number(amount) <= 0) continue;
+      const specialEntries = Object.entries(specialAmounts).filter(([, v]) => Number(v) > 0);
+      // Pre-calculate record amounts
+      for (const [defId, amount] of specialEntries) {
         const def = specialDefs.find(d => d.id === defId);
-        if (!def) continue;
-
-        specialAmountsForRecord[def.title] = Number(amount);
-
+        if (def) specialAmountsForRecord[def.title] = Number(amount);
+      }
+      const specialPromises = specialEntries.map(async ([defId, amount]) => {
+        const def = specialDefs.find(d => d.id === defId);
+        if (!def) return;
         const memberSpecialDues = specialDues.filter(d => d.memberId === selectedMemberId && d.title === def.title);
         if (memberSpecialDues.length > 0) {
           const targetDue = memberSpecialDues.find(d => d.status !== "paid") || memberSpecialDues[0];
@@ -492,7 +497,10 @@ const Payments = () => {
             receiptUrl: receiptUrl,
           });
         }
-      }
+      });
+
+      // Wait for annual + special in parallel
+      await Promise.all([annualPromise, ...specialPromises]);
 
       // 4. Save unified payment record
       const totalMonthlyVal = hasMonthly ? Number(monthlyAmount) : 0;
