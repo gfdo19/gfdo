@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Clock, CheckCircle2, XCircle, Loader2, Eye, Edit, Send, Receipt, Image, Upload
 } from "lucide-react";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -168,7 +169,8 @@ const PaymentRequests = () => {
 
       // 2. Record annual due
       if (finalAnnual > 0) {
-        const group = groups.find(g => g.name === member?.group);
+        const memberGroupName = member?.memberGroup || member?.group?.split(",")[0]?.trim() || member?.group;
+        const group = groups.find(g => g.name === memberGroupName);
         const memberAnnualDues = annualDues.filter(d => d.memberId === reviewRequest.memberId);
         if (memberAnnualDues.length > 0) {
           const targetDue = memberAnnualDues.find(d => d.status !== "paid") || memberAnnualDues[0];
@@ -335,7 +337,7 @@ const PaymentRequests = () => {
                 <div className="flex items-start justify-between mb-2">
                   <div>
                     <p className="text-sm font-bold text-foreground">{req.memberName}</p>
-                    <p className="text-[11px] text-muted-foreground">{req.createdAt}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatBDShortDate(req.createdAt)}</p>
                   </div>
                   <Badge variant="outline" className={`text-[10px] ${sc.color}`}>
                     <StatusIcon className="h-3 w-3 mr-1" />

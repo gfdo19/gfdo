@@ -243,7 +243,7 @@ const MemberProfile = () => {
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{member.phone}</span>
                 {member.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{member.email}</span>}
-                {member.dateOfBirth && <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{member.dateOfBirth}</span>}
+                {member.dateOfBirth && <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatBDShortDate(member.dateOfBirth)}</span>}
               </div>
               <p className="mt-1 text-xs text-primary font-medium">{member.memberGroup || (member.group?.includes(",") ? member.group.split(",")[0].trim() : member.group)}</p>
               {(member.role === "admin") && member.group?.includes(",") && (

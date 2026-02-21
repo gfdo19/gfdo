@@ -415,21 +415,6 @@ const Payments = () => {
         throw new Error("Retry failed");
       };
 
-      // Helper: run promises in batches with retry
-      const runInBatches = async <T,>(tasks: (() => Promise<T>)[], batchSize = 3): Promise<T[]> => {
-        const results: T[] = [];
-        for (let i = 0; i < tasks.length; i += batchSize) {
-          const batch = tasks.slice(i, i + batchSize);
-          const batchResults = await Promise.all(batch.map(fn => withRetry(fn)));
-          results.push(...batchResults);
-          // Small delay between batches to let GAS breathe
-          if (i + batchSize < tasks.length) {
-            await new Promise(r => setTimeout(r, 300));
-          }
-        }
-        return results;
-      };
-
       // 1. Monthly dues - process SEQUENTIALLY one by one to maintain order
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
