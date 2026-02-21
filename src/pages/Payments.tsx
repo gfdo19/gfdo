@@ -18,6 +18,7 @@ import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import FileUpload from "@/components/FileUpload";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -910,7 +911,7 @@ const Payments = () => {
                     <span className="text-sm font-semibold text-foreground">{record.memberName}</span>
                     <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                       <CalendarDays className="h-3 w-3" />
-                      <span>{record.paidDate}</span>
+                      <span>{formatBDShortDate(record.paidDate)}</span>
                       {record.receiver && <span>• {record.receiver}</span>}
                     </div>
                   </div>
@@ -992,7 +993,7 @@ const Payments = () => {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-muted-foreground">তারিখ</span>
-                  <span className="text-sm">{viewRecord.paidDate}</span>
+                  <span className="text-sm">{formatBDShortDate(viewRecord.paidDate)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-muted-foreground">গ্রহণকারী</span>

@@ -6,6 +6,7 @@ import { getAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import type { Investment, InvestmentPayment } from "@/lib/types";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import FileUpload from "@/components/FileUpload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -374,7 +375,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn, isAdmin
                         <span className="text-sm font-medium text-foreground truncate">{inv.description}</span>
                       </div>
                       <div className="flex items-center gap-2 text-[10px] text-muted-foreground flex-wrap">
-                        <span>{inv.date}</span>
+                        <span>{formatBDShortDate(inv.date)}</span>
                         <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 font-medium">{inv.type}</span>
                         <span className={`rounded-full px-1.5 py-0.5 font-medium ${
                           inv.status === "active" ? "bg-success/10 text-success" :
