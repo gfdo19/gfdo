@@ -4,7 +4,7 @@ import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCirc
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals, getExpenses, getInvestments, getBankTransactions } from "@/lib/googleSheets";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
@@ -61,6 +61,31 @@ const Dashboard = () => {
   const { data: dashSummary } = useQuery({
     queryKey: ["dashboardSummary"],
     queryFn: getDashboardSummary,
+    enabled: configured && isAdministratorUser,
+  });
+
+  // Fetch expenses, investments, withdrawals, bank transactions for administrator
+  const { data: allExpenses = [] } = useQuery({
+    queryKey: ["expenses"],
+    queryFn: getExpenses,
+    enabled: configured && isAdministratorUser,
+  });
+
+  const { data: allInvestments = [] } = useQuery({
+    queryKey: ["investments"],
+    queryFn: getInvestments,
+    enabled: configured && isAdministratorUser,
+  });
+
+  const { data: allWithdrawals = [] } = useQuery({
+    queryKey: ["allWithdrawals"],
+    queryFn: () => getWithdrawals(),
+    enabled: configured && isAdministratorUser,
+  });
+
+  const { data: allPaymentRecords = [] } = useQuery({
+    queryKey: ["allPaymentRecords"],
+    queryFn: () => getPaymentRecords(),
     enabled: configured && isAdministratorUser,
   });
 
@@ -259,6 +284,55 @@ const Dashboard = () => {
     isAdminUser ? calculateTotalDuesForMembers(isAdminOnly ? myMembers : members.filter(m => m.role !== 'administrator')) : null,
     [isAdminUser, isAdminOnly, myMembers, members, calculateTotalDuesForMembers]
   );
+
+  // Calculate accurate financial summary from actual fetched data (administrator only)
+  const computedFinancials = useMemo(() => {
+    if (!isAdministratorUser) return null;
+
+    // আয়ের উৎস
+    const monthlyCollected = allMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + Number(d.amount || 0), 0);
+
+    const annualCollected = allAnnualDues.reduce((sum, d) => {
+      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+      return sum + Number(d.amount || 0);
+    }, 0);
+
+    const specialCollected = allSpecialDues.reduce((sum, d) => {
+      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
+      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+      return sum + Number(d.amount || 0);
+    }, 0);
+
+    const investmentProfit = allInvestments
+      .filter(i => i.status === "completed")
+      .reduce((s, i) => s + Number(i.profitAmount || 0), 0);
+
+    const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+
+    // ব্যয়ের খাত
+    const totalExpense = allExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+    const currentInvestmentLocked = allInvestments
+      .filter(i => i.status === "active")
+      .reduce((s, i) => s + Math.max(0, Number(i.amount || 0) - Number(i.totalPaid || 0)), 0);
+
+    const investmentLoss = allInvestments
+      .filter(i => i.status === "completed")
+      .reduce((s, i) => s + Number(i.lossAmount || 0), 0);
+
+    const totalWithdrawals = allWithdrawals.reduce((s, w) => s + Number(w.amount || 0), 0);
+
+    // ব্যাংক ও ক্যাশ (from finance/dashSummary as these need bank transaction data)
+    const bankBalance = finance?.bankBalance || dashSummary?.bankBalance || 0;
+    const adminCash = finance?.cashInHand || dashSummary?.adminCash || 0;
+
+    return {
+      monthlyCollected, annualCollected, specialCollected, investmentProfit, totalAddFee,
+      totalExpense, currentInvestmentLocked, investmentLoss, totalWithdrawals,
+      bankBalance, adminCash,
+    };
+  }, [isAdministratorUser, allMonthlyDues, allAnnualDues, allSpecialDues, allInvestments, allExpenses, allWithdrawals, members, finance, dashSummary]);
 
 
   // Calculate unread notification count for current user
@@ -683,11 +757,11 @@ const Dashboard = () => {
                 </div>
                 <div className="divide-y divide-border/30">
                   {(() => {
-                    const totalAddFee = dashSummary?.totalAddFee || members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
-                    const monthlyCol = dashSummary?.monthlyCollected || 0;
-                    const annualCol = dashSummary?.annualCollected || 0;
-                    const specialCol = dashSummary?.specialCollected || 0;
-                    const profitAmount = dashSummary?.investmentProfit || 0;
+                    const totalAddFee = computedFinancials?.totalAddFee || dashSummary?.totalAddFee || members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+                    const monthlyCol = computedFinancials?.monthlyCollected || dashSummary?.monthlyCollected || 0;
+                    const annualCol = computedFinancials?.annualCollected || dashSummary?.annualCollected || 0;
+                    const specialCol = computedFinancials?.specialCollected || dashSummary?.specialCollected || 0;
+                    const profitAmount = computedFinancials?.investmentProfit || dashSummary?.investmentProfit || 0;
                     const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalAddFee;
                     return (
                       <>
@@ -732,28 +806,37 @@ const Dashboard = () => {
                   </h3>
                 </div>
                 <div className="divide-y divide-border/30">
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">সাধারণ ব্যয়</span>
-                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalExpense) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">বিনিয়োগে আটকে আছে</span>
-                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.currentInvestmentLocked || 0) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">বিনিয়োগ ক্ষতি</span>
-                    <span className="text-xs font-bold text-foreground">{formatTaka(dashSummary?.investmentLoss || 0)}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">সদস্য উত্তোলন</span>
-                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalWithdrawals || 0) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5 bg-destructive/5">
-                    <span className="text-xs font-bold text-destructive">মোট ব্যয়</span>
-                    <span className="text-xs font-bold text-destructive">
-                      {dashSummary ? formatTaka((dashSummary.totalExpense || 0) + (dashSummary.currentInvestmentLocked || 0) + (dashSummary.investmentLoss || 0) + (dashSummary.totalWithdrawals || 0)) : "—"}
-                    </span>
-                  </div>
+                  {(() => {
+                    const expenseAmt = computedFinancials?.totalExpense ?? (dashSummary?.totalExpense || 0);
+                    const lockedAmt = computedFinancials?.currentInvestmentLocked ?? (dashSummary?.currentInvestmentLocked || 0);
+                    const lossAmt = computedFinancials?.investmentLoss ?? (dashSummary?.investmentLoss || 0);
+                    const withdrawAmt = computedFinancials?.totalWithdrawals ?? (dashSummary?.totalWithdrawals || 0);
+                    const totalExpenseAll = expenseAmt + lockedAmt + lossAmt + withdrawAmt;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">সাধারণ ব্যয়</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(expenseAmt)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিনিয়োগে আটকে আছে</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(lockedAmt)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিনিয়োগ ক্ষতি</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(lossAmt)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">সদস্য উত্তোলন</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(withdrawAmt)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5 bg-destructive/5">
+                          <span className="text-xs font-bold text-destructive">মোট ব্যয়</span>
+                          <span className="text-xs font-bold text-destructive">{formatTaka(totalExpenseAll)}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -766,24 +849,30 @@ const Dashboard = () => {
                   </h3>
                 </div>
                 <div className="divide-y divide-border/30">
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">ব্যাংকে আছে</span>
-                    <span className="text-xs font-bold text-info">{dashSummary ? formatTaka(dashSummary.bankBalance) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">অ্যাডমিনদের হাতে</span>
-                    <span className="text-xs font-bold text-accent">{dashSummary ? formatTaka(dashSummary.adminCash) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">মোট বকেয়া</span>
-                    <span className="text-xs font-bold text-destructive">{adminDuesCalc ? formatTaka(adminDuesCalc.totalDue) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-3 bg-primary/5">
-                    <span className="text-sm font-bold text-primary">নিট ব্যালেন্স</span>
-                    <span className="text-sm font-bold text-primary">
-                      {dashSummary ? formatTaka((dashSummary.bankBalance || 0) + (dashSummary.adminCash || 0)) : "—"}
-                    </span>
-                  </div>
+                  {(() => {
+                    const bankBal = computedFinancials?.bankBalance ?? (dashSummary?.bankBalance || 0);
+                    const adminCashVal = computedFinancials?.adminCash ?? (dashSummary?.adminCash || 0);
+                    return (
+                      <>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">ব্যাংকে আছে</span>
+                          <span className="text-xs font-bold text-info">{formatTaka(bankBal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">অ্যাডমিনদের হাতে</span>
+                          <span className="text-xs font-bold text-accent">{formatTaka(adminCashVal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">মোট বকেয়া</span>
+                          <span className="text-xs font-bold text-destructive">{adminDuesCalc ? formatTaka(adminDuesCalc.totalDue) : "—"}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-3 bg-primary/5">
+                          <span className="text-sm font-bold text-primary">নিট ব্যালেন্স</span>
+                          <span className="text-sm font-bold text-primary">{formatTaka(bankBal + adminCashVal)}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
