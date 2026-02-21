@@ -678,7 +678,7 @@ const Dashboard = () => {
                     const specialCol = dashSummary?.specialCollected || 0;
                     const profitAmount = dashSummary?.investmentProfit || 0;
                     const totalReturn = dashSummary?.totalReturn || 0;
-                    const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalAddFee;
+                    const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalReturn + totalAddFee;
                     return (
                       <>
                         <div className="flex items-center justify-between px-4 py-2.5">
@@ -693,12 +693,14 @@ const Dashboard = () => {
                           <span className="text-xs text-muted-foreground">বিশেষ চাঁদা</span>
                           <span className="text-xs font-bold text-foreground">{formatTaka(specialCol)}</span>
                         </div>
-                        {profitAmount > 0 && (
-                          <div className="flex items-center justify-between px-4 py-2.5">
-                            <span className="text-xs text-muted-foreground">বিনিয়োগ লাভ</span>
-                            <span className="text-xs font-bold text-foreground">{formatTaka(profitAmount)}</span>
-                          </div>
-                        )}
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিনিয়োগ থেকে আদায়</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(totalReturn)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিনিয়োগ লাভ</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(profitAmount)}</span>
+                        </div>
                         {totalAddFee > 0 && (
                           <div className="flex items-center justify-between px-4 py-2.5">
                             <span className="text-xs text-muted-foreground">সদস্য অ্যাড ফি</span>
@@ -732,12 +734,10 @@ const Dashboard = () => {
                     <span className="text-xs text-muted-foreground">বিনিয়োগে আটকে আছে</span>
                     <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.currentInvestmentLocked || 0) : "—"}</span>
                   </div>
-                  {(dashSummary?.investmentLoss || 0) > 0 && (
-                    <div className="flex items-center justify-between px-4 py-2.5">
-                      <span className="text-xs text-muted-foreground">বিনিয়োগ ক্ষতি</span>
-                      <span className="text-xs font-bold text-foreground">{formatTaka(dashSummary?.investmentLoss || 0)}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">বিনিয়োগ ক্ষতি</span>
+                    <span className="text-xs font-bold text-foreground">{formatTaka(dashSummary?.investmentLoss || 0)}</span>
+                  </div>
                   <div className="flex items-center justify-between px-4 py-2.5">
                     <span className="text-xs text-muted-foreground">সদস্য উত্তোলন</span>
                     <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalWithdrawals || 0) : "—"}</span>
