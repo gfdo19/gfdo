@@ -55,6 +55,7 @@ function initSheets() {
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
    getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"]);
   getOrCreateSheet("payment_requests", ["id", "memberId", "memberName", "assignedAdmin", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "grandTotal", "paymentMethod", "paymentProofUrl", "status", "adminNote", "createdAt", "reviewedAt", "reviewedBy"]);
+  getOrCreateSheet("withdrawals", ["id", "memberId", "amount", "totalDeposited", "adminId", "adminName", "applicationUrl", "note", "date", "createdAt"]);
   
   // ডিফল্ট অ্যাডমিন তৈরি
   var membersSheet = getSpreadsheet().getSheetByName("members");
@@ -805,6 +806,8 @@ function doPost(e) {
       case "getSmsSettings": result = handleGetSmsSettings(); break;
       case "saveSmsSettings": result = handleSaveSmsSettings(body.config); break;
       case "sendTestSms": result = handleSendTestSms(body.phone); break;
+      case "getWithdrawals": result = handleGetWithdrawals(body.memberId); break;
+      case "addWithdrawal": result = handleAddWithdrawal(body.withdrawal); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -1220,7 +1223,12 @@ function handleFinanceSummary() {
     else if (t.type === "withdrawal") bankBalance -= Number(t.amount) || 0;
   });
   
-  var netBalance = totalIncome - totalExpense - totalInvestment + totalReturn;
+  // সদস্য উত্তোলন মোট
+  var withdrawals = sheetToArray("withdrawals");
+  var totalWithdrawals = 0;
+  withdrawals.forEach(function(w) { totalWithdrawals += Number(w.amount) || 0; });
+  
+  var netBalance = totalIncome - totalExpense - totalInvestment + totalReturn - totalWithdrawals;
   var cashInHand = netBalance - bankBalance;
   if (cashInHand < 0) cashInHand = 0;
   
@@ -1232,6 +1240,7 @@ function handleFinanceSummary() {
     totalExpense: totalExpense,
     totalInvestment: totalInvestment,
     totalReturn: totalReturn,
+    totalWithdrawals: totalWithdrawals,
     recentTransactions: []
   };
 }
@@ -1357,8 +1366,13 @@ function handleDashboardSummary() {
     totalReturn += Number(inv.totalPaid) || 0;
   });
   
-  // অ্যাডমিনদের হাতে নগদ (আদায়/ফেরত সহ)
-  var netBalance = totalCollected - totalExpense - totalInvestment + totalReturn;
+  // সদস্য উত্তোলন মোট
+  var withdrawals = sheetToArray("withdrawals");
+  var totalWithdrawals = 0;
+  withdrawals.forEach(function(w) { totalWithdrawals += Number(w.amount) || 0; });
+  
+  // অ্যাডমিনদের হাতে নগদ (আদায়/ফেরত সহ, উত্তোলন বাদ)
+  var netBalance = totalCollected - totalExpense - totalInvestment + totalReturn - totalWithdrawals;
   var adminCash = netBalance - bankBalance;
   if (adminCash < 0) adminCash = 0;
   
@@ -1371,6 +1385,7 @@ function handleDashboardSummary() {
     adminCash: adminCash,
     totalInvestment: totalInvestment,
     totalReturn: totalReturn,
+    totalWithdrawals: totalWithdrawals,
     membersFullyPaid: membersFullyPaid,
     membersPartialPaid: membersPartialPaid,
     membersUnpaid: membersUnpaid
@@ -2093,6 +2108,34 @@ function sendSmsViaGateway(smsConfig, phone, message) {
     Logger.log("SMS Error: " + err.message);
     throw new Error("এসএমএস পাঠাতে ব্যর্থ: " + err.message);
   }
+}
+
+// ===== উত্তোলন (Withdrawals) =====
+function handleGetWithdrawals(memberId) {
+  var all = sheetToArray("withdrawals");
+  if (!memberId) return all;
+  return all.filter(function(w) { return String(w.memberId) === String(memberId); });
+}
+
+function handleAddWithdrawal(withdrawal) {
+  var sheet = getOrCreateSheet("withdrawals", ["id", "memberId", "amount", "totalDeposited", "adminId", "adminName", "applicationUrl", "note", "date", "createdAt"]);
+  var id = generateId();
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = {
+    id: id,
+    memberId: withdrawal.memberId || "",
+    amount: Number(withdrawal.amount) || 0,
+    totalDeposited: Number(withdrawal.totalDeposited) || 0,
+    adminId: withdrawal.adminId || "",
+    adminName: withdrawal.adminName || "",
+    applicationUrl: withdrawal.applicationUrl || "",
+    note: withdrawal.note || "",
+    date: withdrawal.date || new Date().toISOString().split("T")[0],
+    createdAt: new Date().toISOString()
+  };
+  var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
+  sheet.appendRow(row);
+  return data;
 }
 
 // ===== মাইগ্রেশন ফাংশন =====

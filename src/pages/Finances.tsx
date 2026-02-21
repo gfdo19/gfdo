@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, HandCoins, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction, getInvestments } from "@/lib/googleSheets";
+import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction, getInvestments, getWithdrawals } from "@/lib/googleSheets";
 import InvestmentManagement from "@/components/InvestmentManagement";
 import { isAdmin, getAuth, isAdministrator as checkAdministrator } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -85,6 +85,13 @@ const Finances = () => {
   const { data: investments = [] } = useQuery({
     queryKey: ["investments"],
     queryFn: getInvestments,
+    enabled: configured && canManage,
+  });
+
+  // উত্তোলন ডাটা
+  const { data: allWithdrawals = [] } = useQuery({
+    queryKey: ["withdrawals"],
+    queryFn: () => getWithdrawals(),
     enabled: configured && canManage,
   });
 
@@ -237,7 +244,7 @@ const Finances = () => {
                       const myInvestmentTotal = myInvestments.reduce((s, inv) => s + (Number(inv.amount) || 0), 0);
                       const myReturnTotal = myInvestments.reduce((s, inv) => s + (Number(inv.totalPaid) || 0), 0);
                       
-                      const myCashInHand = myCollected - myBankDeposit + myBankWithdrawal - myInvestmentTotal + myReturnTotal;
+                      const myCashInHand = myCollected - myBankDeposit + myBankWithdrawal - myInvestmentTotal + myReturnTotal - allWithdrawals.filter(w => w.adminId === user?.id).reduce((s, w) => s + (Number(w.amount) || 0), 0);
 
                       return (
                         <>
@@ -391,8 +398,13 @@ const Finances = () => {
                         const adminInvestmentTotal = adminInvestments.reduce((s, inv) => s + (Number(inv.amount) || 0), 0);
                         const adminReturnTotal = adminInvestments.reduce((s, inv) => s + (Number(inv.totalPaid) || 0), 0);
                         
-                        // হাতে নগদ = আদায় - ব্যাংকে জমা + ব্যাংক থেকে উত্তোলন - ইনভেস্ট + আদায়/ফেরত
-                        const cashInHand = adminCollected - adminBankDeposit + adminBankWithdrawal - adminInvestmentTotal + adminReturnTotal;
+                        // সদস্য উত্তোলন (এই অ্যাডমিনের মাধ্যমে)
+                        const adminMemberWithdrawals = allWithdrawals
+                          .filter(w => w.adminId === adm.id)
+                          .reduce((s, w) => s + (Number(w.amount) || 0), 0);
+                        
+                        // হাতে নগদ = আদায় - ব্যাংকে জমা + ব্যাংক থেকে উত্তোলন - ইনভেস্ট + আদায়/ফেরত - সদস্য উত্তোলন
+                        const cashInHand = adminCollected - adminBankDeposit + adminBankWithdrawal - adminInvestmentTotal + adminReturnTotal - adminMemberWithdrawals;
                         
                         return (
                           <div key={adm.id} className="rounded-lg bg-secondary/30 px-3 py-3">
@@ -434,6 +446,12 @@ const Finances = () => {
                                 <p className="text-[11px] font-bold text-accent">{formatTaka(adminReturnTotal)}</p>
                                 <p className="text-[8px] text-muted-foreground">আদায়/ফেরত</p>
                               </div>
+                              {adminMemberWithdrawals > 0 && (
+                                <div className="rounded bg-destructive/10 px-2 py-1.5">
+                                  <p className="text-[11px] font-bold text-destructive">{formatTaka(adminMemberWithdrawals)}</p>
+                                  <p className="text-[8px] text-muted-foreground">সদস্য উত্তোলন</p>
+                                </div>
+                              )}
                               <div className={`rounded px-2 py-1.5 ${cashInHand >= 0 ? "bg-success/10" : "bg-destructive/10"}`}>
                                 <p className={`text-[11px] font-bold ${cashInHand >= 0 ? "text-success" : "text-destructive"}`}>{formatTaka(cashInHand)}</p>
                                 <p className="text-[8px] text-muted-foreground">নিট নগদ</p>

@@ -82,7 +82,7 @@ const MemberProfile = () => {
   const [dueSaving, setDueSaving] = useState(false);
   const [showWithdrawalDialog, setShowWithdrawalDialog] = useState(false);
   const [withdrawalAmount, setWithdrawalAmount] = useState("");
-  const [withdrawalAdmin, setWithdrawalAdmin] = useState("");
+  const [withdrawalAdmin, setWithdrawalAdmin] = useState(currentUser?.role === "admin" ? (currentUser?.id || "") : "");
   const [withdrawalNote, setWithdrawalNote] = useState("");
   const [withdrawalAppUrl, setWithdrawalAppUrl] = useState("");
   const [withdrawalSaving, setWithdrawalSaving] = useState(false);
@@ -863,14 +863,19 @@ const MemberProfile = () => {
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label className="text-xs">অ্যাডমিন নির্বাচন *</Label>
-                <Select value={withdrawalAdmin} onValueChange={setWithdrawalAdmin}>
-                  <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
-                  <SelectContent>
-                    {adminMembers.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {/* অ্যাডমিন লগইন থাকলে ফিক্সড, অ্যাডমিনিস্ট্রেটর হলে সিলেক্ট */}
+                {currentUser?.role === "admin" ? (
+                    <Input value={currentUser?.name || ""} disabled className="bg-muted" />
+                ) : (
+                  <Select value={withdrawalAdmin} onValueChange={setWithdrawalAdmin}>
+                    <SelectTrigger><SelectValue placeholder="অ্যাডমিন নির্বাচন করুন" /></SelectTrigger>
+                    <SelectContent>
+                      {adminMembers.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div className="space-y-1">
