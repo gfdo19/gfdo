@@ -651,30 +651,116 @@ const Dashboard = () => {
           )}
         </div>
 
-        {/* Stats Grid - Administrator sees full stats, Admin sees their own */}
+        {/* Invoice-style Financial Summary - Administrator */}
         {isAdministratorUser && (
-          <div className="grid grid-cols-2 gap-3 mb-5 animate-fade-in">
-            {(() => {
-              const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
-              return (
-                <>
-                <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
-                <StatCard icon={Wallet} label="মোট জমা" value={dashSummary ? `৳${((dashSummary.totalCollected || 0) + (dashSummary.totalReturn || 0) + totalAddFee).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="চাঁদা + আদায় + অ্যাড ফি" />
-                </>
-              );
-            })()}
-            <StatCard icon={TrendingDown} label="মোট খরচ" value={dashSummary ? `৳${dashSummary.totalExpense.toLocaleString("bn-BD")}` : "—"} variant="default" />
-            <StatCard icon={Landmark} label="ব্যাংকে আছে" value={dashSummary ? `৳${dashSummary.bankBalance.toLocaleString("bn-BD")}` : "—"} variant="info" />
-            <StatCard icon={HandCoins} label="মোট ইনভেস্ট" value={dashSummary ? `৳${(dashSummary.totalInvestment || 0).toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="বিনিয়োগ" />
-            <StatCard icon={TrendingUp} label="মোট আদায়" value={dashSummary ? `৳${(dashSummary.totalReturn || 0).toLocaleString("bn-BD")}` : "—"} variant="primary" subtext="ইনভেস্ট থেকে" />
-            <StatCard icon={AlertCircle} label="মোট বকেয়া" value={adminDuesCalc ? `৳${adminDuesCalc.totalDue.toLocaleString("bn-BD")}` : "—"} variant="default" subtext="সকল সদস্যের" />
-            <StatCard icon={HandCoins} label="অ্যাডমিনদের হাতে" value={dashSummary ? `৳${dashSummary.adminCash.toLocaleString("bn-BD")}` : "—"} variant="accent" subtext="নগদ টাকা" />
-            {(() => {
-              const totalAddFee2 = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
-              return totalAddFee2 > 0 ? (
-                <StatCard icon={CreditCard} label="সদস্য অ্যাড ফি" value={`৳${totalAddFee2.toLocaleString("bn-BD")}`} variant="info" subtext="মোট রেজিস্ট্রেশন ফি" />
-              ) : null;
-            })()}
+          <div className="mb-5 animate-fade-in">
+            {/* Members Count Header */}
+            <div className="grid grid-cols-2 gap-3 mb-3">
+              <StatCard icon={Users} label="মোট সদস্য" value={dashSummary ? `${dashSummary.totalMembers}` : configured ? `${members.filter(m => m.role !== 'administrator').length}` : "—"} variant="primary" />
+              <StatCard icon={Users} label="একটিভ সদস্য" value={configured ? `${members.filter(m => m.role !== 'administrator' && (m.memberStatus || 'active') === 'active').length}` : "—"} variant="info" />
+            </div>
+
+            {/* Invoice-style card */}
+            <div className="rounded-2xl bg-card shadow-lg border border-border/50 overflow-hidden">
+              {/* আয়ের উৎস (Income Sources) */}
+              <div className="border-b border-border/50">
+                <div className="px-4 py-2.5 bg-success/10 border-b border-success/20">
+                  <h3 className="text-xs font-bold text-success flex items-center gap-2">
+                    <TrendingUp className="h-3.5 w-3.5" />
+                    আয়ের উৎস
+                  </h3>
+                </div>
+                <div className="divide-y divide-border/30">
+                  {(() => {
+                    const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+                    const monthlyCollected = dashSummary?.totalCollected || 0;
+                    const totalReturn = dashSummary?.totalReturn || 0;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">মোট চাঁদা সংগ্রহ</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(monthlyCollected)}</span>
+                        </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিনিয়োগ আদায়</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(totalReturn)}</span>
+                        </div>
+                        {totalAddFee > 0 && (
+                          <div className="flex items-center justify-between px-4 py-2.5">
+                            <span className="text-xs text-muted-foreground">সদস্য অ্যাড ফি</span>
+                            <span className="text-xs font-bold text-foreground">{formatTaka(totalAddFee)}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between px-4 py-2.5 bg-success/5">
+                          <span className="text-xs font-bold text-success">মোট আয়</span>
+                          <span className="text-xs font-bold text-success">{formatTaka(monthlyCollected + totalReturn + totalAddFee)}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* ব্যয়ের খাত (Expense Sources) */}
+              <div className="border-b border-border/50">
+                <div className="px-4 py-2.5 bg-destructive/10 border-b border-destructive/20">
+                  <h3 className="text-xs font-bold text-destructive flex items-center gap-2">
+                    <TrendingDown className="h-3.5 w-3.5" />
+                    ব্যয়ের খাত
+                  </h3>
+                </div>
+                <div className="divide-y divide-border/30">
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">সাধারণ ব্যয়</span>
+                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalExpense) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">মোট বিনিয়োগ</span>
+                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalInvestment || 0) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">সদস্য উত্তোলন</span>
+                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalWithdrawals || 0) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5 bg-destructive/5">
+                    <span className="text-xs font-bold text-destructive">মোট ব্যয়</span>
+                    <span className="text-xs font-bold text-destructive">
+                      {dashSummary ? formatTaka((dashSummary.totalExpense || 0) + (dashSummary.totalInvestment || 0) + (dashSummary.totalWithdrawals || 0)) : "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* মোট হিসাব (Net Summary) */}
+              <div>
+                <div className="px-4 py-2.5 bg-primary/10 border-b border-primary/20">
+                  <h3 className="text-xs font-bold text-primary flex items-center gap-2">
+                    <Wallet className="h-3.5 w-3.5" />
+                    মোট হিসাব
+                  </h3>
+                </div>
+                <div className="divide-y divide-border/30">
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">ব্যাংকে আছে</span>
+                    <span className="text-xs font-bold text-info">{dashSummary ? formatTaka(dashSummary.bankBalance) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">অ্যাডমিনদের হাতে</span>
+                    <span className="text-xs font-bold text-accent">{dashSummary ? formatTaka(dashSummary.adminCash) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">মোট বকেয়া</span>
+                    <span className="text-xs font-bold text-destructive">{adminDuesCalc ? formatTaka(adminDuesCalc.totalDue) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3 bg-primary/5">
+                    <span className="text-sm font-bold text-primary">নিট ব্যালেন্স</span>
+                    <span className="text-sm font-bold text-primary">
+                      {dashSummary ? formatTaka((dashSummary.bankBalance || 0) + (dashSummary.adminCash || 0)) : "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

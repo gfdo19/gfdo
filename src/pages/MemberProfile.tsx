@@ -908,6 +908,28 @@ const MemberProfile = () => {
               </div>
 
               <div className="space-y-1">
+                <Label className="text-xs">সর্বোচ্চ উত্তোলনযোগ্য</Label>
+                <div className="rounded-lg bg-primary/10 px-3 py-2 text-center">
+                  <p className="text-sm font-bold text-primary">
+                    ৳{(() => {
+                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
+                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                        return sum + (d.amount || 0);
+                      }, 0);
+                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
+                        return sum + (d.amount || 0);
+                      }, 0);
+                      const totalDeposited = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
+                      const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+                      return Math.max(0, totalDeposited - totalWithdrawn).toLocaleString("bn-BD");
+                    })()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
                 <Label className="text-xs">উত্তোলনের পরিমাণ (৳) *</Label>
                 <Input
                   type="number"
@@ -953,11 +975,20 @@ const MemberProfile = () => {
                       if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
                       return sum + (d.amount || 0);
                     }, 0);
+                    const totalDeposited = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
+                    const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+                    const maxWithdrawable = totalDeposited - totalWithdrawn;
+
+                    if (Number(withdrawalAmount) > maxWithdrawable) {
+                      toast({ title: "ত্রুটি", description: `সর্বোচ্চ উত্তোলনযোগ্য ৳${maxWithdrawable.toLocaleString("bn-BD")}। জমার চেয়ে বেশি উত্তোলন করা যাবে না।`, variant: "destructive" });
+                      setWithdrawalSaving(false);
+                      return;
+                    }
 
                     await addWithdrawal({
                       memberId: id!,
                       amount: Number(withdrawalAmount),
-                      totalDeposited: totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid,
+                      totalDeposited: totalDeposited,
                       adminId: withdrawalAdmin,
                       adminName: selectedAdmin?.name || "",
                       applicationUrl: withdrawalAppUrl,
