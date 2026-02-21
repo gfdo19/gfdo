@@ -672,19 +672,33 @@ const Dashboard = () => {
                 </div>
                 <div className="divide-y divide-border/30">
                   {(() => {
-                    const totalAddFee = members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
-                    const monthlyCollected = dashSummary?.totalCollected || 0;
+                    const totalAddFee = dashSummary?.totalAddFee || members.reduce((sum, m) => sum + (Number(m.addFee) || 0), 0);
+                    const monthlyCol = dashSummary?.monthlyCollected || 0;
+                    const annualCol = dashSummary?.annualCollected || 0;
+                    const specialCol = dashSummary?.specialCollected || 0;
+                    const profitAmount = dashSummary?.investmentProfit || 0;
                     const totalReturn = dashSummary?.totalReturn || 0;
+                    const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalAddFee;
                     return (
                       <>
                         <div className="flex items-center justify-between px-4 py-2.5">
-                          <span className="text-xs text-muted-foreground">মোট চাঁদা সংগ্রহ</span>
-                          <span className="text-xs font-bold text-foreground">{formatTaka(monthlyCollected)}</span>
+                          <span className="text-xs text-muted-foreground">মাসিক চাঁদা</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(monthlyCol)}</span>
                         </div>
                         <div className="flex items-center justify-between px-4 py-2.5">
-                          <span className="text-xs text-muted-foreground">বিনিয়োগ আদায়</span>
-                          <span className="text-xs font-bold text-foreground">{formatTaka(totalReturn)}</span>
+                          <span className="text-xs text-muted-foreground">এককালীন চাঁদা</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(annualCol)}</span>
                         </div>
+                        <div className="flex items-center justify-between px-4 py-2.5">
+                          <span className="text-xs text-muted-foreground">বিশেষ চাঁদা</span>
+                          <span className="text-xs font-bold text-foreground">{formatTaka(specialCol)}</span>
+                        </div>
+                        {profitAmount > 0 && (
+                          <div className="flex items-center justify-between px-4 py-2.5">
+                            <span className="text-xs text-muted-foreground">বিনিয়োগ লাভ</span>
+                            <span className="text-xs font-bold text-foreground">{formatTaka(profitAmount)}</span>
+                          </div>
+                        )}
                         {totalAddFee > 0 && (
                           <div className="flex items-center justify-between px-4 py-2.5">
                             <span className="text-xs text-muted-foreground">সদস্য অ্যাড ফি</span>
@@ -693,7 +707,7 @@ const Dashboard = () => {
                         )}
                         <div className="flex items-center justify-between px-4 py-2.5 bg-success/5">
                           <span className="text-xs font-bold text-success">মোট আয়</span>
-                          <span className="text-xs font-bold text-success">{formatTaka(monthlyCollected + totalReturn + totalAddFee)}</span>
+                          <span className="text-xs font-bold text-success">{formatTaka(totalIncome)}</span>
                         </div>
                       </>
                     );
@@ -715,9 +729,15 @@ const Dashboard = () => {
                     <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalExpense) : "—"}</span>
                   </div>
                   <div className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-xs text-muted-foreground">মোট বিনিয়োগ</span>
-                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalInvestment || 0) : "—"}</span>
+                    <span className="text-xs text-muted-foreground">বিনিয়োগে আটকে আছে</span>
+                    <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.currentInvestmentLocked || 0) : "—"}</span>
                   </div>
+                  {(dashSummary?.investmentLoss || 0) > 0 && (
+                    <div className="flex items-center justify-between px-4 py-2.5">
+                      <span className="text-xs text-muted-foreground">বিনিয়োগ ক্ষতি</span>
+                      <span className="text-xs font-bold text-foreground">{formatTaka(dashSummary?.investmentLoss || 0)}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between px-4 py-2.5">
                     <span className="text-xs text-muted-foreground">সদস্য উত্তোলন</span>
                     <span className="text-xs font-bold text-foreground">{dashSummary ? formatTaka(dashSummary.totalWithdrawals || 0) : "—"}</span>
@@ -725,7 +745,7 @@ const Dashboard = () => {
                   <div className="flex items-center justify-between px-4 py-2.5 bg-destructive/5">
                     <span className="text-xs font-bold text-destructive">মোট ব্যয়</span>
                     <span className="text-xs font-bold text-destructive">
-                      {dashSummary ? formatTaka((dashSummary.totalExpense || 0) + (dashSummary.totalInvestment || 0) + (dashSummary.totalWithdrawals || 0)) : "—"}
+                      {dashSummary ? formatTaka((dashSummary.totalExpense || 0) + (dashSummary.currentInvestmentLocked || 0) + (dashSummary.investmentLoss || 0) + (dashSummary.totalWithdrawals || 0)) : "—"}
                     </span>
                   </div>
                 </div>

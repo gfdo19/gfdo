@@ -291,6 +291,9 @@ export const rejectPaymentRequest = (id: string, data: {
 export const getDashboardSummary = (): Promise<{
   totalMembers: number;
   totalCollected: number;
+  monthlyCollected: number;
+  annualCollected: number;
+  specialCollected: number;
   totalExpense: number;
   bankBalance: number;
   totalDue: number;
@@ -298,6 +301,10 @@ export const getDashboardSummary = (): Promise<{
   totalInvestment: number;
   totalReturn: number;
   totalWithdrawals: number;
+  investmentProfit: number;
+  investmentLoss: number;
+  currentInvestmentLocked: number;
+  totalAddFee: number;
   membersFullyPaid: number;
   membersPartialPaid: number;
   membersUnpaid: number;
