@@ -677,8 +677,7 @@ const Dashboard = () => {
                     const annualCol = dashSummary?.annualCollected || 0;
                     const specialCol = dashSummary?.specialCollected || 0;
                     const profitAmount = dashSummary?.investmentProfit || 0;
-                    const totalReturn = dashSummary?.totalReturn || 0;
-                    const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalReturn + totalAddFee;
+                    const totalIncome = monthlyCol + annualCol + specialCol + profitAmount + totalAddFee;
                     return (
                       <>
                         <div className="flex items-center justify-between px-4 py-2.5">
@@ -692,10 +691,6 @@ const Dashboard = () => {
                         <div className="flex items-center justify-between px-4 py-2.5">
                           <span className="text-xs text-muted-foreground">বিশেষ চাঁদা</span>
                           <span className="text-xs font-bold text-foreground">{formatTaka(specialCol)}</span>
-                        </div>
-                        <div className="flex items-center justify-between px-4 py-2.5">
-                          <span className="text-xs text-muted-foreground">বিনিয়োগ থেকে আদায়</span>
-                          <span className="text-xs font-bold text-foreground">{formatTaka(totalReturn)}</span>
                         </div>
                         <div className="flex items-center justify-between px-4 py-2.5">
                           <span className="text-xs text-muted-foreground">বিনিয়োগ লাভ</span>
