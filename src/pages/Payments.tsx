@@ -401,15 +401,26 @@ const Payments = () => {
           return;
         }
       }
-      // 1. Monthly dues - run ALL months in parallel for speed
+      // Helper: run promises in batches to avoid Google Apps Script rate limiting
+      const runInBatches = async <T,>(tasks: (() => Promise<T>)[], batchSize = 5): Promise<T[]> => {
+        const results: T[] = [];
+        for (let i = 0; i < tasks.length; i += batchSize) {
+          const batch = tasks.slice(i, i + batchSize);
+          const batchResults = await Promise.all(batch.map(fn => fn()));
+          results.push(...batchResults);
+        }
+        return results;
+      };
+
+      // 1. Monthly dues - run in batches of 5
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
-        const monthlyPromises = [];
+        const monthlyTasks = [];
         for (let i = fromIdx; i <= toIdx; i++) {
           const mo = monthOptions[i];
           const monthRate = getPerMonthRate(mo.label);
-          monthlyPromises.push(addMonthlyDue({
+          monthlyTasks.push(() => addMonthlyDue({
             memberId: selectedMemberId,
             month: mo.label,
             amount: monthRate,
@@ -419,7 +430,7 @@ const Payments = () => {
             receiptUrl: receiptUrl,
           }));
         }
-        await Promise.all(monthlyPromises);
+        await runInBatches(monthlyTasks, 5);
       }
 
       // 2. Annual due payment
