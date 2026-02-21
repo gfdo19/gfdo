@@ -10,6 +10,7 @@ import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import BottomNav from "@/components/BottomNav";
 import FileUpload from "@/components/FileUpload";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -326,7 +327,7 @@ const Finances = () => {
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-sm text-foreground">{tx.desc}</p>
-                                <p className="text-[11px] text-muted-foreground">{tx.date}</p>
+                                <p className="text-[11px] text-muted-foreground">{formatBDShortDate(tx.date)}</p>
                               </div>
                               <span className={`text-sm font-semibold ${tx.amount.startsWith("+") ? "text-success" : "text-destructive"}`}>
                                 {tx.amount}
@@ -581,7 +582,7 @@ const Finances = () => {
                                   </span>
                                 </div>
                                 <p className="text-sm font-semibold text-foreground">{adminName}</p>
-                                <p className="text-[11px] text-muted-foreground">{txn.bankName} • {txn.date}</p>
+                                <p className="text-[11px] text-muted-foreground">{txn.bankName} • {formatBDShortDate(txn.date)}</p>
                               </div>
                               <div className="text-right flex-shrink-0">
                                 <p className="text-sm font-bold text-destructive">{formatTaka(Number(txn.amount) || 0)}</p>
@@ -637,7 +638,7 @@ const Finances = () => {
                                 }`}>
                                   {txn.type === "deposit" ? "জমা" : "উত্তোলন"}
                                 </span>
-                                <span className="text-[10px] text-muted-foreground">{txn.date}</span>
+                                <span className="text-[10px] text-muted-foreground">{formatBDShortDate(txn.date)}</span>
                               </div>
                               <p className="text-sm font-medium text-foreground">{txn.bankName}</p>
                               {txn.accountInfo && <p className="text-[10px] text-muted-foreground">{txn.accountInfo}</p>}
@@ -744,7 +745,7 @@ const Finances = () => {
                           <div>
                             <p className="text-sm font-medium text-foreground">{exp.description}</p>
                             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                              <span>{exp.date}</span>
+                              <span>{formatBDShortDate(exp.date)}</span>
                               <span className="rounded-full bg-secondary px-1.5 py-0.5">{exp.category}</span>
                             </div>
                           </div>

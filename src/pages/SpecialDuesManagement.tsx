@@ -189,7 +189,7 @@ const SpecialDuesManagement = () => {
                     {def.createdAt && (
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {def.createdAt}
+                        {(() => { try { const d = new Date(def.createdAt); return isNaN(d.getTime()) ? def.createdAt : d.toLocaleDateString("bn-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" }); } catch { return def.createdAt; } })()}
                       </span>
                     )}
                   </div>
