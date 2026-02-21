@@ -402,26 +402,33 @@ const Payments = () => {
           return;
         }
       }
-      // Helper: run a single task with retry on failure
-      const withRetry = async <T,>(fn: () => Promise<T>, retries = 2, delay = 1000): Promise<T> => {
+      // Helper: robust retry with exponential backoff for network/GAS issues
+      const withRetry = async <T,>(fn: () => Promise<T>, retries = 4, baseDelay = 1500): Promise<T> => {
         for (let attempt = 0; attempt <= retries; attempt++) {
           try {
             return await fn();
           } catch (err) {
             if (attempt === retries) throw err;
-            await new Promise(r => setTimeout(r, delay * (attempt + 1)));
+            const delay = baseDelay * Math.pow(1.5, attempt) + Math.random() * 500;
+            await new Promise(r => setTimeout(r, delay));
           }
         }
         throw new Error("Retry failed");
       };
 
-      // 1. Monthly dues - process SEQUENTIALLY one by one to maintain order
+      // 1. Monthly dues - process SEQUENTIALLY with progress tracking
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
+        const totalMonths = toIdx - fromIdx + 1;
         for (let i = fromIdx; i <= toIdx; i++) {
           const mo = monthOptions[i];
           const monthRate = getPerMonthRate(mo.label);
+          const progress = i - fromIdx + 1;
+          // Show progress for large batches
+          if (totalMonths > 6) {
+            toast({ title: "প্রসেসিং...", description: `মাসিক চাঁদা: ${progress}/${totalMonths} (${mo.label})` });
+          }
           await withRetry(() => addMonthlyDue({
             memberId: selectedMemberId,
             month: mo.label,
@@ -431,9 +438,9 @@ const Payments = () => {
             receiver: receiverName,
             receiptUrl: receiptUrl,
           }));
-          // Small delay between each month to prevent GAS rate limiting
+          // Longer delay between months to prevent GAS rate limiting & network issues
           if (i < toIdx) {
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 400));
           }
         }
       }
