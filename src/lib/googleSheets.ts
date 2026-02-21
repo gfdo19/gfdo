@@ -203,6 +203,7 @@ export const getFinanceSummary = (): Promise<{
   totalExpense: number;
   totalInvestment: number;
   totalReturn: number;
+  totalWithdrawals: number;
   recentTransactions: Array<{
     id: string;
     desc: string;
@@ -296,6 +297,7 @@ export const getDashboardSummary = (): Promise<{
   adminCash: number;
   totalInvestment: number;
   totalReturn: number;
+  totalWithdrawals: number;
   membersFullyPaid: number;
   membersPartialPaid: number;
   membersUnpaid: number;
