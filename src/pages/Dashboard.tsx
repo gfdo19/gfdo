@@ -4,10 +4,11 @@ import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCirc
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals } from "@/lib/googleSheets";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
+import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
@@ -140,6 +141,12 @@ const Dashboard = () => {
   const { data: memberSettings } = useQuery({
     queryKey: ["settings"],
     queryFn: getSettings,
+    enabled: configured && !!user && !isAdminUser,
+  });
+
+  const { data: memberWithdrawals = [] } = useQuery({
+    queryKey: ["myWithdrawals", user?.id],
+    queryFn: () => getWithdrawals(user!.id),
     enabled: configured && !!user && !isAdminUser,
   });
 
@@ -293,11 +300,15 @@ const Dashboard = () => {
       }
       return sum + (d.amount || 0);
     }, 0);
-    const grandTotalPaid = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
     
-    // Calculate total dues remaining
+    // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
+    const totalWithdrawn = memberWithdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+    const deduction = applyWithdrawalDeduction(totalMonthlyPaid, totalAnnualPaid, totalSpecialPaid, totalWithdrawn);
+    const grandTotalPaid = deduction.effectiveMonthlyPaid + deduction.effectiveAnnualPaid + deduction.effectiveSpecialPaid;
+    
+    // Calculate total dues remaining (using effective paid after withdrawal)
     const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
-    const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+    const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - deduction.effectiveMonthlyPaid);
     // Annual: use group annualDueAmount × shares × expected years
     const annualRate = (userGroup?.annualDueAmount || 0) * memberShares;
     const startMonth2 = groupStartDate.getMonth();
@@ -306,10 +317,10 @@ const Dashboard = () => {
     const currentYear = new Date().getFullYear();
     const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
     const totalAnnualExpected = annualRate * expectedAnnualYears;
-    const annualDueRemaining = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+    const annualDueRemaining = Math.max(0, totalAnnualExpected - deduction.effectiveAnnualPaid);
     // Special: use definitions × shares
     const totalSpecialExpected = specialDefs.reduce((sum, def) => sum + (def.amount * memberShares), 0);
-    const specialDueRemaining = Math.max(0, totalSpecialExpected - totalSpecialPaid);
+    const specialDueRemaining = Math.max(0, totalSpecialExpected - deduction.effectiveSpecialPaid);
     const grandTotalDue = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
     
     const samitiCode = localStorage.getItem("samiti_code") || "";
@@ -370,15 +381,15 @@ const Dashboard = () => {
           {/* Breakdown Stats */}
           <div className="grid grid-cols-3 gap-2 mb-4 animate-fade-in">
             <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
-              <p className="text-sm font-bold text-foreground">{formatTaka(totalMonthlyPaid)}</p>
+              <p className="text-sm font-bold text-foreground">{formatTaka(deduction.effectiveMonthlyPaid)}</p>
               <p className="text-[9px] text-muted-foreground">মাসিক জমা</p>
             </div>
             <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
-              <p className="text-sm font-bold text-foreground">{formatTaka(totalAnnualPaid)}</p>
+              <p className="text-sm font-bold text-foreground">{formatTaka(deduction.effectiveAnnualPaid)}</p>
               <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
             </div>
             <div className="rounded-xl bg-card border border-border/50 p-3 text-center">
-              <p className="text-sm font-bold text-foreground">{formatTaka(totalSpecialPaid)}</p>
+              <p className="text-sm font-bold text-foreground">{formatTaka(deduction.effectiveSpecialPaid)}</p>
               <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা</p>
             </div>
           </div>
