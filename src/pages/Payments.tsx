@@ -401,18 +401,35 @@ const Payments = () => {
           return;
         }
       }
-      // Helper: run promises in batches to avoid Google Apps Script rate limiting
-      const runInBatches = async <T,>(tasks: (() => Promise<T>)[], batchSize = 5): Promise<T[]> => {
+      // Helper: run a single task with retry on failure
+      const withRetry = async <T,>(fn: () => Promise<T>, retries = 2, delay = 1000): Promise<T> => {
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          try {
+            return await fn();
+          } catch (err) {
+            if (attempt === retries) throw err;
+            await new Promise(r => setTimeout(r, delay * (attempt + 1)));
+          }
+        }
+        throw new Error("Retry failed");
+      };
+
+      // Helper: run promises in batches with retry
+      const runInBatches = async <T,>(tasks: (() => Promise<T>)[], batchSize = 3): Promise<T[]> => {
         const results: T[] = [];
         for (let i = 0; i < tasks.length; i += batchSize) {
           const batch = tasks.slice(i, i + batchSize);
-          const batchResults = await Promise.all(batch.map(fn => fn()));
+          const batchResults = await Promise.all(batch.map(fn => withRetry(fn)));
           results.push(...batchResults);
+          // Small delay between batches to let GAS breathe
+          if (i + batchSize < tasks.length) {
+            await new Promise(r => setTimeout(r, 300));
+          }
         }
         return results;
       };
 
-      // 1. Monthly dues - run in batches of 5
+      // 1. Monthly dues - run in batches of 3 with retry
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
@@ -430,25 +447,24 @@ const Payments = () => {
             receiptUrl: receiptUrl,
           }));
         }
-        await runInBatches(monthlyTasks, 5);
+        await runInBatches(monthlyTasks, 3);
       }
 
-      // 2. Annual due payment
-      const annualPromise = (async () => {
-        if (!hasAnnual) return;
+      // 2. Annual due payment (sequential - one call)
+      if (hasAnnual) {
         const group = groups.find(g => g.name === member?.group);
         const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
         if (memberAnnualDues.length > 0) {
           const targetDue = memberAnnualDues.find(d => d.status !== "paid") || memberAnnualDues[0];
-          await addAnnualDuePayment(targetDue.id, {
+          await withRetry(() => addAnnualDuePayment(targetDue.id, {
             amount: Number(annualAmount),
             paidDate: today,
             receiver: receiverName,
             receiptNumber: receiptNumber,
             receiptUrl: receiptUrl,
-          });
+          }));
         } else if (group) {
-          const newDue = await addAnnualDue({
+          const newDue = await withRetry(() => addAnnualDue({
             memberId: selectedMemberId,
             year: String(new Date().getFullYear()),
             totalAmount: group.annualDueAmount || 0,
@@ -457,40 +473,39 @@ const Payments = () => {
             paidDate: "",
             receiver: "",
             receiptUrl: "",
-          });
-          await addAnnualDuePayment(newDue.id, {
+          }));
+          await withRetry(() => addAnnualDuePayment(newDue.id, {
             amount: Number(annualAmount),
             paidDate: today,
             receiver: receiverName,
             receiptNumber: receiptNumber,
             receiptUrl: receiptUrl,
-          });
+          }));
         }
-      })();
+      }
 
-      // 3. Special dues payment - run all in parallel
+      // 3. Special dues payment (sequential per special due)
       const specialAmountsForRecord: Record<string, number> = {};
       const specialEntries = Object.entries(specialAmounts).filter(([, v]) => Number(v) > 0);
-      // Pre-calculate record amounts
       for (const [defId, amount] of specialEntries) {
         const def = specialDefs.find(d => d.id === defId);
         if (def) specialAmountsForRecord[def.title] = Number(amount);
       }
-      const specialPromises = specialEntries.map(async ([defId, amount]) => {
+      for (const [defId, amount] of specialEntries) {
         const def = specialDefs.find(d => d.id === defId);
-        if (!def) return;
+        if (!def) continue;
         const memberSpecialDues = specialDues.filter(d => d.memberId === selectedMemberId && d.title === def.title);
         if (memberSpecialDues.length > 0) {
           const targetDue = memberSpecialDues.find(d => d.status !== "paid") || memberSpecialDues[0];
-          await addSpecialDuePayment(targetDue.id, {
+          await withRetry(() => addSpecialDuePayment(targetDue.id, {
             amount: Number(amount),
             paidDate: today,
             receiver: receiverName,
             receiptNumber: receiptNumber,
             receiptUrl: receiptUrl,
-          });
+          }));
         } else {
-          const newDue = await addSpecialDue({
+          const newDue = await withRetry(() => addSpecialDue({
             memberId: selectedMemberId,
             title: def.title,
             totalAmount: def.amount,
@@ -499,19 +514,16 @@ const Payments = () => {
             paidDate: "",
             receiver: "",
             receiptUrl: "",
-          });
-          await addSpecialDuePayment(newDue.id, {
+          }));
+          await withRetry(() => addSpecialDuePayment(newDue.id, {
             amount: Number(amount),
             paidDate: today,
             receiver: receiverName,
             receiptNumber: receiptNumber,
             receiptUrl: receiptUrl,
-          });
+          }));
         }
-      });
-
-      // Wait for annual + special in parallel
-      await Promise.all([annualPromise, ...specialPromises]);
+      }
 
       // 4. Save unified payment record
       const totalMonthlyVal = hasMonthly ? Number(monthlyAmount) : 0;
