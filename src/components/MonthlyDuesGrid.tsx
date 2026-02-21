@@ -27,14 +27,33 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, memberShar
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
 
-  // Generate years from start to current
+  // Find max year from advance payments
+  const maxDueYear = useMemo(() => {
+    let maxY = currentYear;
+    monthlyDues.forEach(d => {
+      if (!d.month) return;
+      let y = 0;
+      if (d.month.includes("-")) {
+        y = Number(d.month.split("-")[0]);
+      } else if (d.month.includes("T")) {
+        y = new Date(d.month).getFullYear();
+      } else {
+        const match = d.month.match(/(\d{4})/);
+        if (match) y = Number(match[1]);
+      }
+      if (y > maxY) maxY = y;
+    });
+    return maxY;
+  }, [monthlyDues, currentYear]);
+
+  // Generate years from start to max(current, advance)
   const years = useMemo(() => {
     const yrs: number[] = [];
-    for (let y = startYear; y <= currentYear; y++) {
+    for (let y = startYear; y <= maxDueYear; y++) {
       yrs.push(y);
     }
     return yrs;
-  }, [startYear, currentYear]);
+  }, [startYear, maxDueYear]);
 
   // Find due for a given year+month
   const getDue = (year: number, monthIndex: number): MonthlyDue | undefined => {
@@ -53,11 +72,17 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, memberShar
     });
   };
 
-  // Check if a month is active (within the range from start to current)
+  // Check if a month is active (from start onward - includes future)
   const isMonthActive = (year: number, monthIndex: number): boolean => {
     if (year < startYear || (year === startYear && monthIndex < startMonth)) return false;
-    if (year > currentYear || (year === currentYear && monthIndex > currentMonth)) return false;
     return true;
+  };
+
+  // Check if a month is in the future (advance)
+  const isAdvanceMonth = (year: number, monthIndex: number): boolean => {
+    if (year > currentYear) return true;
+    if (year === currentYear && monthIndex > currentMonth) return true;
+    return false;
   };
 
   // Get the expected rate for a specific month based on group rates
@@ -73,12 +98,20 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, memberShar
     }
     const due = getDue(year, monthIndex);
     const expectedRate = getExpectedRate(year, monthIndex);
+    const isAdvance = isAdvanceMonth(year, monthIndex);
+
     if (!due || due.status === "unpaid") {
+      if (isAdvance) {
+        return { status: "future", label: "—", bgClass: "bg-muted/30", textClass: "text-muted-foreground/30" };
+      }
       return { status: "unpaid", label: "✗", bgClass: "bg-destructive/15", textClass: "text-destructive font-bold" };
     }
     if (due.status === "paid") {
       const amount = Number(due.amount || expectedRate || 0);
       const amountStr = amount > 0 ? `৳${amount}` : "";
+      if (isAdvance) {
+        return { status: "advance", label: amountStr ? `${amountStr} ⏩` : "⏩", bgClass: "bg-info/15", textClass: "text-info font-bold" };
+      }
       return { status: "paid", label: amountStr ? `${amountStr} ✓` : "✓", bgClass: "bg-success/15", textClass: "text-success font-bold" };
     }
     return { status: "pending", label: "⏳", bgClass: "bg-warning/15", textClass: "text-warning font-bold" };
@@ -139,10 +172,14 @@ const MonthlyDuesGrid = ({ monthlyDues, memberGroup, groups, isAdmin, memberShar
       </ScrollArea>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-4 py-2.5 border-t border-border/50 bg-secondary/20">
+      <div className="flex items-center justify-center gap-3 flex-wrap py-2.5 border-t border-border/50 bg-secondary/20">
         <div className="flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-full bg-success" />
           <span className="text-[10px] text-muted-foreground">পরিশোধিত</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-info" />
+          <span className="text-[10px] text-muted-foreground">অগ্রিম</span>
         </div>
         <div className="flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-full bg-warning" />
