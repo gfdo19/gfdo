@@ -452,7 +452,8 @@ const Payments = () => {
 
       // 2. Annual due payment (sequential - one call)
       if (hasAnnual) {
-        const group = groups.find(g => g.name === member?.group);
+        const annualGroupName = member?.memberGroup || member?.group;
+        const group = groups.find(g => g.name === annualGroupName) || groups.find(g => g.name === annualGroupName?.split(",")[0]?.trim());
         const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
         if (memberAnnualDues.length > 0) {
           const targetDue = memberAnnualDues.find(d => d.status !== "paid") || memberAnnualDues[0];
