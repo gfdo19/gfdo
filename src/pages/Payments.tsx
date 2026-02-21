@@ -429,15 +429,14 @@ const Payments = () => {
         return results;
       };
 
-      // 1. Monthly dues - run in batches of 3 with retry
+      // 1. Monthly dues - process SEQUENTIALLY one by one to maintain order
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
-        const monthlyTasks = [];
         for (let i = fromIdx; i <= toIdx; i++) {
           const mo = monthOptions[i];
           const monthRate = getPerMonthRate(mo.label);
-          monthlyTasks.push(() => addMonthlyDue({
+          await withRetry(() => addMonthlyDue({
             memberId: selectedMemberId,
             month: mo.label,
             amount: monthRate,
@@ -446,15 +445,23 @@ const Payments = () => {
             receiver: receiverName,
             receiptUrl: receiptUrl,
           }));
+          // Small delay between each month to prevent GAS rate limiting
+          if (i < toIdx) {
+            await new Promise(r => setTimeout(r, 200));
+          }
         }
-        await runInBatches(monthlyTasks, 3);
       }
 
       // 2. Annual due payment (sequential - one call)
       if (hasAnnual) {
         const annualGroupName = member?.memberGroup || member?.group;
-        const group = groups.find(g => g.name === annualGroupName) || groups.find(g => g.name === annualGroupName?.split(",")[0]?.trim());
+        const group = groups.find(g => g.name === annualGroupName) || 
+                      groups.find(g => g.name === annualGroupName?.split(",")[0]?.trim()) ||
+                      (groups.length > 0 ? groups.find(g => member?.group?.includes(g.name)) : null);
         const memberAnnualDues = annualDues.filter(d => d.memberId === selectedMemberId);
+        const annualRate = group?.annualDueAmount || 0;
+        const totalAnnualExpected = annualRate * (member?.shares || 1);
+        
         if (memberAnnualDues.length > 0) {
           const targetDue = memberAnnualDues.find(d => d.status !== "paid") || memberAnnualDues[0];
           await withRetry(() => addAnnualDuePayment(targetDue.id, {
@@ -464,11 +471,12 @@ const Payments = () => {
             receiptNumber: receiptNumber,
             receiptUrl: receiptUrl,
           }));
-        } else if (group) {
+        } else {
+          // Create new annual due record then add payment - even without group, use the entered amount
           const newDue = await withRetry(() => addAnnualDue({
             memberId: selectedMemberId,
             year: String(new Date().getFullYear()),
-            totalAmount: group.annualDueAmount || 0,
+            totalAmount: totalAnnualExpected || Number(annualAmount),
             amount: 0,
             status: "unpaid",
             paidDate: "",
