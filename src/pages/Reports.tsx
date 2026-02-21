@@ -65,12 +65,13 @@ const Reports = () => {
 
       switch (reportId) {
         case "finance": {
-          const [data, allPayments, expenses, investments, members] = await Promise.all([
+          const [data, allPayments, expenses, investments, members, withdrawals] = await Promise.all([
             getFinanceSummary(),
             getPaymentRecords(),
             getExpenses(),
             getInvestments(),
             getMembers(),
+            getWithdrawals(),
           ]);
 
           // আয়ের উৎস ব্রেকডাউন
@@ -100,9 +101,12 @@ const Reports = () => {
             .filter(i => i.status === "active")
             .reduce((s, i) => s + Math.max(0, Number(i.amount || 0) - Number(i.totalPaid || 0)), 0);
 
+          // সদস্য উত্তোলন
+          const totalWithdrawals = withdrawals.reduce((s, w) => s + Number(w.amount || 0), 0);
+
           html = generateFinanceSummaryHTML({
             monthlyIncome, annualIncome, specialIncome, investmentProfit, addFeeIncome,
-            totalExpenseAmount, investmentLoss, activeInvestmentOutstanding,
+            totalExpenseAmount, investmentLoss, activeInvestmentOutstanding, totalWithdrawals,
             bankBalance: data.bankBalance, cashInHand: data.cashInHand,
           }, orgName, samitiCode);
           break;

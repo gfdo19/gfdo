@@ -52,12 +52,13 @@ export function generateFinanceSummaryHTML(
     monthlyIncome: number; annualIncome: number; specialIncome: number;
     investmentProfit: number; addFeeIncome: number;
     totalExpenseAmount: number; investmentLoss: number; activeInvestmentOutstanding: number;
+    totalWithdrawals: number;
     bankBalance: number; cashInHand: number;
   },
   orgName: string, samitiCode: string
 ) {
   const totalIncome = data.monthlyIncome + data.annualIncome + data.specialIncome + data.investmentProfit + data.addFeeIncome;
-  const totalExpense = data.totalExpenseAmount + data.investmentLoss + data.activeInvestmentOutstanding;
+  const totalExpense = data.totalExpenseAmount + data.investmentLoss + data.activeInvestmentOutstanding + data.totalWithdrawals;
   const balance = totalIncome - totalExpense;
 
   const body = `
@@ -84,6 +85,7 @@ export function generateFinanceSummaryHTML(
           <tr><td>মোট খরচ (Expenses)</td><td style="text-align:right">${fmt(data.totalExpenseAmount)}</td></tr>
           <tr><td>বিনিয়োগে ক্ষতি (Investment Loss)</td><td style="text-align:right">${fmt(data.investmentLoss)}</td></tr>
           <tr><td>চলমান বিনিয়োগে আটকে থাকা অর্থ</td><td style="text-align:right">${fmt(data.activeInvestmentOutstanding)}</td></tr>
+          <tr><td>সদস্য উত্তোলন</td><td style="text-align:right">${fmt(data.totalWithdrawals)}</td></tr>
           <tr class="total-row"><td><b>সর্বমোট ব্যয়/বরাদ্দ</b></td><td style="text-align:right"><b>${fmt(totalExpense)}</b></td></tr>
         </tbody>
       </table>
