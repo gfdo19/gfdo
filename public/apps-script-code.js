@@ -1266,25 +1266,28 @@ function handleDashboardSummary() {
   var bankTxns = sheetToArray("bank_transactions");
   var specialDefs = sheetToArray("special_due_definitions");
   
-  // মোট জমা (সকল সদস্যের পেমেন্ট)
-  var totalCollected = 0;
-  monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { totalCollected += Number(m.amount) || 0; });
+  // মোট জমা (সকল সদস্যের পেমেন্ট) — আলাদা আলাদা
+  var monthlyCollected = 0;
+  var annualCollected = 0;
+  var specialCollected = 0;
+  monthly.filter(function(m) { return m.status === "paid"; }).forEach(function(m) { monthlyCollected += Number(m.amount) || 0; });
   annual.forEach(function(a) {
     var payments = a.payments || [];
     if (payments.length > 0) {
-      payments.forEach(function(p) { totalCollected += Number(p.amount) || 0; });
+      payments.forEach(function(p) { annualCollected += Number(p.amount) || 0; });
     } else {
-      totalCollected += Number(a.amount) || 0;
+      annualCollected += Number(a.amount) || 0;
     }
   });
   special.forEach(function(s) {
     var payments = s.payments || [];
     if (payments.length > 0) {
-      payments.forEach(function(p) { totalCollected += Number(p.amount) || 0; });
+      payments.forEach(function(p) { specialCollected += Number(p.amount) || 0; });
     } else {
-      totalCollected += Number(s.amount) || 0;
+      specialCollected += Number(s.amount) || 0;
     }
   });
+  var totalCollected = monthlyCollected + annualCollected + specialCollected;
   
   // মোট খরচ
   var totalExpense = 0;
@@ -1366,6 +1369,17 @@ function handleDashboardSummary() {
     totalReturn += Number(inv.totalPaid) || 0;
   });
   
+  // বিনিয়োগ লাভ ও ক্ষতি
+  var investmentProfit = 0;
+  var investmentLoss = 0;
+  investments.forEach(function(inv) {
+    investmentProfit += Number(inv.profitAmount) || 0;
+    investmentLoss += Number(inv.lossAmount) || 0;
+  });
+  
+  // বিনিয়োগে বর্তমানে আটকে আছে
+  var currentInvestmentLocked = Math.max(0, totalInvestment - totalReturn);
+  
   // সদস্য উত্তোলন মোট
   var withdrawals = sheetToArray("withdrawals");
   var totalWithdrawals = 0;
@@ -1376,9 +1390,16 @@ function handleDashboardSummary() {
   var adminCash = netBalance - bankBalance;
   if (adminCash < 0) adminCash = 0;
   
+  // সদস্য অ্যাড ফি
+  var totalAddFee = 0;
+  members.forEach(function(m) { totalAddFee += Number(m.addFee) || 0; });
+  
   return {
     totalMembers: totalMembers,
     totalCollected: totalCollected,
+    monthlyCollected: monthlyCollected,
+    annualCollected: annualCollected,
+    specialCollected: specialCollected,
     totalExpense: totalExpense,
     bankBalance: bankBalance,
     totalDue: totalDue,
@@ -1386,6 +1407,10 @@ function handleDashboardSummary() {
     totalInvestment: totalInvestment,
     totalReturn: totalReturn,
     totalWithdrawals: totalWithdrawals,
+    investmentProfit: investmentProfit,
+    investmentLoss: investmentLoss,
+    currentInvestmentLocked: currentInvestmentLocked,
+    totalAddFee: totalAddFee,
     membersFullyPaid: membersFullyPaid,
     membersPartialPaid: membersPartialPaid,
     membersUnpaid: membersUnpaid
