@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Member, MonthlyDue, WithdrawalRecord } from "@/lib/types";
 import { MEMBER_STATUS_OPTIONS } from "@/lib/types";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
+import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -280,31 +281,36 @@ const MemberProfile = () => {
                }
                return sum + (d.amount || 0);
              }, 0);
-             // Monthly total
-             const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-             const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
-             const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
-             const grandTotalCalc = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
+              // Monthly total
+              const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
+              const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
+              const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
 
-              // Calculate total monthly due using rate ranges × shares
-              const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
-              const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
+              // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
+              const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+              const deduction = applyWithdrawalDeduction(totalMonthlyPaid, totalAnnualPaid, totalSpecialPaid, totalWithdrawn);
               
-              // Annual due remaining: use group's annualDueAmount × shares × number of expected years
-              const annualRate = (memberGroup?.annualDueAmount || 0) * memberShares;
-              const startMonth2 = groupStartDate.getMonth();
-              const startYear2 = groupStartDate.getFullYear();
-              const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
-              const currentYear = now.getFullYear();
-              const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
-              const totalAnnualExpected = annualRate * expectedAnnualYears;
-              const annualDueRemaining = Math.max(0, totalAnnualExpected - totalAnnualPaid);
+              const grandTotalCalc = deduction.effectiveMonthlyPaid + deduction.effectiveAnnualPaid + deduction.effectiveSpecialPaid;
 
-              // Special due remaining: use definitions × shares
-              const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
-              const specialDueRemaining = Math.max(0, totalSpecialExpected - totalSpecialPaid);
+               // Calculate total monthly due using rate ranges × shares
+               const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
+               const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - deduction.effectiveMonthlyPaid);
+               
+               // Annual due remaining: use group's annualDueAmount × shares × number of expected years
+               const annualRate = (memberGroup?.annualDueAmount || 0) * memberShares;
+               const startMonth2 = groupStartDate.getMonth();
+               const startYear2 = groupStartDate.getFullYear();
+               const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
+               const currentYear = now.getFullYear();
+               const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
+               const totalAnnualExpected = annualRate * expectedAnnualYears;
+               const annualDueRemaining = Math.max(0, totalAnnualExpected - deduction.effectiveAnnualPaid);
 
-              const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
+               // Special due remaining: use definitions × shares
+               const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+               const specialDueRemaining = Math.max(0, totalSpecialExpected - deduction.effectiveSpecialPaid);
+
+               const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
 
              return (
                <>
@@ -322,14 +328,14 @@ const MemberProfile = () => {
                      <p className="text-[9px] text-muted-foreground">মোট জমা</p>
                    </div>
                  </div>
-                 {/* Annual & Special summary */}
+                 {/* Annual & Special summary - showing effective amounts after withdrawal */}
                  <div className="mt-2 grid grid-cols-2 gap-2">
                    <div className="rounded-xl bg-info/10 p-2 text-center">
-                     <p className="text-sm font-bold text-info">৳{totalAnnualPaid.toLocaleString("bn-BD")}</p>
+                     <p className="text-sm font-bold text-info">৳{deduction.effectiveAnnualPaid.toLocaleString("bn-BD")}</p>
                      <p className="text-[9px] text-muted-foreground">এককালীন জমা</p>
                    </div>
                    <div className="rounded-xl bg-accent/10 p-2 text-center">
-                     <p className="text-sm font-bold text-accent">৳{totalSpecialPaid.toLocaleString("bn-BD")}</p>
+                     <p className="text-sm font-bold text-accent">৳{deduction.effectiveSpecialPaid.toLocaleString("bn-BD")}</p>
                      <p className="text-[9px] text-muted-foreground">বিশেষ চাঁদা জমা</p>
                    </div>
                  </div>
