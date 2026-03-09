@@ -1,4 +1,5 @@
 import type { PaymentRecord, Member, Expense, Investment, WithdrawalRecord } from "./types";
+import { formatBDShortDate } from "./dateUtils";
 
 // --- CSS ---
 const baseCss = `
@@ -126,7 +127,7 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
     } else {
       receiptMap.set(key, {
         receiptNumber: key,
-        paidDate: r.paidDate || "—",
+        paidDate: formatBDShortDate(r.paidDate || ""),
         memberId: String(r.memberId || "—"),
         memberName: r.memberName || "—",
         monthlyAmount: Number(r.monthlyAmount || 0),
@@ -307,7 +308,7 @@ export function generateMemberSummaryHTML(
     const specialTotal: number = Object.values(sp).reduce<number>((s, v) => s + Number(v || 0), 0);
     return `<tr>
       <td>${r.receiptNumber || "—"}</td>
-      <td>${r.paidDate || "—"}</td>
+      <td>${formatBDShortDate(r.paidDate || "")}</td>
       <td style="text-align:right">${fmt(r.monthlyAmount)}</td>
       <td style="text-align:right">${fmt(r.annualAmount)}</td>
       <td style="text-align:right">${fmt(specialTotal)}</td>
