@@ -127,7 +127,7 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
     } else {
       receiptMap.set(key, {
         receiptNumber: key,
-        paidDate: r.paidDate || "—",
+        paidDate: formatBDShortDate(r.paidDate || ""),
         memberId: String(r.memberId || "—"),
         memberName: r.memberName || "—",
         monthlyAmount: Number(r.monthlyAmount || 0),
