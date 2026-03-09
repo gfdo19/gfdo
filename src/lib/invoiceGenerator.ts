@@ -139,9 +139,13 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
     }
   }
 
-  // Add member add fees (registration fees) into receipt map
+  // Add member add fees (registration fees) into receipt map — deduplicate by member ID
   if (members) {
+    const processedMemberIds = new Set<string>();
     for (const m of members) {
+      const memberId = String(m.id || m.memberId || "");
+      if (processedMemberIds.has(memberId)) continue;
+      processedMemberIds.add(memberId);
       const fee = Number(m.addFee || 0);
       if (fee <= 0) continue;
       const key = String(m.addFeeReceipt || "—");
