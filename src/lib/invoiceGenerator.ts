@@ -108,9 +108,9 @@ export function generateFinanceSummaryHTML(
 }
 
 // 2. Receipt List
-export function generateReceiptListHTML(records: PaymentRecord[], orgName: string, samitiCode: string) {
+export function generateReceiptListHTML(records: PaymentRecord[], orgName: string, samitiCode: string, members?: Member[]) {
   // Aggregate records by receipt number
-  const receiptMap = new Map<string, { receiptNumber: string; paidDate: string; memberId: string; memberName: string; monthlyAmount: number; annualAmount: number; specialTotal: number; grandTotal: number }>();
+  const receiptMap = new Map<string, { receiptNumber: string; paidDate: string; memberId: string; memberName: string; monthlyAmount: number; annualAmount: number; specialTotal: number; addFee: number; grandTotal: number }>();
 
   for (const r of records) {
     const key = String(r.receiptNumber || "—");
@@ -132,12 +132,47 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
         monthlyAmount: Number(r.monthlyAmount || 0),
         annualAmount: Number(r.annualAmount || 0),
         specialTotal,
+        addFee: 0,
         grandTotal: Number(r.grandTotal || 0),
       });
     }
   }
 
-  const aggregated = [...receiptMap.values()].sort((a, b) => a.receiptNumber.localeCompare(b.receiptNumber));
+  // Add member add fees (registration fees) into receipt map
+  if (members) {
+    for (const m of members) {
+      const fee = Number(m.addFee || 0);
+      if (fee <= 0) continue;
+      const key = String(m.addFeeReceipt || "—");
+      if (receiptMap.has(key)) {
+        const existing = receiptMap.get(key)!;
+        existing.addFee += fee;
+        existing.grandTotal += fee;
+      } else {
+        receiptMap.set(key, {
+          receiptNumber: key,
+          paidDate: "—",
+          memberId: String(m.memberId || m.id || "—"),
+          memberName: m.name || "—",
+          monthlyAmount: 0,
+          annualAmount: 0,
+          specialTotal: 0,
+          addFee: fee,
+          grandTotal: fee,
+        });
+      }
+    }
+  }
+
+  // Sort numerically by receipt number
+  const aggregated = [...receiptMap.values()].sort((a, b) => {
+    const numA = parseInt(a.receiptNumber, 10);
+    const numB = parseInt(b.receiptNumber, 10);
+    if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+    if (!isNaN(numA)) return -1;
+    if (!isNaN(numB)) return 1;
+    return a.receiptNumber.localeCompare(b.receiptNumber);
+  });
 
   const rows = aggregated.map(r => `<tr>
       <td>${r.receiptNumber}</td>
@@ -147,15 +182,16 @@ export function generateReceiptListHTML(records: PaymentRecord[], orgName: strin
       <td style="text-align:right">${fmt(r.monthlyAmount)}</td>
       <td style="text-align:right">${fmt(r.annualAmount)}</td>
       <td style="text-align:right">${fmt(r.specialTotal)}</td>
+      <td style="text-align:right">${fmt(r.addFee)}</td>
       <td style="text-align:right"><b>${fmt(r.grandTotal)}</b></td>
     </tr>`).join("");
 
-  const grandTotal = records.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+  const grandTotal = aggregated.reduce((s, r) => s + r.grandTotal, 0);
   const body = `
     <table>
-      <thead><tr><th>রিসিপ্ট নম্বর</th><th>তারিখ</th><th>সদস্য কোড</th><th>নাম</th><th style="text-align:right">মাসিক জমা</th><th style="text-align:right">এককালীন জমা</th><th style="text-align:right">বিশেষ জমা</th><th style="text-align:right">মোট</th></tr></thead>
+      <thead><tr><th>রিসিপ্ট নম্বর</th><th>তারিখ</th><th>সদস্য কোড</th><th>নাম</th><th style="text-align:right">মাসিক জমা</th><th style="text-align:right">এককালীন জমা</th><th style="text-align:right">বিশেষ জমা</th><th style="text-align:right">অ্যাড ফি</th><th style="text-align:right">মোট</th></tr></thead>
       <tbody>${rows}
-        <tr class="total-row"><td colspan="7">সর্বমোট জমা</td><td style="text-align:right">${fmt(grandTotal)}</td></tr>
+        <tr class="total-row"><td colspan="8">সর্বমোট জমা</td><td style="text-align:right">${fmt(grandTotal)}</td></tr>
       </tbody>
     </table>
     <p style="font-size:10px;color:#64748b;">মোট রিসিপ্ট: ${aggregated.length} টি</p>`;

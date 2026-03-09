@@ -112,12 +112,15 @@ const Reports = () => {
           break;
         }
         case "receipts": {
-          let records = await getPaymentRecords();
+          const [records, allMembersForReceipt] = await Promise.all([getPaymentRecords(), getMembers()]);
+          let filteredRecords = records;
+          let filteredMembers = allMembersForReceipt;
           // Admin: filter to own collections only
           if (userRole === "admin") {
-            records = records.filter(r => r.receiver === user.name);
+            filteredRecords = records.filter(r => r.receiver === user.name);
+            filteredMembers = allMembersForReceipt.filter(m => m.assignedAdmin === user.id);
           }
-          html = generateReceiptListHTML(records, orgName, samitiCode);
+          html = generateReceiptListHTML(filteredRecords, orgName, samitiCode, filteredMembers);
           break;
         }
         case "bank": {
