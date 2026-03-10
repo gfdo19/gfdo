@@ -281,6 +281,13 @@ const Payments = () => {
     };
   }, [selectedMemberId, members, groups, allMonthlyDues, monthOptions, annualDues, specialDues, settings]);
 
+  // Paid months set for the selected member
+  const paidMonthsSet = useMemo(() => {
+    if (!selectedMemberId) return new Set<string>();
+    const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === selectedMemberId);
+    return new Set(memberMonthlyDues.filter(d => d.status === "paid").map(d => d.month));
+  }, [selectedMemberId, allMonthlyDues]);
+
   const monthToOptions = useMemo(() => {
     if (!monthFrom) return monthOptions;
     const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
