@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image, Search } from "lucide-react";
+import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image, Search, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -280,6 +280,13 @@ const Payments = () => {
       groupName: member.group,
     };
   }, [selectedMemberId, members, groups, allMonthlyDues, monthOptions, annualDues, specialDues, settings]);
+
+  // Paid months set for the selected member
+  const paidMonthsSet = useMemo(() => {
+    if (!selectedMemberId) return new Set<string>();
+    const memberMonthlyDues = allMonthlyDues.filter(d => d.memberId === selectedMemberId);
+    return new Set(memberMonthlyDues.filter(d => d.status === "paid").map(d => d.month));
+  }, [selectedMemberId, allMonthlyDues]);
 
   const monthToOptions = useMemo(() => {
     if (!monthFrom) return monthOptions;
@@ -691,7 +698,12 @@ const Payments = () => {
                               <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="মাস থেকে" /></SelectTrigger>
                               <SelectContent>
                                 {monthOptions.map((m) => (
-                                  <SelectItem key={m.label} value={m.label} className="text-xs">{m.label}</SelectItem>
+                                  <SelectItem key={m.label} value={m.label} className="text-xs">
+                                    <span className="flex items-center gap-1.5">
+                                      {m.label}
+                                      {paidMonthsSet.has(m.label) && <CheckCircle2 className="h-3.5 w-3.5 text-green-500 inline-block" />}
+                                    </span>
+                                  </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
@@ -702,12 +714,34 @@ const Payments = () => {
                               <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="মাস পর্যন্ত" /></SelectTrigger>
                               <SelectContent>
                                 {monthToOptions.map((m) => (
-                                  <SelectItem key={m.label} value={m.label} className="text-xs">{m.label}</SelectItem>
+                                  <SelectItem key={m.label} value={m.label} className="text-xs">
+                                    <span className="flex items-center gap-1.5">
+                                      {m.label}
+                                      {paidMonthsSet.has(m.label) && <CheckCircle2 className="h-3.5 w-3.5 text-green-500 inline-block" />}
+                                    </span>
+                                  </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
                           </div>
                         </div>
+                        {/* Warning for already-paid months in selected range */}
+                        {(() => {
+                          if (!monthFrom || !monthTo || selectedMonthCount === 0) return null;
+                          const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
+                          const toIdx = monthOptions.findIndex(m => m.label === monthTo);
+                          if (fromIdx < 0 || toIdx < 0) return null;
+                          const paidInRange = monthOptions.slice(fromIdx, toIdx + 1).filter(m => paidMonthsSet.has(m.label));
+                          if (paidInRange.length === 0) return null;
+                          return (
+                            <div className="rounded-md bg-yellow-500/10 border border-yellow-500/30 p-2 flex items-start gap-2">
+                              <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
+                              <p className="text-[11px] text-yellow-700 dark:text-yellow-400">
+                                ⚠️ নির্বাচিত রেঞ্জে {paidInRange.length}টি মাস পূর্বে পরিশোধিত: {paidInRange.map(m => m.label).join(", ")}। পুনরায় রেকর্ড করলে ডুপ্লিকেট হবে।
+                              </p>
+                            </div>
+                          );
+                        })()}
                         <div className="space-y-1">
                           <Label className="text-xs">মোট টাকা (৳) {autoCalculatedAmount > 0 && <span className="text-muted-foreground font-normal">(স্বয়ংক্রিয়)</span>}</Label>
                           <Input
