@@ -916,63 +916,6 @@ const Settings = () => {
                   </div>
                 )}
 
-                {/* Tab: GAS Guide */}
-                {secretTab === "gas" && (
-                  <div className="space-y-3 animate-fade-in">
-                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
-                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <FileCode className="h-4 w-4 text-primary" /> Google Apps Script ডিপ্লয়মেন্ট (ধাপে ধাপে)
-                      </h4>
-
-                      <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-2.5 mb-2">
-                        <p className="text-[10px] text-blue-700 dark:text-blue-300">
-                          💡 <strong>কখন লাগবে?</strong> প্রতিটি নতুন সমিতির জন্য আলাদা Google Apps Script ডিপ্লয় করতে হবে। এটাই তাদের ডাটাবেস হিসেবে কাজ করে।
-                        </p>
-                      </div>
-
-                      {/* Step 1: কোড কপি */}
-                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
-                        <p className="text-[11px] font-bold text-foreground">ধাপ ১: Apps Script কোড কপি করুন</p>
-                        <Button onClick={handleCopyCode} variant="outline" size="sm" className="w-full h-9 text-xs">
-                          {copied ? <><Check className="h-3.5 w-3.5 mr-1.5" /> কপি হয়েছে!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Apps Script কোড কপি করুন</>}
-                        </Button>
-                      </div>
-
-                      {/* Step 2-6 */}
-                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><a href="https://script.google.com" target="_blank" rel="noopener" className="text-primary underline font-semibold">script.google.com</a> যান → <strong>"New Project"</strong> ক্লিক করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span>বাম পাশে <code className="bg-muted px-1 rounded text-foreground">Code.gs</code> ফাইলে ক্লিক করুন → সব কোড <strong>মুছে</strong> কপি করা কোড <strong>পেস্ট</strong> করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span>উপরে <strong>Deploy → New Deployment</strong> ক্লিক করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>টাইপ: <strong>Web app</strong> → Execute as: <strong>Me</strong> → Who has access: <strong>Anyone</strong> → Deploy ক্লিক করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>Google পারমিশন চাইবে → <strong>"Review Permissions"</strong> → আপনার অ্যাকাউন্ট সিলেক্ট → <strong>"Advanced"</strong> → <strong>"Go to (project name)"</strong> → <strong>"Allow"</strong></span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span><span>যে <strong>Web App URL</strong> পাবেন (https://script.google.com/macros/s/...) সেটা কপি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৮</span><span>এই সেটিংস পেজে উপরে <strong>"Google Sheets সংযোগ"</strong> তে পেস্ট করে <strong>সেভ</strong> করুন</span></li>
-                      </ol>
-                    </div>
-
-                    <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 space-y-1.5">
-                      <p className="text-[10px] text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
-                        <AlertTriangle className="h-3.5 w-3.5" /> গুরুত্বপূর্ণ সতর্কতা
-                      </p>
-                      <ul className="text-[10px] text-amber-700 dark:text-amber-300 space-y-1 list-disc list-inside">
-                        <li>কোড পরিবর্তন করলে সবসময় <strong>"New Deployment"</strong> তৈরি করুন</li>
-                        <li>"Manage Deployments" ব্যবহার করলে নতুন পারমিশন কাজ করবে না</li>
-                        <li>ফাইল আপলোডের জন্য <strong>appsscript.json</strong> এ নিচের স্কোপ থাকতে হবে</li>
-                      </ul>
-                    </div>
-
-                    {/* appsscript.json */}
-                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-2">
-                      <h4 className="text-xs font-bold text-foreground">appsscript.json কনফিগারেশন</h4>
-                      <p className="text-[10px] text-muted-foreground">Apps Script Editor → বাম পাশে ⚙️ Project Settings → <strong>"Show appsscript.json manifest file"</strong> চেক করুন। তারপর ফাইলে এই স্কোপগুলো যোগ করুন:</p>
-                      <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
-                        <p className="text-[10px] font-mono text-foreground">googleapis.com/auth/spreadsheets</p>
-                        <p className="text-[10px] font-mono text-foreground">googleapis.com/auth/drive</p>
-                        <p className="text-[10px] font-mono text-foreground">googleapis.com/auth/script.external_request</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 {/* Tab: Domain */}
                 {secretTab === "domain" && (
