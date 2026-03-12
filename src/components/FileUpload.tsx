@@ -2,7 +2,8 @@ import { useState, useRef } from "react";
 import { Upload, X, Loader2, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { uploadFile } from "@/lib/googleSheets";
+import { uploadFile, sheetsCall } from "@/lib/googleSheets";
+import { getFileStorage, getBackendType } from "@/lib/backendService";
 import { useToast } from "@/hooks/use-toast";
 
 interface FileUploadProps {
@@ -64,17 +65,35 @@ const FileUpload = ({
       reader.onload = async (ev) => {
         try {
           const base64 = (ev.target?.result as string).split(",")[1];
-          const result = await uploadFile(
-            base64,
-            file.name,
-            file.type,
-            memberId,
-            fileType
-          );
+          const storageType = getFileStorage();
+          const backendType = getBackendType();
+          
+          let result: { url: string };
+          
+          if (storageType === "google_drive") {
+            // Always use Google Sheets/Drive for file upload regardless of backend
+            result = await sheetsCall<{ url: string }>("uploadFile", {
+              base64Data: base64,
+              fileName: file.name,
+              mimeType: file.type,
+              memberId,
+              fileType,
+            });
+          } else {
+            // Use current backend (MySQL server)
+            result = await uploadFile(
+              base64,
+              file.name,
+              file.type,
+              memberId,
+              fileType
+            );
+          }
+          
           onUploadComplete(result.url);
           toast({
             title: "সফল",
-            description: "ফাইল আপলোড হয়েছে।",
+            description: `ফাইল ${storageType === "google_drive" ? "Google Drive" : "সার্ভারে"} আপলোড হয়েছে।`,
           });
         } catch (error) {
           toast({

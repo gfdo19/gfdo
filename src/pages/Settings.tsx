@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp, ImageIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall } from "@/lib/googleSheets";
-import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, type BackendType } from "@/lib/backendService";
+import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, getFileStorage, setFileStorage, type BackendType, type FileStorageType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
 import AutoSyncToggle from "@/components/AutoSyncToggle";
@@ -33,6 +33,7 @@ const Settings = () => {
   const [licenseStatus, setLicenseStatus] = useState<"idle" | "valid" | "invalid">(getActiveLicense() ? "valid" : "idle");
   const [migrating, setMigrating] = useState(false);
   const [migrationProgress, setMigrationProgress] = useState("");
+  const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
 
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
@@ -625,7 +626,55 @@ const Settings = () => {
           </div>
         </div>
 
-        {/* ===== CENTRAL REGISTRY - SECRET PAGE ===== */}
+        {/* ===== File Storage Preference ===== */}
+        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <ImageIcon className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">ফাইল স্টোরেজ</h2>
+              <p className="text-xs text-muted-foreground">ছবি ও ডকুমেন্ট কোথায় সেভ হবে</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); }}
+              className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "google_drive" ? "border-primary bg-primary/5" : "border-border/50 bg-muted/20"}`}
+            >
+              <Link className={`h-6 w-6 mx-auto mb-1.5 ${fileStorage === "google_drive" ? "text-primary" : "text-muted-foreground"}`} />
+              <p className="text-xs font-semibold text-foreground">Google Drive</p>
+              <p className="text-[9px] text-muted-foreground mt-0.5">ফ্রি ও আজীবন</p>
+            </button>
+            <button
+              onClick={() => {
+                if (!isMysqlConfigured()) {
+                  toast.error("আগে হোস্টিং সার্ভার কনফিগার করুন");
+                  return;
+                }
+                setFileStorage("server");
+                setFileStorageState("server");
+                toast.success("✅ ফাইল সার্ভারে সেভ হবে");
+              }}
+              className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "server" ? "border-blue-500 bg-blue-500/5" : "border-border/50 bg-muted/20"}`}
+            >
+              <Server className={`h-6 w-6 mx-auto mb-1.5 ${fileStorage === "server" ? "text-blue-500" : "text-muted-foreground"}`} />
+              <p className="text-xs font-semibold text-foreground">হোস্টিং সার্ভার</p>
+              <p className="text-[9px] text-muted-foreground mt-0.5">নিজের সার্ভারে</p>
+            </button>
+          </div>
+
+          <div className="rounded-lg bg-muted/30 border border-border/50 p-2.5">
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+              <Info className="h-3 w-3 shrink-0" />
+              {fileStorage === "google_drive"
+                ? "সদস্যের ছবি, NID ও নথি Google Drive-এ সেভ হবে। গুগল শিট কানেক্টেড থাকতে হবে।"
+                : "ফাইল আপনার হোস্টিং সার্ভারে সেভ হবে। সার্ভারে যথেষ্ট স্টোরেজ নিশ্চিত করুন।"
+              }
+            </p>
+          </div>
+        </div>
         <div className="rounded-xl bg-card shadow-sm border-2 border-dashed border-primary/30 overflow-hidden">
           <div className="p-5 space-y-3">
             <div className="flex items-center gap-3">

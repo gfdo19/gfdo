@@ -7,10 +7,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type BackendType = "google_sheets" | "mysql";
+export type FileStorageType = "google_drive" | "server";
 
 const BACKEND_TYPE_KEY = "samiti_backend_type";
 const MYSQL_API_URL_KEY = "samiti_mysql_api_url";
 const MYSQL_API_TOKEN_KEY = "samiti_mysql_api_token";
+const FILE_STORAGE_KEY = "samiti_file_storage";
 
 function normalizeMysqlUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
@@ -61,6 +63,15 @@ export function setMysqlApiToken(token: string) {
 // Check if MySQL is configured
 export function isMysqlConfigured(): boolean {
   return !!getMysqlApiUrl() && !!getMysqlApiToken();
+}
+
+// File Storage preference
+export function getFileStorage(): FileStorageType {
+  return (localStorage.getItem(FILE_STORAGE_KEY) as FileStorageType) || "google_drive";
+}
+
+export function setFileStorage(type: FileStorageType) {
+  localStorage.setItem(FILE_STORAGE_KEY, type);
 }
 
 // MySQL API call helper
