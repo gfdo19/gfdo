@@ -471,6 +471,16 @@ export const addPaymentRecord = (record: Omit<import("./types").PaymentRecord, "
 export const deletePaymentRecord = (id: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("deletePaymentRecord", { id });
 
+// রিসিভ ডিলিটের সময় সংশ্লিষ্ট চাঁদা রিভার্স করা
+export const reverseMonthlyDues = (memberId: string, months: string[]): Promise<{ success: boolean; reversed: number }> =>
+  apiCall<{ success: boolean; reversed: number }>("reverseMonthlyDues", { memberId, months });
+
+export const reverseAnnualDuePayment = (memberId: string, amount: number, receiptNumber: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("reverseAnnualDuePayment", { memberId, amount, receiptNumber });
+
+export const reverseSpecialDuePayment = (memberId: string, title: string, amount: number, receiptNumber: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("reverseSpecialDuePayment", { memberId, title, amount, receiptNumber });
+
 // ===== Bank Transactions =====
 export const getBankTransactions = (): Promise<Array<{
   id: string; type: string; amount: number; date: string;
