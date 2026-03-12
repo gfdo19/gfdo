@@ -213,6 +213,7 @@ const Settings = () => {
         if (groupRows.length > 0) {
           const r = await importToMysql("groups_table", groupRows);
           total += r.imported;
+          tableResults.push(`groups: ${r.imported}/${groupRows.length}`);
         }
       } catch (err) { errors.push("groups: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
@@ -224,6 +225,7 @@ const Settings = () => {
         if (monthlyRows.length > 0) {
           const r = await importToMysql("monthly_dues", monthlyRows);
           total += r.imported;
+          tableResults.push(`monthly_dues: ${r.imported}/${monthlyRows.length}`);
         }
       } catch (err) { errors.push("monthly_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
@@ -235,7 +237,6 @@ const Settings = () => {
         const annualPayments: any[] = [];
         for (const d of (annual || [])) {
           annualRows.push(filterFields(d, ANNUAL_DUE_FIELDS));
-          // নেস্টেড payments এক্সট্র্যাক্ট করো
           let payments = d.payments || [];
           if (typeof payments === 'string') {
             try { payments = JSON.parse(payments); } catch { payments = []; }
@@ -249,10 +250,12 @@ const Settings = () => {
         if (annualRows.length > 0) {
           const r = await importToMysql("annual_dues", annualRows);
           total += r.imported;
+          tableResults.push(`annual_dues: ${r.imported}/${annualRows.length}`);
         }
         if (annualPayments.length > 0) {
           const r = await importToMysql("annual_due_payments", annualPayments);
           total += r.imported;
+          tableResults.push(`annual_due_payments: ${r.imported}/${annualPayments.length}`);
         }
       } catch (err) { errors.push("annual_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
@@ -277,10 +280,12 @@ const Settings = () => {
         if (specialRows.length > 0) {
           const r = await importToMysql("special_dues", specialRows);
           total += r.imported;
+          tableResults.push(`special_dues: ${r.imported}/${specialRows.length}`);
         }
         if (specialPayments.length > 0) {
           const r = await importToMysql("special_due_payments", specialPayments);
           total += r.imported;
+          tableResults.push(`special_due_payments: ${r.imported}/${specialPayments.length}`);
         }
       } catch (err) { errors.push("special_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
@@ -305,10 +310,12 @@ const Settings = () => {
         if (invRows.length > 0) {
           const r = await importToMysql("investments", invRows);
           total += r.imported;
+          tableResults.push(`investments: ${r.imported}/${invRows.length}`);
         }
         if (invPayments.length > 0) {
           const r = await importToMysql("investment_payments", invPayments);
           total += r.imported;
+          tableResults.push(`investment_payments: ${r.imported}/${invPayments.length}`);
         }
       } catch (err) { errors.push("investments: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
@@ -330,6 +337,7 @@ const Settings = () => {
           if (rows.length > 0) {
             const r = await importToMysql(t.name, rows);
             total += r.imported;
+            tableResults.push(`${t.name}: ${r.imported}/${rows.length}`);
           }
         } catch (err) {
           errors.push(`${t.name}: ` + (err instanceof Error ? err.message : "ব্যর্থ"));
@@ -352,17 +360,20 @@ const Settings = () => {
           if (regRows.length > 0) {
             const r = await importToMysql("samiti_registry", regRows);
             total += r.imported;
+            tableResults.push(`registry: ${r.imported}/${regRows.length}`);
           }
         } catch (err) {
           errors.push("registry: " + (err instanceof Error ? err.message : "ব্যর্থ"));
         }
       }
 
+      console.log("Migration results per table:", tableResults);
+      console.log("Migration errors:", errors);
+
       if (errors.length > 0) {
-        toast.warning(`⚠️ মাইগ্রেশন আংশিক সম্পন্ন। ${total} রেকর্ড ট্রান্সফার হয়েছে। সমস্যা: ${errors.join(', ')}`);
-        console.error("Migration errors:", errors);
+        toast.warning(`⚠️ আংশিক মাইগ্রেশন: ${total} রেকর্ড (${tableResults.length} টেবিল)। ❌ ${errors.length} ব্যর্থ: ${errors.join(', ')}`, { duration: 15000 });
       } else {
-        toast.success(`✅ মাইগ্রেশন সম্পন্ন! মোট ${total} টি রেকর্ড ট্রান্সফার হয়েছে।`);
+        toast.success(`✅ মাইগ্রেশন সম্পন্ন! ${total} রেকর্ড, ${tableResults.length} টেবিল। [${tableResults.join(' | ')}]`, { duration: 10000 });
       }
     } catch (err) {
       toast.error("মাইগ্রেশনে সমস্যা হয়েছে: " + (err instanceof Error ? err.message : "অজানা ত্রুটি"));
