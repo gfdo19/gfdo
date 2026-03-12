@@ -177,6 +177,7 @@ const Settings = () => {
     if (!sheetsUrl) { toast.error("Google Sheets URL কনফিগার করা নেই। আগে Sheets URL দিন।"); return; }
     setMigrating(true);
     let total = 0;
+    let tableResults: string[] = [];
     let errors: string[] = [];
     try {
       // ১. সদস্যরা প্রথমে (FK dependency)
