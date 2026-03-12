@@ -160,15 +160,15 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
 
     let { data, error } = await supabase
       .from("samiti_registry")
-      .select("backend_type, mysql_api_url, mysql_api_token")
+      .select("backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage")
       .eq("code", code)
       .maybeSingle();
 
-    // Fallback: পুরনো/মিশ্র কেস কোডের জন্য case-insensitive ম্যাচ
+    // Fallback: case-insensitive
     if (!data && !error) {
       const fallback = await supabase
         .from("samiti_registry")
-        .select("backend_type, mysql_api_url, mysql_api_token")
+        .select("backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage")
         .ilike("code", code)
         .maybeSingle();
       data = fallback.data;
@@ -177,21 +177,25 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
 
     if (error || !data) return false;
 
-    // Type assertion for columns in runtime row
     const row = data as Record<string, unknown>;
     const bt = String(row.backend_type || "");
     const url = String(row.mysql_api_url || "");
     const token = String(row.mysql_api_token || "");
+    const dualSync = row.dual_sync === true;
+    const fileStorage = String(row.file_storage || "google_drive");
 
     if (url) setMysqlApiUrl(url);
     if (token) setMysqlApiToken(token);
+
+    // Dual sync ও file storage লোড
+    localStorage.setItem("samiti_dual_sync", dualSync ? "true" : "false");
+    localStorage.setItem("samiti_file_storage", fileStorage);
 
     const hasMysqlConfig = !!(url && token);
 
     if (bt === "mysql" || bt === "google_sheets") {
       setBackendType(bt as BackendType);
     } else if (hasMysqlConfig) {
-      // ব্যাকওয়ার্ড-কম্প্যাটিবিলিটি: পুরনো রো-তে backend_type না থাকলে MySQL সক্রিয় করো
       setBackendType("mysql");
     }
 
