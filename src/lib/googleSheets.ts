@@ -236,9 +236,14 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
       const mysqlToken = getMysqlApiToken();
       if (mysqlEndpoint && mysqlToken) {
         const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
-        mysqlCall(mirrorAction, mirrorParams).catch((err) => {
-          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${mirrorAction}):`, err);
+        console.info(`[DualSync] ▶ MySQL মিরর: ${mirrorAction}`, mirrorParams);
+        mysqlCall(mirrorAction, mirrorParams).then(() => {
+          console.info(`[DualSync] ✅ MySQL মিরর সফল: ${mirrorAction}`);
+        }).catch((err) => {
+          console.warn(`[DualSync] ❌ MySQL মিরর ব্যর্থ (${mirrorAction}):`, err);
         });
+      } else {
+        console.warn(`[DualSync] ⚠ MySQL কনফিগ নেই, মিরর স্কিপ`);
       }
     }
     
