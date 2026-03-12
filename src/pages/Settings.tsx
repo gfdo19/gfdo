@@ -456,16 +456,6 @@ const Settings = () => {
                       </div>
                     </div>
 
-                    {/* Apps Script Code Copy */}
-                    <div className="rounded-lg border border-border/50 p-3 bg-muted/20 space-y-2">
-                      <Label className="text-xs font-semibold flex items-center gap-1.5">
-                        <Copy className="h-3.5 w-3.5 text-primary" /> Apps Script কোড
-                      </Label>
-                      <p className="text-[10px] text-muted-foreground">নতুন সমিতির জন্য এই কোড Google Apps Script এ পেস্ট করতে হবে।</p>
-                      <Button onClick={handleCopyCode} variant="outline" size="sm" className="w-full h-9 text-xs">
-                        {copied ? <><Check className="h-3.5 w-3.5 mr-1.5" /> কপি হয়েছে!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Apps Script কোড কপি করুন</>}
-                      </Button>
-                    </div>
                   </div>
                 )}
 
