@@ -183,12 +183,13 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
     try {
       const result = await mysqlCall<T>(action, params);
       
-      // Dual-write: mirror write to Google Sheets in background
+      // Dual-write: mirror write to Google Sheets in background (dedup via ID)
       if (dualSync && isWriteAction) {
         const sheetsUrl = getScriptUrl();
         if (sheetsUrl) {
-          sheetsCall(action, params).catch((err) => {
-            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${action}):`, err);
+          const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+          sheetsCall(mirrorAction, mirrorParams).catch((err) => {
+            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${mirrorAction}):`, err);
           });
         }
       }
