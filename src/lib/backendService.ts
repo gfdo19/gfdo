@@ -119,3 +119,17 @@ export async function exportFromMysql(): Promise<Record<string, unknown[]>> {
 export async function importToMysql(table: string, rows: unknown[]): Promise<{ success: boolean; imported: number }> {
   return mysqlApiCall<{ success: boolean; imported: number }>("importData", { table, rows });
 }
+
+// Sync MySQL → Google Sheets
+export async function syncToSheets(sheetsUrl: string): Promise<{ success: boolean; synced: string[]; errors: string[] }> {
+  return mysqlApiCall<{ success: boolean; synced: string[]; errors: string[] }>("syncToSheets", { sheetsUrl });
+}
+
+// Auto-sync config
+export async function setAutoSync(enabled: boolean, sheetsUrl: string): Promise<{ success: boolean }> {
+  return mysqlApiCall<{ success: boolean }>("setAutoSync", { enabled, sheetsUrl });
+}
+
+export async function getAutoSync(): Promise<{ enabled: boolean; sheetsUrl: string }> {
+  return mysqlApiCall<{ enabled: boolean; sheetsUrl: string }>("getAutoSync");
+}
