@@ -133,21 +133,24 @@ const Settings = () => {
 
   const handleMigrateToMysql = async () => {
     if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
+    const sheetsUrl = getScriptUrl();
+    if (!sheetsUrl) { toast.error("Google Sheets URL কনফিগার করা নেই। আগে Sheets URL দিন।"); return; }
     setMigrating(true);
     try {
+      // সরাসরি Google Sheets থেকে ডাটা আনবে (MySQL থেকে নয়)
       const tables = [
-        { name: "members", fetch: getMembers, transform: (items: any[]) => items.map((m: any) => ({ ...m, group_name: m.group, nominee_name: m.nominee?.name || '', nominee_phone: m.nominee?.phone || '', nominee_nidCard: m.nominee?.nidCard || '', nominee_relationship: m.nominee?.relationship || '' })) },
-        { name: "monthly_dues", fetch: getMonthlyDues },
-        { name: "annual_dues", fetch: getAnnualDues },
-        { name: "special_dues", fetch: getSpecialDues },
-        { name: "expenses", fetch: getExpenses },
-        { name: "investments", fetch: getInvestments },
-        { name: "groups_table", fetch: getGroups, transform: (items: any[]) => items.map((g: any) => ({ ...g, monthlyRates: JSON.stringify(g.monthlyRates || []) })) },
-        { name: "notifications", fetch: getNotifications },
-        { name: "payment_records", fetch: getPaymentRecords, transform: (items: any[]) => items.map((r: any) => ({ ...r, specialAmounts: JSON.stringify(r.specialAmounts || {}) })) },
-        { name: "bank_transactions", fetch: getBankTransactions },
-        { name: "withdrawals", fetch: getWithdrawals },
-        { name: "special_due_definitions", fetch: getSpecialDueDefinitions },
+        { name: "members", action: "getMembers", transform: (items: any[]) => items.map((m: any) => ({ ...m, group_name: m.group, nominee_name: m.nominee?.name || '', nominee_phone: m.nominee?.phone || '', nominee_nidCard: m.nominee?.nidCard || '', nominee_relationship: m.nominee?.relationship || '' })) },
+        { name: "monthly_dues", action: "getMonthlyDues" },
+        { name: "annual_dues", action: "getAnnualDues" },
+        { name: "special_dues", action: "getSpecialDues" },
+        { name: "expenses", action: "getExpenses" },
+        { name: "investments", action: "getInvestments" },
+        { name: "groups_table", action: "getGroups", transform: (items: any[]) => items.map((g: any) => ({ ...g, monthlyRates: JSON.stringify(g.monthlyRates || []) })) },
+        { name: "notifications", action: "getNotifications" },
+        { name: "payment_records", action: "getPaymentRecords", transform: (items: any[]) => items.map((r: any) => ({ ...r, specialAmounts: JSON.stringify(r.specialAmounts || {}) })) },
+        { name: "bank_transactions", action: "getBankTransactions" },
+        { name: "withdrawals", action: "getWithdrawals" },
+        { name: "special_due_definitions", action: "getSpecialDueDefinitions" },
       ];
 
       let total = 0;
@@ -155,7 +158,8 @@ const Settings = () => {
         const t = tables[i];
         setMigrationProgress(`${i + 1}/${tables.length}: ${t.name}...`);
         try {
-          const data = await t.fetch();
+          // সরাসরি sheetsCall ব্যবহার করে Google Sheets থেকে ডাটা আনা হচ্ছে
+          const data = await sheetsCall<any[]>(t.action, {});
           const rows = t.transform ? t.transform(data) : data;
           if (rows.length > 0) {
             const result = await importToMysql(t.name, rows);
