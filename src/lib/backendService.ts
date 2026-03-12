@@ -7,10 +7,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type BackendType = "google_sheets" | "mysql";
+export type FileStorageType = "google_drive" | "server";
 
 const BACKEND_TYPE_KEY = "samiti_backend_type";
 const MYSQL_API_URL_KEY = "samiti_mysql_api_url";
 const MYSQL_API_TOKEN_KEY = "samiti_mysql_api_token";
+const FILE_STORAGE_KEY = "samiti_file_storage";
 
 function normalizeMysqlUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
