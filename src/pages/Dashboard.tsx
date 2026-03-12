@@ -34,7 +34,12 @@ const statusLabels: Record<string, string> = {
   unpaid: "বাকি",
 };
 
-const formatTaka = (n: number) => `৳${n.toLocaleString("bn-BD")}`;
+const toSafeNumber = (value: unknown, fallback = 0) => {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const formatTaka = (n: number) => `৳${toSafeNumber(n).toLocaleString("bn-BD")}`;
 
 const Dashboard = () => {
   const navigate = useNavigate();
