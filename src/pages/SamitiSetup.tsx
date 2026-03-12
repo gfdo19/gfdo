@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Save, CheckCircle2, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle, Lock as LockIcon, Eye, EyeOff, ShieldCheck, X, KeyRound, Globe, Server } from "lucide-react";
+import { Save, CheckCircle2, Copy, Check, ArrowLeft, Settings as SettingsIcon, RefreshCw, AlertTriangle, CheckCircle, Lock as LockIcon, Eye, EyeOff, ShieldCheck, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { setScriptUrl, registerSamiti, setRegistryUrl, getRegistryUrl, checkSamitiCode, generateSamitiCode } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
-import { createLicense, getAllLicenses, revokeLicense, getLicenseTypeLabel, type LicenseType } from "@/lib/license";
 import { toast } from "sonner";
 
 const SAMITI_CODE_KEY = "samiti_code";
@@ -26,20 +25,13 @@ const SamitiSetup = () => {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [registryCopied, setRegistryCopied] = useState(false);
-  const [step, setStep] = useState<"script" | "setup" | "license" | "server">("script");
+  const [step, setStep] = useState<"script" | "setup">("script");
   const [codeStatus, setCodeStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const [generatingCode, setGeneratingCode] = useState(false);
   const [showRegistryPopup, setShowRegistryPopup] = useState(false);
   const [registryPassword, setRegistryPassword] = useState("");
   const [registryUnlocked, setRegistryUnlocked] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
-
-  // License state
-  const [licSamitiCode, setLicSamitiCode] = useState("");
-  const [licSamitiName, setLicSamitiName] = useState("");
-  const [licType, setLicType] = useState<LicenseType>("1year");
-  const [licenses, setLicenses] = useState(getAllLicenses());
-  const [generatedKey, setGeneratedKey] = useState("");
 
   const OWNER_PASSWORD_KEY = "registry_owner_password";
   const DEFAULT_OWNER_PASSWORD = "Owner@Registry!2024";
@@ -87,28 +79,6 @@ const SamitiSetup = () => {
     finally { setGeneratingCode(false); }
   };
 
-  const handleGenerateLicense = () => {
-    if (!licSamitiCode.trim() || !licSamitiName.trim()) {
-      toast.error("সমিতি কোড এবং নাম দিন");
-      return;
-    }
-    const license = createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
-    setGeneratedKey(license.licenseKey);
-    setLicenses(getAllLicenses());
-    toast.success("লাইসেন্স তৈরি হয়েছে!");
-  };
-
-  const handleRevokeLicense = (id: string) => {
-    revokeLicense(id);
-    setLicenses(getAllLicenses());
-    toast.success("লাইসেন্স বাতিল হয়েছে");
-  };
-
-  const handleCopyLicense = async (key: string) => {
-    await navigator.clipboard.writeText(key);
-    toast.success("লাইসেন্স কী কপি হয়েছে!");
-  };
-
   const handleSave = async () => {
     if (!samitiName.trim() || !samitiCode.trim() || !scriptUrl.trim()) {
       toast.error("সমিতির নাম, কোড এবং Script URL দিন"); return;
@@ -142,8 +112,6 @@ const SamitiSetup = () => {
   const tabList = [
     { id: "script" as const, label: "১. ডাটাবেস" },
     { id: "setup" as const, label: "২. সমিতি তথ্য" },
-    { id: "license" as const, label: "৩. লাইসেন্স" },
-    { id: "server" as const, label: "৪. সার্ভার গাইড" },
   ];
 
   return (
@@ -308,158 +276,6 @@ const SamitiSetup = () => {
             <Button onClick={handleSave} className="w-full h-11 font-semibold" disabled={saving || saved}>
               {saved ? <><CheckCircle2 className="h-4 w-4 mr-2" /> তৈরি হয়েছে!</> : saving ? "তৈরি হচ্ছে..." : <><Save className="h-4 w-4 mr-2" /> সমিতি তৈরি করুন</>}
             </Button>
-          </div>
-        )}
-
-        {/* Step 3: License Generator */}
-        {step === "license" && (
-          <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
-                  <KeyRound className="h-5 w-5 text-accent" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-foreground">লাইসেন্স জেনারেটর</h2>
-                  <p className="text-xs text-muted-foreground">সমিতির জন্য সার্ভার লাইসেন্স তৈরি করুন</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">সমিতি কোড</Label>
-                  <Input placeholder="GFDO" value={licSamitiCode} onChange={(e) => setLicSamitiCode(e.target.value.toUpperCase())} className="h-10 font-mono uppercase" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">সমিতির নাম</Label>
-                  <Input placeholder="গ্রামীণ উন্নয়ন সমিতি" value={licSamitiName} onChange={(e) => setLicSamitiName(e.target.value)} className="h-10" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">লাইসেন্সের ধরন</Label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["30days", "1year", "lifetime"] as LicenseType[]).map((type) => (
-                      <button key={type} onClick={() => setLicType(type)}
-                        className={`rounded-lg p-2 text-center transition-all border-2 ${licType === type ? "border-accent bg-accent/5" : "border-border/50"}`}>
-                        <p className="text-xs font-semibold text-foreground">{getLicenseTypeLabel(type)}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <Button onClick={handleGenerateLicense} className="w-full h-10 font-semibold">
-                  <KeyRound className="h-4 w-4 mr-2" /> লাইসেন্স তৈরি করুন
-                </Button>
-              </div>
-
-              {generatedKey && (
-                <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-200 dark:border-green-800 space-y-2">
-                  <p className="text-xs font-semibold text-green-700 dark:text-green-300">✅ লাইসেন্স তৈরি হয়েছে!</p>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 rounded bg-card px-2 py-1 text-[10px] font-mono text-foreground border border-border/50 break-all">{generatedKey}</code>
-                    <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={() => handleCopyLicense(generatedKey)}>
-                      <Copy className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* License List */}
-            {licenses.length > 0 && (
-              <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">সকল লাইসেন্স ({licenses.length})</h3>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {licenses.map((lic) => (
-                    <div key={lic.id} className={`rounded-lg p-3 border text-xs space-y-1 ${lic.status === "active" ? "border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-900/10" : "border-border/50 bg-muted/20 opacity-60"}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">{lic.samitiCode} — {lic.samitiName}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${lic.status === "active" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300" : "bg-muted text-muted-foreground"}`}>
-                          {lic.status === "active" ? "সক্রিয়" : lic.status === "expired" ? "মেয়াদোত্তীর্ণ" : "বাতিল"}
-                        </span>
-                      </div>
-                      <p className="font-mono text-[10px] text-muted-foreground break-all">{lic.licenseKey}</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-muted-foreground">{getLicenseTypeLabel(lic.type)} | মেয়াদ: {lic.expiresAt === "9999-12-31" ? "আজীবন" : lic.expiresAt}</span>
-                        <div className="flex gap-1">
-                          <button onClick={() => handleCopyLicense(lic.licenseKey)} className="text-[10px] text-primary underline">কপি</button>
-                          {lic.status === "active" && <button onClick={() => handleRevokeLicense(lic.id)} className="text-[10px] text-destructive underline">বাতিল</button>}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Step 4: Server Setup Guide */}
-        {step === "server" && (
-          <div className="space-y-4 animate-fade-in">
-            {/* Main Domain Connection */}
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
-                  <Globe className="h-5 w-5 text-accent" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-foreground">মেইন ডোমেইন সংযোগ</h2>
-                  <p className="text-xs text-muted-foreground">Hostinger-এ মেইন ডোমেইন কনফিগার করুন</p>
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
-                <ol className="text-[11px] text-muted-foreground space-y-2 list-none">
-                  <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">১</span><span>Hostinger hPanel → <strong>Domains</strong> → ডোমেইন যুক্ত করুন</span></li>
-                  <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">২</span><span>ডোমেইন রেজিস্ট্রারে Nameserver পরিবর্তন করুন:</span></li>
-                </ol>
-                <div className="rounded-lg bg-card p-3 border border-border/50">
-                  <p className="text-[10px] font-mono text-foreground">ns1.dns-parking.com</p>
-                  <p className="text-[10px] font-mono text-foreground">ns2.dns-parking.com</p>
-                </div>
-                <ol start={3} className="text-[11px] text-muted-foreground space-y-2 list-none">
-                  <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">৩</span><span>DNS প্রোপাগেশনের জন্য ২৪-৭২ ঘণ্টা অপেক্ষা করুন</span></li>
-                  <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">৪</span><span>hPanel → <strong>SSL → Install SSL</strong> → ফ্রি SSL সার্টিফিকেট ইনস্টল করুন</span></li>
-                </ol>
-              </div>
-            </div>
-
-            {/* Hostinger Server Setup Guide */}
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10">
-                  <Server className="h-5 w-5 text-blue-500" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-foreground">Hostinger MySQL সেটআপ গাইড</h2>
-                  <p className="text-xs text-muted-foreground">ধাপে ধাপে সার্ভার সেটআপ</p>
-                </div>
-              </div>
-
-              <ol className="text-[11px] text-muted-foreground space-y-3 list-none">
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">১</span>
-                  <div><strong>ডাটাবেস তৈরি:</strong> hPanel → Databases → MySQL Databases → নাম, ইউজার ও পাসওয়ার্ড দিন → Create</div>
-                </li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">২</span>
-                  <div><strong>API ফাইল আপলোড:</strong> hPanel → File Manager → public_html → নতুন ফোল্ডার "api" → config.php, api.php, setup.php, .htaccess আপলোড করুন</div>
-                </li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">৩</span>
-                  <div><strong>config.php এডিট:</strong> ডাটাবেসের নাম, ইউজার, পাসওয়ার্ড ও একটি সিক্রেট API Token সেট করুন</div>
-                </li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">৪</span>
-                  <div><strong>টেবিল তৈরি:</strong> ব্রাউজারে <code className="bg-muted px-1 rounded text-[10px]">yourdomain.com/api/setup.php</code> লিখুন</div>
-                </li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">৫</span>
-                  <div><strong>সংযোগ:</strong> অ্যাডমিন সেটিংস → হোস্টিং সার্ভার ট্যাব → API URL ও Token দিন → পরীক্ষা করুন</div>
-                </li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-500 text-[10px] font-bold">৬</span>
-                  <div><strong>মাইগ্রেশন:</strong> সেটিংস → ডাটা মাইগ্রেশন → "Sheets → সার্ভার" বাটন চাপুন</div>
-                </li>
-              </ol>
-
-              <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3">
-                <p className="text-[10px] text-destructive font-medium">⚠️ সেটআপের পর setup.php ডিলিট করুন! API Token কাউকে শেয়ার করবেন না!</p>
-              </div>
-            </div>
           </div>
         )}
       </div>
