@@ -10,6 +10,7 @@ import {
   getGroups, getSettings, addAnnualDuePayment, addSpecialDuePayment,
   getSpecialDueDefinitions, addAnnualDue, addSpecialDue,
   getPaymentRecords, addPaymentRecord, deletePaymentRecord, lookupReceipt,
+  reverseMonthlyDues, reverseAnnualDuePayment, reverseSpecialDuePayment,
 } from "@/lib/googleSheets";
 import type { PaymentRecord } from "@/lib/types";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
@@ -52,6 +53,8 @@ const Payments = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteWithReversal, setDeleteWithReversal] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -570,15 +573,80 @@ const Payments = () => {
     }
   };
 
-  const handleDeleteRecord = async (id: string) => {
+  const handleDeleteRecord = async (id: string, withReversal: boolean) => {
+    const record = paymentRecords.find(r => r.id === id);
+    if (!record) return;
+
+    setIsDeleting(true);
     try {
+      if (withReversal) {
+        // 1. মাসিক চাঁদা রিভার্স - monthFrom ও monthTo থেকে মাসের তালিকা তৈরি
+        if (record.monthlyAmount > 0 && record.monthFrom) {
+          const months: string[] = [];
+          const from = record.monthFrom;
+          const to = record.monthTo || record.monthFrom;
+
+          // Parse "মাস বছর" format to generate range
+          const parseMonthLabel = (label: string) => {
+            const parts = label.split(" ");
+            const monthName = parts[0];
+            const year = parseInt(parts[1]);
+            const monthIdx = BANGLA_MONTHS_FULL.indexOf(monthName);
+            return { monthIdx, year };
+          };
+
+          const fromParsed = parseMonthLabel(from);
+          const toParsed = parseMonthLabel(to);
+
+          if (fromParsed.monthIdx !== -1 && toParsed.monthIdx !== -1) {
+            let y = fromParsed.year, m = fromParsed.monthIdx;
+            const endY = toParsed.year, endM = toParsed.monthIdx;
+            while (y < endY || (y === endY && m <= endM)) {
+              months.push(`${BANGLA_MONTHS_FULL[m]} ${y}`);
+              m++;
+              if (m > 11) { m = 0; y++; }
+            }
+          }
+
+          if (months.length > 0) {
+            await reverseMonthlyDues(record.memberId, months);
+          }
+        }
+
+        // 2. বাৎসরিক চাঁদা রিভার্স
+        if (record.annualAmount > 0) {
+          await reverseAnnualDuePayment(record.memberId, record.annualAmount, record.receiptNumber);
+        }
+
+        // 3. বিশেষ চাঁদা রিভার্স
+        const specials = typeof record.specialAmounts === "string"
+          ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })()
+          : (record.specialAmounts || {});
+        for (const [title, amount] of Object.entries(specials)) {
+          if (Number(amount) > 0) {
+            await reverseSpecialDuePayment(record.memberId, title, Number(amount), record.receiptNumber);
+          }
+        }
+      }
+
+      // রেকর্ড ডিলিট
       await deletePaymentRecord(id);
       queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
-      toast({ title: "সফল!", description: "পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে।" });
+      queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
+      queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+      queryClient.invalidateQueries({ queryKey: ["specialDues"] });
+      toast({
+        title: "সফল!",
+        description: withReversal
+          ? "পেমেন্ট রেকর্ড ও সংশ্লিষ্ট চাঁদা মুছে ফেলা হয়েছে।"
+          : "শুধু পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে। চাঁদার হিসাব অপরিবর্তিত আছে।",
+      });
     } catch (err) {
-      toast({ title: "ত্রুটি", description: "মুছে ফেলা যায়নি।", variant: "destructive" });
+      toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "মুছে ফেলা যায়নি।", variant: "destructive" });
     } finally {
+      setIsDeleting(false);
       setDeleteConfirm(null);
+      setDeleteWithReversal(true);
     }
   };
 
@@ -1103,22 +1171,78 @@ const Payments = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) setDeleteConfirm(null); }}>
+      {/* Delete Confirmation with Options */}
+      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) { setDeleteConfirm(null); setDeleteWithReversal(true); } }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>পেমেন্ট রেকর্ড মুছবেন?</AlertDialogTitle>
-            <AlertDialogDescription>
-              এই রেকর্ডটি মুছে ফেলা হবে। তবে সংশ্লিষ্ট মাসিক/বাৎসরিক/বিশেষ চাঁদার রেকর্ড আলাদাভাবে আপডেট করতে হবে।
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              পেমেন্ট রেকর্ড মুছবেন?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {(() => {
+                  const rec = paymentRecords.find(r => r.id === deleteConfirm);
+                  if (!rec) return null;
+                  const specials = typeof rec.specialAmounts === "string"
+                    ? (() => { try { return JSON.parse(rec.specialAmounts); } catch { return {}; } })()
+                    : (rec.specialAmounts || {});
+                  return (
+                    <div className="rounded-lg border border-border/50 bg-muted/30 p-3 text-xs space-y-1">
+                      <p className="font-semibold text-foreground">{rec.memberName} — রিসিপ্ট #{rec.receiptNumber || "N/A"}</p>
+                      {rec.monthlyAmount > 0 && <p>মাসিক চাঁদা: ৳{rec.monthlyAmount} ({rec.monthFrom} — {rec.monthTo || rec.monthFrom})</p>}
+                      {rec.annualAmount > 0 && <p>বাৎসরিক চাঁদা: ৳{rec.annualAmount}</p>}
+                      {Object.entries(specials).map(([title, amt]) => Number(amt) > 0 && (
+                        <p key={title}>{title}: ৳{Number(amt)}</p>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                <div className="space-y-2">
+                  <label className="flex items-start gap-3 rounded-lg border-2 border-destructive/30 bg-destructive/5 p-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="deleteMode"
+                      checked={deleteWithReversal}
+                      onChange={() => setDeleteWithReversal(true)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-destructive">চাঁদাসহ মুছুন (প্রস্তাবিত)</p>
+                      <p className="text-xs text-muted-foreground">রেকর্ডটি মুছবে এবং সংশ্লিষ্ট মাসিক/বাৎসরিক/বিশেষ চাঁদার জমা রিভার্স করবে।</p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-lg border border-border/50 bg-muted/10 p-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="deleteMode"
+                      checked={!deleteWithReversal}
+                      onChange={() => setDeleteWithReversal(false)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">শুধু রেকর্ড মুছুন</p>
+                      <p className="text-xs text-muted-foreground">শুধু পেমেন্ট রেকর্ডটি মুছবে। সদস্যের চাঁদার হিসাব অপরিবর্তিত থাকবে।</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>বাতিল</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteConfirm && handleDeleteRecord(deleteConfirm)}
+              disabled={isDeleting}
+              onClick={() => deleteConfirm && handleDeleteRecord(deleteConfirm, deleteWithReversal)}
             >
-              মুছে ফেলুন
+              {isDeleting ? (
+                <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> মুছছে...</>
+              ) : (
+                deleteWithReversal ? "চাঁদাসহ মুছুন" : "শুধু রেকর্ড মুছুন"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
