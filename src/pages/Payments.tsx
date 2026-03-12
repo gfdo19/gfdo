@@ -10,6 +10,7 @@ import {
   getGroups, getSettings, addAnnualDuePayment, addSpecialDuePayment,
   getSpecialDueDefinitions, addAnnualDue, addSpecialDue,
   getPaymentRecords, addPaymentRecord, deletePaymentRecord, lookupReceipt,
+  reverseMonthlyDues, reverseAnnualDuePayment, reverseSpecialDuePayment,
 } from "@/lib/googleSheets";
 import type { PaymentRecord } from "@/lib/types";
 import { isAdmin, getAuth, isAdministrator } from "@/lib/auth";
