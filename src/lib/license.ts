@@ -153,11 +153,16 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
     // Clear from Supabase registry
-    await supabase
-      .from("samiti_registry")
-      .update({ license_key: "", license_type: "", license_expires_at: "" } as Record<string, unknown>)
-      .ilike("code", license.samitiCode)
-      .catch(() => {});
+    try {
+      await supabase
+        .from("samiti_registry")
+        .update({ license_key: "", license_type: "", license_expires_at: "" } as Record<string, unknown>)
+        .ilike("code", license.samitiCode)
+        .select("id")
+        .maybeSingle();
+    } catch {
+      // ignore
+    }
 
     return true;
   }

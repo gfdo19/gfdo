@@ -79,8 +79,8 @@ const MotherPanel = () => {
     toast.success("লাইসেন্স তৈরি হয়েছে!");
   };
 
-  const handleRevokeLicense = (id: string) => {
-    revokeLicense(id);
+  const handleRevokeLicense = async (id: string) => {
+    await revokeLicense(id);
     setLicenses(getAllLicenses());
     toast.success("লাইসেন্স বাতিল হয়েছে");
   };

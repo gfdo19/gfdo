@@ -164,6 +164,9 @@ const Login = () => {
         await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
       }
 
+      // Auto-load license from central registry
+      await loadLicenseFromRegistry(samitiCode).catch(() => {});
+
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
