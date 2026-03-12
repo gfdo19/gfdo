@@ -793,6 +793,9 @@ function doPost(e) {
       case "getPaymentRecords": result = handleGetPaymentRecords(body.memberId); break;
       case "addPaymentRecord": result = handleAddPaymentRecord(body.record); break;
       case "deletePaymentRecord": result = handleDeletePaymentRecord(body.id); break;
+      case "reverseMonthlyDues": result = handleReverseMonthlyDues(body.memberId, body.months); break;
+      case "reverseAnnualDuePayment": result = handleReverseAnnualDuePayment(body.memberId, body.amount, body.receiptNumber); break;
+      case "reverseSpecialDuePayment": result = handleReverseSpecialDuePayment(body.memberId, body.title, body.amount, body.receiptNumber); break;
        case "getBankTransactions": result = sheetToArray("bank_transactions"); break;
        case "addBankTransaction": result = handleAddBankTransaction(body.transaction); break;
        case "approveBankTransaction": result = handleApproveBankTransaction(body.id); break;
