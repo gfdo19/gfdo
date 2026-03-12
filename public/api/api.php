@@ -99,6 +99,28 @@ function triggerAutoSync($pdo, $changedTable = '') {
     }
 }
 
+// অ্যাকশন → টেবিল ম্যাপিং (অটো-সিঙ্ক)
+$ACTION_TABLE_MAP = [
+    'addMember' => 'members', 'updateMember' => 'members',
+    'addMonthlyDue' => 'monthly_dues', 'updateMonthlyDue' => 'monthly_dues',
+    'addAnnualDue' => 'annual_dues', 'updateAnnualDue' => 'annual_dues', 'addAnnualDuePayment' => 'annual_dues',
+    'addSpecialDue' => 'special_dues', 'updateSpecialDue' => 'special_dues', 'addSpecialDuePayment' => 'special_dues',
+    'addSpecialDueDefinition' => 'special_due_definitions', 'deleteSpecialDueDefinition' => 'special_due_definitions',
+    'addExpense' => 'expenses',
+    'addInvestment' => 'investments', 'updateInvestment' => 'investments', 'addInvestmentPayment' => 'investments',
+    'addGroup' => 'groups_table', 'updateGroup' => 'groups_table', 'deleteGroup' => 'groups_table',
+    'sendNotification' => 'notifications', 'deleteNotification' => 'notifications',
+    'addPaymentRecord' => 'payment_records', 'deletePaymentRecord' => 'payment_records',
+    'addBankTransaction' => 'bank_transactions', 'deleteBankTransaction' => 'bank_transactions', 'approveBankTransaction' => 'bank_transactions',
+    'addPaymentRequest' => 'payment_records', 'approvePaymentRequest' => 'payment_records', 'rejectPaymentRequest' => 'payment_records',
+    'addWithdrawal' => 'withdrawals',
+];
+
+// অটো-সিঙ্ক কিউ সেট (যদি write action হয়)
+if (isset($ACTION_TABLE_MAP[$action])) {
+    queueAutoSync($ACTION_TABLE_MAP[$action]);
+}
+
 try {
     $pdo = getDB();
 
