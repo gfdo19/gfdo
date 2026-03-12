@@ -632,7 +632,7 @@ try {
         // ===== DATA EXPORT (for migration to Google Sheets) =====
         case 'exportAllData':
             $data = [];
-            $tables = ['members', 'monthly_dues', 'annual_dues', 'annual_due_payments', 'special_dues', 'special_due_payments', 'special_due_definitions', 'expenses', 'investments', 'investment_payments', 'groups_table', 'notifications', 'payment_records', 'payment_requests', 'bank_transactions', 'withdrawals'];
+            $tables = ['members', 'monthly_dues', 'annual_dues', 'annual_due_payments', 'special_dues', 'special_due_payments', 'special_due_definitions', 'expenses', 'investments', 'investment_payments', 'groups_table', 'notifications', 'payment_records', 'payment_requests', 'bank_transactions', 'withdrawals', 'samiti_registry'];
             foreach ($tables as $t) {
                 try { $data[$t] = $pdo->query("SELECT * FROM $t")->fetchAll(); } catch (Exception $e) { $data[$t] = []; }
             }
@@ -656,6 +656,66 @@ try {
                 }
             }
             jsonResponse(['result' => ['success' => true, 'imported' => $imported]]);
+            break;
+
+        // ===== REGISTRY (Mother Sheet) =====
+        case 'register':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $name = trim($input['name'] ?? '');
+            $scriptUrl = trim($input['script_url'] ?? '');
+            if (!$code || !$name) { jsonResponse(['error' => 'কোড ও নাম আবশ্যক'], 400); break; }
+            // Check duplicate
+            $stmt = $pdo->prepare("SELECT code FROM samiti_registry WHERE code = ?");
+            $stmt->execute([$code]);
+            if ($stmt->fetch()) {
+                jsonResponse(['error' => "এই সমিতি কোড ('$code') আগে থেকেই ব্যবহৃত হয়েছে।"], 400);
+                break;
+            }
+            $autoId = 'SM-' . str_pad($pdo->query("SELECT COUNT(*) FROM samiti_registry")->fetchColumn() + 1, 4, '0', STR_PAD_LEFT);
+            $id = uniqid('reg_');
+            $stmt = $pdo->prepare("INSERT INTO samiti_registry (id, code, name, script_url, auto_id) VALUES (?, ?, ?, ?, ?)");
+            $stmt->execute([$id, $code, $name, $scriptUrl, $autoId]);
+            jsonResponse(['result' => ['success' => true, 'auto_id' => $autoId]]);
+            break;
+
+        case 'check_code':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $stmt = $pdo->prepare("SELECT name FROM samiti_registry WHERE code = ?");
+            $stmt->execute([$code]);
+            $row = $stmt->fetch();
+            jsonResponse(['result' => $row ? ['exists' => true, 'name' => $row['name']] : ['exists' => false]]);
+            break;
+
+        case 'generate_code':
+            $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            $attempts = 0;
+            do {
+                $len = rand(4, 6);
+                $newCode = '';
+                for ($i = 0; $i < $len; $i++) $newCode .= $chars[rand(0, strlen($chars) - 1)];
+                $stmt = $pdo->prepare("SELECT code FROM samiti_registry WHERE code = ?");
+                $stmt->execute([$newCode]);
+                $attempts++;
+            } while ($stmt->fetch() && $attempts < 100);
+            jsonResponse(['result' => ['code' => $newCode]]);
+            break;
+
+        case 'lookup':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $stmt = $pdo->prepare("SELECT name, script_url FROM samiti_registry WHERE code = ?");
+            $stmt->execute([$code]);
+            $row = $stmt->fetch();
+            if ($row) {
+                jsonResponse(['result' => ['script_url' => $row['script_url'], 'name' => $row['name']]]);
+            } else {
+                jsonResponse(['error' => 'সমিতি কোডটি পাওয়া যায়নি'], 404);
+            }
+            break;
+
+        case 'getAllRegistry':
+            $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY created_at DESC");
+            $rows = $stmt->fetchAll();
+            jsonResponse(['result' => $rows]);
             break;
 
         default:
