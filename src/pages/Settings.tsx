@@ -35,7 +35,7 @@ const Settings = () => {
   const [migrationProgress, setMigrationProgress] = useState("");
 
   // Secret page tab
-  const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "gas" | "domain">("registry");
+  const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
 
   const [copiedRegistry, setCopiedRegistry] = useState(false);
 
