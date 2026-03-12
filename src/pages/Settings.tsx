@@ -8,6 +8,7 @@ import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSam
 import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, type BackendType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
+import AutoSyncToggle from "@/components/AutoSyncToggle";
 
 const OWNER_PASSWORD_KEY = "registry_owner_password";
 const DEFAULT_OWNER_PASSWORD = "Owner@Registry!2024";
