@@ -472,34 +472,144 @@ const Settings = () => {
                 {/* Tab: Hosting Guide (Hostinger MySQL) */}
                 {secretTab === "hosting" && (
                   <div className="space-y-3 animate-fade-in">
+                    {/* STEP 1: PHP ফাইল ডাউনলোড */}
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <Rocket className="h-4 w-4 text-primary" /> Hostinger MySQL সেটআপ
+                        <FolderDown className="h-4 w-4 text-primary" /> ধাপ ১: প্রয়োজনীয় ফাইল ডাউনলোড করুন
                       </h4>
-                      <ol className="text-[11px] text-muted-foreground space-y-2 list-none">
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>Hostinger hPanel → <strong>Databases → MySQL Databases</strong> → নতুন ডাটাবেস তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span>hPanel → <strong>File Manager</strong> → public_html ফোল্ডারে <strong>api</strong> নামে ফোল্ডার তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>config.php, api.php, setup.php, .htaccess</strong> ফাইলগুলো api ফোল্ডারে আপলোড করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><strong>config.php</strong> ফাইলে ডাটাবেসের নাম, ইউজার, পাসওয়ার্ড ও API Token পরিবর্তন করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>ব্রাউজারে <strong>yourdomain.com/api/setup.php</strong> লিখুন — সব টেবিল অটো তৈরি হবে</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>সেটিংস পেজে <strong>API Base URL</strong> ও <strong>Token</strong> দিয়ে সংযোগ পরীক্ষা করুন</span></li>
+                      <p className="text-[11px] text-muted-foreground">
+                        নিচের ৪টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { name: "config.php", desc: "ডাটাবেস কানেকশন ও সিকিউরিটি", path: "/api/config.php" },
+                          { name: "api.php", desc: "মূল API এন্ডপয়েন্ট", path: "/api/api.php" },
+                          { name: "setup.php", desc: "টেবিল অটো তৈরি (একবার চালান)", path: "/api/setup.php" },
+                          { name: ".htaccess", desc: "CORS ও রাউটিং কনফিগ", path: "/api/.htaccess" },
+                        ].map((file) => (
+                          <button
+                            key={file.name}
+                            onClick={() => {
+                              const a = document.createElement("a");
+                              a.href = file.path;
+                              a.download = file.name;
+                              a.click();
+                            }}
+                            className="flex flex-col items-center gap-1 rounded-lg border border-border/50 bg-card p-3 hover:bg-primary/5 transition-all text-center"
+                          >
+                            <FileText className="h-5 w-5 text-primary" />
+                            <span className="text-[11px] font-bold text-foreground">{file.name}</span>
+                            <span className="text-[9px] text-muted-foreground">{file.desc}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full h-9 text-xs"
+                        onClick={() => {
+                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess"].forEach((path, i) => {
+                            setTimeout(() => {
+                              const a = document.createElement("a");
+                              a.href = path;
+                              a.download = path.split("/").pop() || "";
+                              a.click();
+                            }, i * 300);
+                          });
+                          toast.success("সব ফাইল ডাউনলোড হচ্ছে...");
+                        }}
+                      >
+                        <FolderDown className="h-3.5 w-3.5 mr-1.5" /> সব ফাইল একসাথে ডাউনলোড
+                      </Button>
+                    </div>
+
+                    {/* STEP 2: Hostinger এ ডাটাবেস তৈরি */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Database className="h-4 w-4 text-primary" /> ধাপ ২: Hostinger এ ডাটাবেস তৈরি
+                      </h4>
+                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span><a href="https://hpanel.hostinger.com" target="_blank" rel="noopener" className="text-primary underline font-semibold">hpanel.hostinger.com</a> এ লগইন করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span>বাম মেনু থেকে <strong>Databases → MySQL Databases</strong> ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span>"Create New Database" বাটনে ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span>নিচের তথ্যগুলো লিখে রাখুন (পরে config.php তে লাগবে):</span></li>
+                      </ol>
+                      <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1.5">
+                        <p className="text-[10px] font-mono text-foreground">📋 <strong>Database Name:</strong> u123456789_samiti</p>
+                        <p className="text-[10px] font-mono text-foreground">📋 <strong>Database User:</strong> u123456789_admin</p>
+                        <p className="text-[10px] font-mono text-foreground">📋 <strong>Database Password:</strong> (আপনার দেওয়া পাসওয়ার্ড)</p>
+                        <p className="text-[10px] font-mono text-foreground">📋 <strong>Host:</strong> localhost (ডিফল্ট)</p>
+                      </div>
+                    </div>
+
+                    {/* STEP 3: ফাইল আপলোড */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Upload className="h-4 w-4 text-primary" /> ধাপ ৩: ফাইল আপলোড ও কনফিগার
+                      </h4>
+                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>hPanel → <strong>Files → File Manager</strong> ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><code className="bg-muted px-1 rounded text-foreground">public_html</code> ফোল্ডারে যান</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>"New Folder"</strong> ক্লিক করে <code className="bg-muted px-1 rounded text-foreground">api</code> নামে ফোল্ডার তৈরি করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে ডাউনলোড করা ৪টি ফাইল <strong>আপলোড</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span><code className="bg-muted px-1 rounded text-foreground">config.php</code> ফাইলে ক্লিক করে <strong>Edit</strong> করুন এবং নিচের তথ্য পরিবর্তন করুন:</span></li>
+                      </ol>
+                      <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
+                        <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_NAME: 'your_database_name'</p>
+                        <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_USER: 'your_database_user'</p>
+                        <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_PASS: 'your_database_password'</p>
+                        <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> API_SECRET_TOKEN: 'যেকোনো গোপন শব্দ'</p>
+                      </div>
+                    </div>
+
+                    {/* STEP 4: সেটআপ চালানো */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Rocket className="h-4 w-4 text-primary" /> ধাপ ৪: ডাটাবেস টেবিল তৈরি
+                      </h4>
+                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>ব্রাউজারে লিখুন: <code className="bg-muted px-1 rounded text-foreground font-semibold">https://yourdomain.com/api/setup.php</code></span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span>সব টেবিল অটো তৈরি হবে, সবুজ ✅ মেসেজ দেখাবে</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span>এরপর hPanel → File Manager → api ফোল্ডারে গিয়ে <strong>setup.php ফাইলটি ডিলিট</strong> করুন</span></li>
                       </ol>
                       <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-2.5">
-                        <p className="text-[10px] text-destructive font-medium">⚠️ সেটআপের পর অবশ্যই setup.php ফাইলটি ডিলিট করুন!</p>
+                        <p className="text-[10px] text-destructive font-bold flex items-center gap-1">
+                          <AlertTriangle className="h-3.5 w-3.5" /> নিরাপত্তার জন্য setup.php অবশ্যই ডিলিট করুন! নাহলে যে কেউ টেবিল রিসেট করতে পারবে।
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* STEP 5: অ্যাপে কানেক্ট */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Wifi className="h-4 w-4 text-primary" /> ধাপ ৫: অ্যাপে কানেক্ট করুন
+                      </h4>
+                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>এই সেটিংস পেজে উপরে <strong>"হোস্টিং সার্ভার সংযোগ"</strong> সেকশনে যান</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><strong>API Base URL:</strong> <code className="bg-muted px-1 rounded text-foreground">https://yourdomain.com/api</code> লিখুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>API Secret Token:</strong> config.php তে যে টোকেন দিয়েছেন সেটি লিখুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><strong>"সংযোগ পরীক্ষা"</strong> বাটনে ক্লিক করুন — সবুজ টিক দেখালে সফল ✅</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>নিচের <strong>"ব্যাকএন্ড সুইচ"</strong> থেকে <strong>"হোস্টিং সার্ভার"</strong> সিলেক্ট করুন</span></li>
+                      </ol>
+                      <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-2.5">
+                        <p className="text-[10px] text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                          <Info className="h-3 w-3" /> Google Sheets এ আগের ডাটা থাকলে <strong>"Sheets → সার্ভার"</strong> মাইগ্রেশন বাটন ব্যবহার করুন।
+                        </p>
                       </div>
                     </div>
 
                     {/* Vercel/Netlify Hosting */}
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <Globe className="h-4 w-4 text-accent" /> ফ্রন্টএন্ড হোস্টিং (Vercel/Netlify)
+                        <Globe className="h-4 w-4 text-accent" /> বিকল্প: ফ্রন্টএন্ড হোস্টিং (ফ্রি)
                       </h4>
+                      <p className="text-[10px] text-muted-foreground">যদি Hostinger না থাকে তাহলে শুধু ফ্রন্টএন্ড ফ্রিতে হোস্ট করতে পারেন:</p>
                       <ol className="text-[11px] text-muted-foreground space-y-2 list-none">
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">১</span><span>Lovable → <strong>GitHub এ এক্সপোর্ট</strong> করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">২</span><span>Vercel.com এ গিয়ে <strong>GitHub রিপো কানেক্ট</strong> করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">৩</span><span>Framework: <strong>Vite</strong> সিলেক্ট করে Deploy করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">১</span><span>Lovable → Settings → GitHub → <strong>GitHub এ এক্সপোর্ট</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">২</span><span><a href="https://vercel.com" target="_blank" rel="noopener" className="text-primary underline">vercel.com</a> এ গিয়ে GitHub রিপো কানেক্ট করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">৩</span><span>Framework: <strong>Vite</strong> সিলেক্ট করে Deploy ক্লিক করুন</span></li>
                       </ol>
-                      <p className="text-[10px] text-muted-foreground">💡 <code className="bg-muted px-1 rounded text-foreground">vercel.json</code> ফাইল ইতিমধ্যে কনফিগার করা আছে।</p>
+                      <p className="text-[10px] text-muted-foreground">💡 এক্ষেত্রে ব্যাকএন্ড হিসেবে Google Sheets ব্যবহার করুন (MySQL লাগবে না)।</p>
                     </div>
                   </div>
                 )}
@@ -509,24 +619,50 @@ const Settings = () => {
                   <div className="space-y-3 animate-fade-in">
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <FileCode className="h-4 w-4 text-primary" /> Google Apps Script ডিপ্লয়মেন্ট
+                        <FileCode className="h-4 w-4 text-primary" /> Google Apps Script ডিপ্লয়মেন্ট (ধাপে ধাপে)
                       </h4>
-                      <ol className="text-[11px] text-muted-foreground space-y-2 list-none">
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span><a href="https://script.google.com" target="_blank" rel="noopener" className="text-primary underline">script.google.com</a> → <strong>New Project</strong> তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span>উপরের <strong>"Apps Script কোড কপি"</strong> বাটন থেকে কোড কপি করে পেস্ট করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>Deploy → New Deployment → Web App</strong> সিলেক্ট করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span>Execute as: <strong>Me</strong>, Access: <strong>Anyone</strong> → Deploy</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>প্রাপ্ত <strong>Web App URL</strong> কপি করে সেটিংসে পেস্ট করুন</span></li>
-                      </ol>
-                      <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-2.5">
-                        <p className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">⚠️ কোড পরিবর্তন করলে সবসময় <strong>"New Deployment"</strong> তৈরি করুন। "Manage Deployments" ব্যবহার করবেন না!</p>
+
+                      <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-2.5 mb-2">
+                        <p className="text-[10px] text-blue-700 dark:text-blue-300">
+                          💡 <strong>কখন লাগবে?</strong> প্রতিটি নতুন সমিতির জন্য আলাদা Google Apps Script ডিপ্লয় করতে হবে। এটাই তাদের ডাটাবেস হিসেবে কাজ করে।
+                        </p>
                       </div>
+
+                      {/* Step 1: কোড কপি */}
+                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">ধাপ ১: Apps Script কোড কপি করুন</p>
+                        <Button onClick={handleCopyCode} variant="outline" size="sm" className="w-full h-9 text-xs">
+                          {copied ? <><Check className="h-3.5 w-3.5 mr-1.5" /> কপি হয়েছে!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Apps Script কোড কপি করুন</>}
+                        </Button>
+                      </div>
+
+                      {/* Step 2-6 */}
+                      <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><a href="https://script.google.com" target="_blank" rel="noopener" className="text-primary underline font-semibold">script.google.com</a> যান → <strong>"New Project"</strong> ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span>বাম পাশে <code className="bg-muted px-1 rounded text-foreground">Code.gs</code> ফাইলে ক্লিক করুন → সব কোড <strong>মুছে</strong> কপি করা কোড <strong>পেস্ট</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span>উপরে <strong>Deploy → New Deployment</strong> ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>টাইপ: <strong>Web app</strong> → Execute as: <strong>Me</strong> → Who has access: <strong>Anyone</strong> → Deploy ক্লিক করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>Google পারমিশন চাইবে → <strong>"Review Permissions"</strong> → আপনার অ্যাকাউন্ট সিলেক্ট → <strong>"Advanced"</strong> → <strong>"Go to (project name)"</strong> → <strong>"Allow"</strong></span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span><span>যে <strong>Web App URL</strong> পাবেন (https://script.google.com/macros/s/...) সেটা কপি করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৮</span><span>এই সেটিংস পেজে উপরে <strong>"Google Sheets সংযোগ"</strong> তে পেস্ট করে <strong>সেভ</strong> করুন</span></li>
+                      </ol>
+                    </div>
+
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 space-y-1.5">
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
+                        <AlertTriangle className="h-3.5 w-3.5" /> গুরুত্বপূর্ণ সতর্কতা
+                      </p>
+                      <ul className="text-[10px] text-amber-700 dark:text-amber-300 space-y-1 list-disc list-inside">
+                        <li>কোড পরিবর্তন করলে সবসময় <strong>"New Deployment"</strong> তৈরি করুন</li>
+                        <li>"Manage Deployments" ব্যবহার করলে নতুন পারমিশন কাজ করবে না</li>
+                        <li>ফাইল আপলোডের জন্য <strong>appsscript.json</strong> এ নিচের স্কোপ থাকতে হবে</li>
+                      </ul>
                     </div>
 
                     {/* appsscript.json */}
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-2">
                       <h4 className="text-xs font-bold text-foreground">appsscript.json কনফিগারেশন</h4>
-                      <p className="text-[10px] text-muted-foreground">ফাইল আপলোড সাপোর্টের জন্য এই স্কোপগুলো থাকতে হবে:</p>
+                      <p className="text-[10px] text-muted-foreground">Apps Script Editor → বাম পাশে ⚙️ Project Settings → <strong>"Show appsscript.json manifest file"</strong> চেক করুন। তারপর ফাইলে এই স্কোপগুলো যোগ করুন:</p>
                       <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
                         <p className="text-[10px] font-mono text-foreground">googleapis.com/auth/spreadsheets</p>
                         <p className="text-[10px] font-mono text-foreground">googleapis.com/auth/drive</p>
@@ -539,30 +675,73 @@ const Settings = () => {
                 {/* Tab: Domain */}
                 {secretTab === "domain" && (
                   <div className="space-y-3 animate-fade-in">
+                    {/* মাদার অ্যাডমিনের ডোমেইন */}
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <Globe className="h-4 w-4 text-accent" /> DNS / Nameserver সেটআপ
+                        <Crown className="h-4 w-4 text-amber-500" /> মাদার অ্যাডমিনের ডোমেইন কানেক্ট (আপনার মূল সাইট)
                       </h4>
-                      <ol className="text-[11px] text-muted-foreground space-y-2 list-none">
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">১</span><span>ডোমেইন রেজিস্ট্রারে (Namecheap, GoDaddy) লগইন করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">২</span><span><strong>DNS Management</strong> বা <strong>Nameservers</strong> সেকশনে যান</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent text-[10px] font-bold">৩</span><span>Hostinger-এর Nameserver সেট করুন:</span></li>
-                      </ol>
-                      <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
-                        <p className="text-[10px] font-mono text-foreground">ns1.dns-parking.com</p>
-                        <p className="text-[10px] font-mono text-foreground">ns2.dns-parking.com</p>
+                      <p className="text-[10px] text-muted-foreground">এই অ্যাপটি (সমিতি ম্যানেজার) আপনার নিজের ডোমেইনে চালাতে:</p>
+                      
+                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">অপশন ১: Lovable থেকে (সবচেয়ে সহজ)</p>
+                        <ol className="text-[10px] text-muted-foreground space-y-1.5 list-none">
+                          <li>১. Lovable → Project Settings → <strong>Domains</strong></li>
+                          <li>২. <strong>"Connect Domain"</strong> ক্লিক করে আপনার ডোমেইন লিখুন</li>
+                          <li>৩. Lovable যে DNS রেকর্ড দেখাবে সেগুলো ডোমেইন রেজিস্ট্রারে যোগ করুন:</li>
+                        </ol>
+                        <div className="rounded-lg bg-muted/50 p-2 space-y-1">
+                          <p className="text-[10px] font-mono text-foreground"><strong>A Record</strong> → @ → <strong>185.158.133.1</strong></p>
+                          <p className="text-[10px] font-mono text-foreground"><strong>A Record</strong> → www → <strong>185.158.133.1</strong></p>
+                        </div>
                       </div>
-                      <p className="text-[10px] text-muted-foreground">অথবা <strong>A Record</strong> পয়েন্ট করুন Hostinger-এর IP তে।</p>
+
+                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">অপশন ২: Hostinger এ হোস্ট করলে</p>
+                        <ol className="text-[10px] text-muted-foreground space-y-1.5 list-none">
+                          <li>১. ডোমেইন রেজিস্ট্রারে (Namecheap, GoDaddy ইত্যাদি) লগইন</li>
+                          <li>২. Nameserver পরিবর্তন করুন:</li>
+                        </ol>
+                        <div className="rounded-lg bg-muted/50 p-2 space-y-1">
+                          <p className="text-[10px] font-mono text-foreground">ns1.dns-parking.com</p>
+                          <p className="text-[10px] font-mono text-foreground">ns2.dns-parking.com</p>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">অথবা A Record ব্যবহার করুন → hPanel → Hosting → Plan Details থেকে IP কপি করুন</p>
+                      </div>
+                    </div>
+
+                    {/* সমিতির নিজের ডোমেইন */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-accent" /> সমিতির নিজের ডোমেইন / সাবডোমেইন কানেক্ট
+                      </h4>
+                      <p className="text-[10px] text-muted-foreground">প্রতিটি সমিতি তাদের নিজের ডোমেইন বা সাবডোমেইন ব্যবহার করতে পারে:</p>
+                      
+                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">সাবডোমেইন পদ্ধতি (প্রস্তাবিত)</p>
+                        <p className="text-[10px] text-muted-foreground">আপনার মূল ডোমেইনের অধীনে প্রতিটি সমিতির জন্য সাবডোমেইন:</p>
+                        <div className="rounded-lg bg-muted/50 p-2 space-y-1">
+                          <p className="text-[10px] font-mono text-foreground">🏠 <strong>dhaka.yourdomain.com</strong> → ঢাকা সমিতি</p>
+                          <p className="text-[10px] font-mono text-foreground">🏠 <strong>chittagong.yourdomain.com</strong> → চট্টগ্রাম সমিতি</p>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">hPanel → <strong>Websites → Subdomains</strong> → সাবডোমেইন তৈরি করুন → প্রতিটির জন্য আলাদা <code className="bg-muted px-1 rounded">public_html</code> ফোল্ডারে বিল্ড ফাইল আপলোড করুন।</p>
+                      </div>
+
+                      <div className="rounded-lg border border-border/50 p-3 bg-card space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">আলাদা ডোমেইন পদ্ধতি</p>
+                        <p className="text-[10px] text-muted-foreground">সমিতি তাদের নিজের ডোমেইন কিনে কানেক্ট করতে চাইলে:</p>
+                        <ol className="text-[10px] text-muted-foreground space-y-1 list-none">
+                          <li>১. সমিতি নিজের ডোমেইন কেনে (যেকোনো রেজিস্ট্রার থেকে)</li>
+                          <li>২. Hostinger এ ডোমেইন অ্যাড করুন: hPanel → <strong>Domains → Add Domain</strong></li>
+                          <li>৩. DNS/Nameserver আপডেট করুন (উপরের Hostinger Nameserver ব্যবহার করুন)</li>
+                          <li>৪. SSL সার্টিফিকেট: hPanel → <strong>Security → SSL</strong> → Install</li>
+                        </ol>
+                      </div>
                     </div>
 
                     <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3 border border-blue-200 dark:border-blue-800">
-                      <p className="text-[10px] text-blue-700 dark:text-blue-300">
-                        💡 <strong>সাবডোমেইন:</strong> প্রতিটি সমিতির জন্য আলাদা সাবডোমেইন (যেমন: dhaka.yourdomain.com) কনফিগার করা যাবে।
+                      <p className="text-[10px] text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                        <Info className="h-3 w-3" /> DNS পরিবর্তন কার্যকর হতে ২৪-৭২ ঘণ্টা সময় লাগতে পারে। <a href="https://dnschecker.org" target="_blank" rel="noopener" className="underline font-semibold">dnschecker.org</a> দিয়ে চেক করুন।
                       </p>
-                    </div>
-
-                    <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3">
-                      <p className="text-[10px] text-destructive font-medium">⚠️ DNS পরিবর্তন কার্যকর হতে ২৪-৭২ ঘণ্টা সময় লাগতে পারে।</p>
                     </div>
                   </div>
                 )}
