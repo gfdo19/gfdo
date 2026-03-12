@@ -744,6 +744,179 @@ try {
             jsonResponse(['result' => $rows]);
             break;
 
+        // ===== SYNC TO GOOGLE SHEETS =====
+        case 'syncToSheets':
+            $sheetsUrl = trim($input['sheetsUrl'] ?? '');
+            if (!$sheetsUrl) { jsonResponse(['error' => 'Google Sheets URL দেওয়া হয়নি'], 400); break; }
+            
+            $syncResults = [];
+            $syncErrors = [];
+            
+            // Helper: POST data to Google Sheets
+            $postToSheets = function($action, $data) use ($sheetsUrl) {
+                $ch = curl_init($sheetsUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => json_encode(array_merge(['action' => $action], $data)),
+                    CURLOPT_HTTPHEADER => ['Content-Type: text/plain'],
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_TIMEOUT => 60,
+                    CURLOPT_SSL_VERIFYPEER => false,
+                ]);
+                $resp = curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlErr = curl_error($ch);
+                curl_close($ch);
+                if ($curlErr) throw new Exception("cURL: $curlErr");
+                $json = json_decode($resp, true);
+                if (!$json) throw new Exception("Invalid JSON from Sheets (HTTP $httpCode)");
+                if (isset($json['error'])) throw new Exception($json['error']);
+                return $json['result'] ?? $json;
+            };
+            
+            // 1. Members
+            try {
+                $members = $pdo->query("SELECT * FROM members")->fetchAll();
+                $formatted = array_map('formatMember', $members);
+                $postToSheets('syncMembers', ['members' => $formatted]);
+                $syncResults[] = "members: " . count($formatted);
+            } catch (Exception $e) { $syncErrors[] = "members: " . $e->getMessage(); }
+            
+            // 2. Groups
+            try {
+                $groups = $pdo->query("SELECT * FROM groups_table")->fetchAll();
+                foreach ($groups as &$g) {
+                    if (is_string($g['monthlyRates'])) {
+                        $g['monthlyRates'] = json_decode($g['monthlyRates'], true) ?: [];
+                    }
+                }
+                $postToSheets('syncGroups', ['groups' => $groups]);
+                $syncResults[] = "groups: " . count($groups);
+            } catch (Exception $e) { $syncErrors[] = "groups: " . $e->getMessage(); }
+            
+            // 3. Monthly Dues
+            try {
+                $dues = $pdo->query("SELECT * FROM monthly_dues")->fetchAll();
+                $postToSheets('syncMonthlyDues', ['dues' => $dues]);
+                $syncResults[] = "monthly_dues: " . count($dues);
+            } catch (Exception $e) { $syncErrors[] = "monthly_dues: " . $e->getMessage(); }
+            
+            // 4. Annual Dues + payments
+            try {
+                $dues = $pdo->query("SELECT * FROM annual_dues")->fetchAll();
+                foreach ($dues as &$d) {
+                    $ps = $pdo->prepare("SELECT * FROM annual_due_payments WHERE dueId = ?");
+                    $ps->execute([$d['id']]);
+                    $d['payments'] = $ps->fetchAll();
+                }
+                $postToSheets('syncAnnualDues', ['dues' => $dues]);
+                $syncResults[] = "annual_dues: " . count($dues);
+            } catch (Exception $e) { $syncErrors[] = "annual_dues: " . $e->getMessage(); }
+            
+            // 5. Special Dues + payments
+            try {
+                $dues = $pdo->query("SELECT * FROM special_dues")->fetchAll();
+                foreach ($dues as &$d) {
+                    $ps = $pdo->prepare("SELECT * FROM special_due_payments WHERE dueId = ?");
+                    $ps->execute([$d['id']]);
+                    $d['payments'] = $ps->fetchAll();
+                }
+                $postToSheets('syncSpecialDues', ['dues' => $dues]);
+                $syncResults[] = "special_dues: " . count($dues);
+            } catch (Exception $e) { $syncErrors[] = "special_dues: " . $e->getMessage(); }
+            
+            // 6. Expenses
+            try {
+                $rows = $pdo->query("SELECT * FROM expenses")->fetchAll();
+                $postToSheets('syncExpenses', ['expenses' => $rows]);
+                $syncResults[] = "expenses: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "expenses: " . $e->getMessage(); }
+            
+            // 7. Investments + payments
+            try {
+                $invs = $pdo->query("SELECT * FROM investments")->fetchAll();
+                foreach ($invs as &$inv) {
+                    $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?");
+                    $ps->execute([$inv['id']]);
+                    $inv['payments'] = $ps->fetchAll();
+                }
+                $postToSheets('syncInvestments', ['investments' => $invs]);
+                $syncResults[] = "investments: " . count($invs);
+            } catch (Exception $e) { $syncErrors[] = "investments: " . $e->getMessage(); }
+            
+            // 8. Payment Records
+            try {
+                $rows = $pdo->query("SELECT * FROM payment_records")->fetchAll();
+                $postToSheets('syncPaymentRecords', ['records' => $rows]);
+                $syncResults[] = "payment_records: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "payment_records: " . $e->getMessage(); }
+            
+            // 9. Notifications
+            try {
+                $rows = $pdo->query("SELECT * FROM notifications")->fetchAll();
+                $postToSheets('syncNotifications', ['notifications' => $rows]);
+                $syncResults[] = "notifications: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "notifications: " . $e->getMessage(); }
+            
+            // 10. Withdrawals
+            try {
+                $rows = $pdo->query("SELECT * FROM withdrawals")->fetchAll();
+                $postToSheets('syncWithdrawals', ['withdrawals' => $rows]);
+                $syncResults[] = "withdrawals: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "withdrawals: " . $e->getMessage(); }
+            
+            // 11. Special Due Definitions
+            try {
+                $rows = $pdo->query("SELECT * FROM special_due_definitions")->fetchAll();
+                $postToSheets('syncSpecialDueDefinitions', ['definitions' => $rows]);
+                $syncResults[] = "special_due_definitions: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "special_due_definitions: " . $e->getMessage(); }
+            
+            // 12. Bank Transactions
+            try {
+                $rows = $pdo->query("SELECT * FROM bank_transactions")->fetchAll();
+                $postToSheets('syncBankTransactions', ['transactions' => $rows]);
+                $syncResults[] = "bank_transactions: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "bank_transactions: " . $e->getMessage(); }
+            
+            jsonResponse(['result' => [
+                'success' => empty($syncErrors),
+                'synced' => $syncResults,
+                'errors' => $syncErrors,
+            ]]);
+            break;
+
+        // ===== AUTO-SYNC CONFIG =====
+        case 'setAutoSync':
+            $enabled = $input['enabled'] ?? false;
+            $sheetsUrl = $input['sheetsUrl'] ?? '';
+            // Store in a simple config table or file
+            $pdo->exec("CREATE TABLE IF NOT EXISTS sync_config (
+                config_key VARCHAR(100) PRIMARY KEY,
+                config_value TEXT
+            )");
+            $stmt = $pdo->prepare("REPLACE INTO sync_config (config_key, config_value) VALUES (?, ?)");
+            $stmt->execute(['auto_sync_enabled', $enabled ? '1' : '0']);
+            $stmt->execute(['auto_sync_sheets_url', $sheetsUrl]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'getAutoSync':
+            try {
+                $stmt = $pdo->query("SELECT config_key, config_value FROM sync_config WHERE config_key IN ('auto_sync_enabled', 'auto_sync_sheets_url')");
+                $rows = $stmt->fetchAll();
+                $config = [];
+                foreach ($rows as $r) $config[$r['config_key']] = $r['config_value'];
+                jsonResponse(['result' => [
+                    'enabled' => ($config['auto_sync_enabled'] ?? '0') === '1',
+                    'sheetsUrl' => $config['auto_sync_sheets_url'] ?? '',
+                ]]);
+            } catch (Exception $e) {
+                jsonResponse(['result' => ['enabled' => false, 'sheetsUrl' => '']]);
+            }
+            break;
+
         default:
             jsonResponse(['error' => "অজানা action: $action"], 400);
     }

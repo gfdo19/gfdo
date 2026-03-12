@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall } from "@/lib/googleSheets";
-import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, type BackendType } from "@/lib/backendService";
+import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, type BackendType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
 
@@ -382,6 +382,30 @@ const Settings = () => {
     }
   };
 
+  // সার্ভার → Sheets সিঙ্ক (PHP backend ব্যবহার করে পুরো ডাটা Sheets-এ পাঠাবে)
+  const handleSyncToSheets = async () => {
+    if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
+    const sheetsUrl = getScriptUrl();
+    if (!sheetsUrl) { toast.error("Google Sheets URL কনফিগার করা নেই।"); return; }
+    setMigrating(true);
+    try {
+      setMigrationProgress("সার্ভার → Sheets সিঙ্ক হচ্ছে...");
+      const result = await syncToSheets(sheetsUrl);
+      if (result.errors && result.errors.length > 0) {
+        toast.warning(`⚠️ আংশিক সিঙ্ক: ${result.synced?.length || 0} সফল, ${result.errors.length} ব্যর্থ`, { duration: 10000 });
+        console.error("Sync errors:", result.errors);
+      } else {
+        toast.success(`✅ সিঙ্ক সম্পন্ন! ${result.synced?.length || 0} টেবিল Google Sheets-এ আপডেট হয়েছে।`, { duration: 8000 });
+      }
+      console.log("Sync results:", result);
+    } catch (err) {
+      toast.error("সিঙ্ক সমস্যা: " + (err instanceof Error ? err.message : "অজানা ত্রুটি"));
+    } finally {
+      setMigrating(false);
+      setMigrationProgress("");
+    }
+  };
+
   const handleUnlockRegistry = () => {
     const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
     if (ownerPassword === savedPw) {
@@ -519,13 +543,22 @@ const Settings = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button onClick={handleMigrateToMysql} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
               <Upload className="h-3.5 w-3.5 mr-1" /> Sheets → সার্ভার
             </Button>
-            <Button onClick={handleMigrateToSheets} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
-              <Download className="h-3.5 w-3.5 mr-1" /> সার্ভার → ব্যাকআপ
+            <Button onClick={handleSyncToSheets} variant="outline" size="sm" className="h-9 text-[10px] border-success/50 text-success hover:bg-success/10" disabled={migrating}>
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> সার্ভার → Sheets
             </Button>
+            <Button onClick={handleMigrateToSheets} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
+              <Download className="h-3.5 w-3.5 mr-1" /> ব্যাকআপ
+            </Button>
+          </div>
+
+          <div className="rounded-lg bg-accent/5 border border-accent/20 p-2.5">
+            <p className="text-[10px] text-accent flex items-center gap-1">
+              <Info className="h-3 w-3" /> <strong>"সার্ভার → Sheets"</strong> বাটনে ক্লিক করলে সার্ভারের সব ডাটা গুগল শিটে সিঙ্ক হবে (ব্যাকএন্ডে PHP দিয়ে)।
+            </p>
           </div>
         </div>
 
