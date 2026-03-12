@@ -53,6 +53,8 @@ const Payments = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteWithReversal, setDeleteWithReversal] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
