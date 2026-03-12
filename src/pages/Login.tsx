@@ -156,7 +156,12 @@ const Login = () => {
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
       // Auto-load MySQL config from central registry (if configured)
-      await loadMysqlConfigFromRegistry(samitiCode).catch(() => {});
+      const loadedFromRegistry = await loadMysqlConfigFromRegistry(samitiCode).catch(() => false);
+
+      // পুরনো ডিভাইসে লোকাল কনফিগ থাকলে একবারে সেন্ট্রালে ব্যাকফিল করে দাও
+      if (!loadedFromRegistry && isMysqlConfigured()) {
+        await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
+      }
 
       const result = await login(username, password);
       if (result.success && result.member) {

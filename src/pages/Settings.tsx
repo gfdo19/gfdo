@@ -95,7 +95,11 @@ const Settings = () => {
     const samitiCode = localStorage.getItem("samiti_code");
     if (samitiCode) {
       const ok = await saveMysqlConfigToRegistry(samitiCode);
-      if (ok) toast.success("✅ সেন্ট্রাল রেজিস্ট্রিতেও সেভ হয়েছে!");
+      if (ok) {
+        toast.success("✅ সেন্ট্রাল রেজিস্ট্রিতেও সেভ হয়েছে!");
+      } else {
+        toast.error("⚠️ সেন্ট্রাল রেজিস্ট্রিতে সেভ হয়নি। আগে সমিতি কোড/রেজিস্ট্রি সেটিংস ঠিক আছে কিনা দেখুন।");
+      }
     }
   };
 
