@@ -1,0 +1,74 @@
+<?php
+/**
+ * Hostinger MySQL Database Configuration
+ * ===========================================
+ * এই ফাইলটি Hostinger-এ আপলোড করুন: public_html/api/config.php
+ * নিচের তথ্যগুলো আপনার Hostinger hPanel থেকে পাবেন
+ */
+
+// CORS Headers
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Samiti-Code, X-Api-Token');
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
+// ========= ডাটাবেস তথ্য (Hostinger hPanel থেকে নিন) =========
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'your_database_name');    // পরিবর্তন করুন
+define('DB_USER', 'your_database_user');    // পরিবর্তন করুন
+define('DB_PASS', 'your_database_password'); // পরিবর্তন করুন
+define('DB_CHARSET', 'utf8mb4');
+
+// ========= সিকিউরিটি =========
+define('API_SECRET_TOKEN', 'CHANGE_THIS_TO_A_RANDOM_STRING'); // পরিবর্তন করুন
+
+// ========= ডাটাবেস কানেকশন =========
+function getDB() {
+    static $pdo = null;
+    if ($pdo === null) {
+        try {
+            $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+            $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]);
+        } catch (PDOException $e) {
+            http_response_code(500);
+            echo json_encode(['error' => 'ডাটাবেস সংযোগ ব্যর্থ: ' . $e->getMessage()]);
+            exit;
+        }
+    }
+    return $pdo;
+}
+
+// ========= সিকিউরিটি চেক =========
+function validateRequest() {
+    $token = $_SERVER['HTTP_X_API_TOKEN'] ?? '';
+    if ($token !== API_SECRET_TOKEN) {
+        http_response_code(403);
+        echo json_encode(['error' => 'অননুমোদিত অ্যাক্সেস']);
+        exit;
+    }
+}
+
+// ========= হেল্পার =========
+function jsonResponse($data, $code = 200) {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function getInput() {
+    $raw = file_get_contents('php://input');
+    return json_decode($raw, true) ?? [];
+}
+
+function generateId() {
+    return bin2hex(random_bytes(8));
+}

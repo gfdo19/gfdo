@@ -1,0 +1,653 @@
+<?php
+/**
+ * Main API Endpoint
+ * ==================
+ * সমস্ত API কল এই ফাইলের মাধ্যমে হ্যান্ডেল হয়
+ * Hostinger-এ আপলোড করুন: public_html/api/api.php
+ */
+require_once __DIR__ . '/config.php';
+
+validateRequest();
+
+$input = getInput();
+$action = $input['action'] ?? '';
+
+try {
+    $pdo = getDB();
+
+    switch ($action) {
+        // ===== PING =====
+        case 'ping':
+            jsonResponse(['result' => 'pong', 'server' => 'mysql']);
+            break;
+
+        // ===== LOGIN =====
+        case 'login':
+            $username = $input['username'] ?? '';
+            $password = $input['password'] ?? '';
+            $stmt = $pdo->prepare("SELECT * FROM members WHERE (username = ? OR phone = ? OR memberId = ?)");
+            $stmt->execute([$username, $username, $username]);
+            $member = $stmt->fetch();
+            if ($member && $member['password'] === $password) {
+                $member['group'] = $member['group_name'];
+                $member['active'] = (bool)$member['active'];
+                $member['shares'] = (int)$member['shares'];
+                $member['nominee'] = [
+                    'name' => $member['nominee_name'],
+                    'phone' => $member['nominee_phone'],
+                    'nidCard' => $member['nominee_nidCard'],
+                    'relationship' => $member['nominee_relationship'],
+                ];
+                unset($member['nominee_name'], $member['nominee_phone'], $member['nominee_nidCard'], $member['nominee_relationship'], $member['group_name'], $member['created_at'], $member['updated_at']);
+                jsonResponse(['result' => ['success' => true, 'member' => $member]]);
+            } else {
+                jsonResponse(['result' => ['success' => false, 'error' => 'ভুল ইউজারনেম বা পাসওয়ার্ড']]);
+            }
+            break;
+
+        // ===== MEMBERS =====
+        case 'getMembers':
+            $stmt = $pdo->query("SELECT * FROM members ORDER BY created_at DESC");
+            $members = $stmt->fetchAll();
+            $result = array_map('formatMember', $members);
+            jsonResponse(['result' => $result]);
+            break;
+
+        case 'getMember':
+            $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ?");
+            $stmt->execute([$input['id']]);
+            $member = $stmt->fetch();
+            jsonResponse(['result' => $member ? formatMember($member) : null]);
+            break;
+
+        case 'addMember':
+            $m = $input['member'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO members (id, memberId, name, phone, email, photo, nidCard, dateOfBirth, group_name, memberGroup, assignedAdmin, designation, shares, nominee_name, nominee_phone, nominee_nidCard, nominee_relationship, nomineeNidUrl, username, password, role, avatar, joinDate, active, memberStatus, agreementPaper, addFee, addFeeReceipt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+            $stmt->execute([
+                $id, $m['memberId'] ?? '', $m['name'], $m['phone'] ?? '', $m['email'] ?? '',
+                $m['photo'] ?? '', $m['nidCard'] ?? '', $m['dateOfBirth'] ?? '',
+                $m['group'] ?? '', $m['memberGroup'] ?? '', $m['assignedAdmin'] ?? '',
+                $m['designation'] ?? '', $m['shares'] ?? 1,
+                $m['nominee']['name'] ?? '', $m['nominee']['phone'] ?? '',
+                $m['nominee']['nidCard'] ?? '', $m['nominee']['relationship'] ?? '',
+                $m['nomineeNidUrl'] ?? '',
+                $m['username'], $m['password'], $m['role'] ?? 'member',
+                $m['avatar'] ?? '', $m['joinDate'] ?? '',
+                $m['active'] ?? 1, $m['memberStatus'] ?? 'active',
+                $m['agreementPaper'] ?? '', $m['addFee'] ?? 0, $m['addFeeReceipt'] ?? ''
+            ]);
+            $m['id'] = $id;
+            jsonResponse(['result' => $m]);
+            break;
+
+        case 'updateMember':
+            $id = $input['id'];
+            $m = $input['member'];
+            $sets = [];
+            $vals = [];
+            $fieldMap = [
+                'name' => 'name', 'phone' => 'phone', 'email' => 'email',
+                'photo' => 'photo', 'nidCard' => 'nidCard', 'dateOfBirth' => 'dateOfBirth',
+                'group' => 'group_name', 'memberGroup' => 'memberGroup',
+                'assignedAdmin' => 'assignedAdmin', 'designation' => 'designation',
+                'shares' => 'shares', 'username' => 'username', 'password' => 'password',
+                'role' => 'role', 'avatar' => 'avatar', 'joinDate' => 'joinDate',
+                'active' => 'active', 'memberStatus' => 'memberStatus',
+                'agreementPaper' => 'agreementPaper', 'memberId' => 'memberId',
+                'nomineeNidUrl' => 'nomineeNidUrl', 'addFee' => 'addFee',
+                'addFeeReceipt' => 'addFeeReceipt',
+            ];
+            foreach ($m as $key => $val) {
+                if ($key === 'nominee' && is_array($val)) {
+                    foreach ($val as $nk => $nv) {
+                        $sets[] = "nominee_{$nk} = ?";
+                        $vals[] = $nv;
+                    }
+                } elseif (isset($fieldMap[$key])) {
+                    $sets[] = "{$fieldMap[$key]} = ?";
+                    $vals[] = $val;
+                }
+            }
+            if (!empty($sets)) {
+                $vals[] = $id;
+                $pdo->prepare("UPDATE members SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals);
+            }
+            $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ?");
+            $stmt->execute([$id]);
+            jsonResponse(['result' => formatMember($stmt->fetch())]);
+            break;
+
+        // ===== MONTHLY DUES =====
+        case 'getMonthlyDues':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE memberId = ?");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM monthly_dues");
+            }
+            jsonResponse(['result' => $stmt->fetchAll()]);
+            break;
+
+        case 'addMonthlyDue':
+            $d = $input['due'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO monthly_dues (id, memberId, month, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?)");
+            $stmt->execute([$id, $d['memberId'], $d['month'], $d['amount'], $d['status'] ?? 'unpaid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
+            $d['id'] = $id;
+            jsonResponse(['result' => $d]);
+            break;
+
+        case 'updateMonthlyDue':
+            $id = $input['id'];
+            $d = $input['due'];
+            $sets = [];
+            $vals = [];
+            foreach (['amount', 'status', 'paidDate', 'receiver', 'receiptUrl'] as $f) {
+                if (isset($d[$f])) { $sets[] = "$f = ?"; $vals[] = $d[$f]; }
+            }
+            if ($sets) { $vals[] = $id; $pdo->prepare("UPDATE monthly_dues SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals); }
+            $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE id = ?"); $stmt->execute([$id]);
+            jsonResponse(['result' => $stmt->fetch()]);
+            break;
+
+        // ===== ANNUAL DUES =====
+        case 'getAnnualDues':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE memberId = ?");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM annual_dues");
+            }
+            $dues = $stmt->fetchAll();
+            foreach ($dues as &$due) {
+                $ps = $pdo->prepare("SELECT * FROM annual_due_payments WHERE dueId = ?");
+                $ps->execute([$due['id']]);
+                $due['payments'] = $ps->fetchAll();
+            }
+            jsonResponse(['result' => $dues]);
+            break;
+
+        case 'addAnnualDue':
+            $d = $input['due'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO annual_dues (id, memberId, year, totalAmount, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?,?)");
+            $stmt->execute([$id, $d['memberId'], $d['year'], $d['totalAmount'] ?? 0, $d['amount'] ?? 0, $d['status'] ?? 'unpaid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
+            $d['id'] = $id;
+            jsonResponse(['result' => $d]);
+            break;
+
+        case 'updateAnnualDue':
+            $id = $input['id'];
+            $d = $input['due'];
+            $sets = []; $vals = [];
+            foreach (['totalAmount', 'amount', 'status', 'paidDate', 'receiver', 'receiptUrl'] as $f) {
+                if (isset($d[$f])) { $sets[] = "$f = ?"; $vals[] = $d[$f]; }
+            }
+            if ($sets) { $vals[] = $id; $pdo->prepare("UPDATE annual_dues SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals); }
+            $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE id = ?"); $stmt->execute([$id]);
+            jsonResponse(['result' => $stmt->fetch()]);
+            break;
+
+        case 'addAnnualDuePayment':
+            $dueId = $input['dueId'];
+            $p = $input['payment'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO annual_due_payments (id, dueId, amount, paidDate, receiver, receiptNumber, receiptUrl) VALUES (?,?,?,?,?,?,?)");
+            $stmt->execute([$id, $dueId, $p['amount'], $p['paidDate'] ?? '', $p['receiver'] ?? '', $p['receiptNumber'] ?? '', $p['receiptUrl'] ?? '']);
+            // Update total paid
+            $pdo->prepare("UPDATE annual_dues SET amount = amount + ? WHERE id = ?")->execute([$p['amount'], $dueId]);
+            $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE id = ?"); $stmt->execute([$dueId]);
+            $due = $stmt->fetch();
+            $ps = $pdo->prepare("SELECT * FROM annual_due_payments WHERE dueId = ?"); $ps->execute([$dueId]);
+            $due['payments'] = $ps->fetchAll();
+            jsonResponse(['result' => $due]);
+            break;
+
+        // ===== SPECIAL DUES =====
+        case 'getSpecialDues':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM special_dues WHERE memberId = ?");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM special_dues");
+            }
+            $dues = $stmt->fetchAll();
+            foreach ($dues as &$due) {
+                $ps = $pdo->prepare("SELECT * FROM special_due_payments WHERE dueId = ?");
+                $ps->execute([$due['id']]);
+                $due['payments'] = $ps->fetchAll();
+            }
+            jsonResponse(['result' => $dues]);
+            break;
+
+        case 'addSpecialDue':
+            $d = $input['due'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO special_dues (id, memberId, title, totalAmount, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?,?)");
+            $stmt->execute([$id, $d['memberId'], $d['title'], $d['totalAmount'] ?? 0, $d['amount'] ?? 0, $d['status'] ?? 'unpaid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
+            $d['id'] = $id;
+            jsonResponse(['result' => $d]);
+            break;
+
+        case 'updateSpecialDue':
+            $id = $input['id']; $d = $input['due']; $sets = []; $vals = [];
+            foreach (['totalAmount', 'amount', 'status', 'paidDate', 'receiver', 'receiptUrl', 'title'] as $f) {
+                if (isset($d[$f])) { $sets[] = "$f = ?"; $vals[] = $d[$f]; }
+            }
+            if ($sets) { $vals[] = $id; $pdo->prepare("UPDATE special_dues SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals); }
+            $stmt = $pdo->prepare("SELECT * FROM special_dues WHERE id = ?"); $stmt->execute([$id]);
+            jsonResponse(['result' => $stmt->fetch()]);
+            break;
+
+        case 'addSpecialDuePayment':
+            $dueId = $input['dueId']; $p = $input['payment']; $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO special_due_payments (id, dueId, amount, paidDate, receiver, receiptNumber, receiptUrl) VALUES (?,?,?,?,?,?,?)");
+            $stmt->execute([$id, $dueId, $p['amount'], $p['paidDate'] ?? '', $p['receiver'] ?? '', $p['receiptNumber'] ?? '', $p['receiptUrl'] ?? '']);
+            $pdo->prepare("UPDATE special_dues SET amount = amount + ? WHERE id = ?")->execute([$p['amount'], $dueId]);
+            $stmt = $pdo->prepare("SELECT * FROM special_dues WHERE id = ?"); $stmt->execute([$dueId]);
+            $due = $stmt->fetch();
+            $ps = $pdo->prepare("SELECT * FROM special_due_payments WHERE dueId = ?"); $ps->execute([$dueId]);
+            $due['payments'] = $ps->fetchAll();
+            jsonResponse(['result' => $due]);
+            break;
+
+        // ===== SPECIAL DUE DEFINITIONS =====
+        case 'getSpecialDueDefinitions':
+            $stmt = $pdo->query("SELECT * FROM special_due_definitions");
+            jsonResponse(['result' => $stmt->fetchAll()]);
+            break;
+
+        case 'addSpecialDueDefinition':
+            $d = $input['definition']; $id = generateId();
+            $pdo->prepare("INSERT INTO special_due_definitions (id, title, amount, description, createdAt) VALUES (?,?,?,?,?)")
+                ->execute([$id, $d['title'], $d['amount'], $d['description'] ?? '', date('Y-m-d H:i:s')]);
+            $d['id'] = $id;
+            jsonResponse(['result' => $d]);
+            break;
+
+        case 'deleteSpecialDueDefinition':
+            $pdo->prepare("DELETE FROM special_due_definitions WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== EXPENSES =====
+        case 'getExpenses':
+            jsonResponse(['result' => $pdo->query("SELECT * FROM expenses ORDER BY created_at DESC")->fetchAll()]);
+            break;
+
+        case 'addExpense':
+            $e = $input['expense']; $id = generateId();
+            $pdo->prepare("INSERT INTO expenses (id, description, amount, date, category, approvedBy) VALUES (?,?,?,?,?,?)")
+                ->execute([$id, $e['description'], $e['amount'], $e['date'] ?? '', $e['category'] ?? '', $e['approvedBy'] ?? '']);
+            $e['id'] = $id;
+            jsonResponse(['result' => $e]);
+            break;
+
+        // ===== INVESTMENTS =====
+        case 'getInvestments':
+            $stmt = $pdo->query("SELECT * FROM investments ORDER BY created_at DESC");
+            $invs = $stmt->fetchAll();
+            foreach ($invs as &$inv) {
+                $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?");
+                $ps->execute([$inv['id']]);
+                $inv['payments'] = $ps->fetchAll();
+            }
+            jsonResponse(['result' => $invs]);
+            break;
+
+        case 'addInvestment':
+            $i = $input['investment']; $id = generateId();
+            $pdo->prepare("INSERT INTO investments (id, description, amount, date, type, status, recipientName, recipientPhone, recipientAddress, recipientNidUrl, agreementUrl, totalInstallments, installmentAmount, returnAmount, returnDate, profitAmount, lossAmount, totalPaid, approvedBy, adminId) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $i['description'], $i['amount'], $i['date'] ?? '', $i['type'] ?? '', $i['status'] ?? 'active', $i['recipientName'] ?? '', $i['recipientPhone'] ?? '', $i['recipientAddress'] ?? '', $i['recipientNidUrl'] ?? '', $i['agreementUrl'] ?? '', $i['totalInstallments'] ?? 0, $i['installmentAmount'] ?? 0, $i['returnAmount'] ?? 0, $i['returnDate'] ?? '', $i['profitAmount'] ?? 0, $i['lossAmount'] ?? 0, $i['totalPaid'] ?? 0, $i['approvedBy'] ?? '', $i['adminId'] ?? '']);
+            $i['id'] = $id;
+            jsonResponse(['result' => $i]);
+            break;
+
+        case 'updateInvestment':
+            $id = $input['id']; $i = $input['investment']; $sets = []; $vals = [];
+            $fields = ['description','amount','date','type','status','recipientName','recipientPhone','recipientAddress','recipientNidUrl','agreementUrl','totalInstallments','installmentAmount','returnAmount','returnDate','profitAmount','lossAmount','totalPaid','approvedBy','adminId'];
+            foreach ($fields as $f) {
+                if (isset($i[$f])) { $sets[] = "$f = ?"; $vals[] = $i[$f]; }
+            }
+            if ($sets) { $vals[] = $id; $pdo->prepare("UPDATE investments SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals); }
+            $stmt = $pdo->prepare("SELECT * FROM investments WHERE id = ?"); $stmt->execute([$id]);
+            $inv = $stmt->fetch();
+            $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?"); $ps->execute([$id]);
+            $inv['payments'] = $ps->fetchAll();
+            jsonResponse(['result' => $inv]);
+            break;
+
+        case 'addInvestmentPayment':
+            $invId = $input['investmentId']; $p = $input['payment']; $id = generateId();
+            $pdo->prepare("INSERT INTO investment_payments (id, investmentId, amount, paidDate, receiptUrl, note, type) VALUES (?,?,?,?,?,?,?)")
+                ->execute([$id, $invId, $p['amount'], $p['paidDate'] ?? '', $p['receiptUrl'] ?? '', $p['note'] ?? '', $p['type'] ?? 'installment']);
+            $pdo->prepare("UPDATE investments SET totalPaid = totalPaid + ? WHERE id = ?")->execute([$p['amount'], $invId]);
+            $stmt = $pdo->prepare("SELECT * FROM investments WHERE id = ?"); $stmt->execute([$invId]);
+            $inv = $stmt->fetch();
+            $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?"); $ps->execute([$invId]);
+            $inv['payments'] = $ps->fetchAll();
+            jsonResponse(['result' => $inv]);
+            break;
+
+        // ===== GROUPS =====
+        case 'getGroups':
+            $stmt = $pdo->query("SELECT * FROM groups_table ORDER BY created_at DESC");
+            $groups = $stmt->fetchAll();
+            foreach ($groups as &$g) {
+                if ($g['monthlyRates']) $g['monthlyRates'] = json_decode($g['monthlyRates'], true);
+            }
+            jsonResponse(['result' => $groups]);
+            break;
+
+        case 'addGroup':
+            $g = $input['group']; $id = generateId();
+            $pdo->prepare("INSERT INTO groups_table (id, name, startDate, description, annualDueAmount, monthlyRates, createdAt) VALUES (?,?,?,?,?,?,?)")
+                ->execute([$id, $g['name'], $g['startDate'] ?? '', $g['description'] ?? '', $g['annualDueAmount'] ?? 0, json_encode($g['monthlyRates'] ?? []), date('Y-m-d H:i:s')]);
+            $g['id'] = $id; $g['createdAt'] = date('Y-m-d H:i:s');
+            jsonResponse(['result' => $g]);
+            break;
+
+        case 'updateGroup':
+            $id = $input['id']; $g = $input['group']; $sets = []; $vals = [];
+            foreach (['name', 'startDate', 'description', 'annualDueAmount'] as $f) {
+                if (isset($g[$f])) { $sets[] = "$f = ?"; $vals[] = $g[$f]; }
+            }
+            if (isset($g['monthlyRates'])) { $sets[] = "monthlyRates = ?"; $vals[] = json_encode($g['monthlyRates']); }
+            if ($sets) { $vals[] = $id; $pdo->prepare("UPDATE groups_table SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals); }
+            $stmt = $pdo->prepare("SELECT * FROM groups_table WHERE id = ?"); $stmt->execute([$id]);
+            $result = $stmt->fetch();
+            if ($result['monthlyRates']) $result['monthlyRates'] = json_decode($result['monthlyRates'], true);
+            jsonResponse(['result' => $result]);
+            break;
+
+        case 'deleteGroup':
+            $pdo->prepare("DELETE FROM groups_table WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== NOTIFICATIONS =====
+        case 'getNotifications':
+            jsonResponse(['result' => $pdo->query("SELECT * FROM notifications ORDER BY created_at DESC")->fetchAll()]);
+            break;
+
+        case 'sendNotification':
+            $n = $input['notification']; $id = generateId();
+            $pdo->prepare("INSERT INTO notifications (id, title, message, target, createdBy, createdByName, createdAt, readBy, dismissedBy) VALUES (?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $n['title'], $n['message'], $n['target'] ?? 'all', $n['createdBy'] ?? '', $n['createdByName'] ?? '', date('Y-m-d H:i:s'), '', '']);
+            $n['id'] = $id;
+            jsonResponse(['result' => $n]);
+            break;
+
+        case 'markNotificationRead':
+            $stmt = $pdo->prepare("SELECT readBy FROM notifications WHERE id = ?");
+            $stmt->execute([$input['notificationId']]);
+            $row = $stmt->fetch();
+            $readBy = $row['readBy'] ? $row['readBy'] . ',' . $input['memberId'] : $input['memberId'];
+            $pdo->prepare("UPDATE notifications SET readBy = ? WHERE id = ?")->execute([$readBy, $input['notificationId']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'dismissNotification':
+            $stmt = $pdo->prepare("SELECT dismissedBy FROM notifications WHERE id = ?");
+            $stmt->execute([$input['notificationId']]);
+            $row = $stmt->fetch();
+            $dBy = $row['dismissedBy'] ? $row['dismissedBy'] . ',' . $input['memberId'] : $input['memberId'];
+            $pdo->prepare("UPDATE notifications SET dismissedBy = ? WHERE id = ?")->execute([$dBy, $input['notificationId']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'deleteNotification':
+            $pdo->prepare("DELETE FROM notifications WHERE id = ?")->execute([$input['notificationId']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== PAYMENT RECORDS =====
+        case 'getPaymentRecords':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM payment_records WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM payment_records ORDER BY created_at DESC");
+            }
+            $records = $stmt->fetchAll();
+            foreach ($records as &$r) {
+                if ($r['specialAmounts']) $r['specialAmounts'] = json_decode($r['specialAmounts'], true);
+                else $r['specialAmounts'] = [];
+            }
+            jsonResponse(['result' => $records]);
+            break;
+
+        case 'addPaymentRecord':
+            $r = $input['record']; $id = generateId();
+            $pdo->prepare("INSERT INTO payment_records (id, memberId, memberName, monthFrom, monthTo, monthCount, monthlyAmount, perMonthAmount, annualAmount, specialAmounts, grandTotal, receiptNumber, receiptUrl, receiver, paidDate, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $r['memberId'], $r['memberName'] ?? '', $r['monthFrom'] ?? '', $r['monthTo'] ?? '', $r['monthCount'] ?? 0, $r['monthlyAmount'] ?? 0, $r['perMonthAmount'] ?? 0, $r['annualAmount'] ?? 0, json_encode($r['specialAmounts'] ?? []), $r['grandTotal'] ?? 0, $r['receiptNumber'] ?? '', $r['receiptUrl'] ?? '', $r['receiver'] ?? '', $r['paidDate'] ?? '', date('Y-m-d H:i:s')]);
+            $r['id'] = $id;
+            jsonResponse(['result' => $r]);
+            break;
+
+        case 'deletePaymentRecord':
+            $pdo->prepare("DELETE FROM payment_records WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== BANK TRANSACTIONS =====
+        case 'getBankTransactions':
+            jsonResponse(['result' => $pdo->query("SELECT * FROM bank_transactions ORDER BY created_at DESC")->fetchAll()]);
+            break;
+
+        case 'addBankTransaction':
+            $t = $input['transaction']; $id = generateId();
+            $pdo->prepare("INSERT INTO bank_transactions (id, type, amount, date, description, receiptUrl, bankName, accountInfo, recordedBy, adminId, status, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $t['type'], $t['amount'], $t['date'] ?? '', $t['description'] ?? '', $t['receiptUrl'] ?? '', $t['bankName'] ?? '', $t['accountInfo'] ?? '', $t['recordedBy'] ?? '', $t['adminId'] ?? '', 'pending', date('Y-m-d H:i:s')]);
+            $t['id'] = $id;
+            jsonResponse(['result' => $t]);
+            break;
+
+        case 'deleteBankTransaction':
+            $pdo->prepare("DELETE FROM bank_transactions WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'approveBankTransaction':
+            $pdo->prepare("UPDATE bank_transactions SET status = 'approved' WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== PAYMENT REQUESTS =====
+        case 'getPaymentRequests':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM payment_requests WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM payment_requests ORDER BY created_at DESC");
+            }
+            jsonResponse(['result' => $stmt->fetchAll()]);
+            break;
+
+        case 'addPaymentRequest':
+            $r = $input['request']; $id = generateId();
+            $pdo->prepare("INSERT INTO payment_requests (id, memberId, memberName, assignedAdmin, monthFrom, monthTo, monthCount, monthlyAmount, perMonthAmount, annualAmount, grandTotal, paymentMethod, paymentProofUrl, status, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $r['memberId'], $r['memberName'] ?? '', $r['assignedAdmin'] ?? '', $r['monthFrom'] ?? '', $r['monthTo'] ?? '', $r['monthCount'] ?? 0, $r['monthlyAmount'] ?? 0, $r['perMonthAmount'] ?? 0, $r['annualAmount'] ?? 0, $r['grandTotal'] ?? 0, $r['paymentMethod'] ?? 'cash', $r['paymentProofUrl'] ?? '', 'pending', date('Y-m-d H:i:s')]);
+            $r['id'] = $id;
+            jsonResponse(['result' => $r]);
+            break;
+
+        case 'approvePaymentRequest':
+            $id = $input['id']; $d = $input['data'];
+            $pdo->prepare("UPDATE payment_requests SET status = 'approved', adminNote = ?, reviewedBy = ?, reviewedAt = ?, monthlyAmount = COALESCE(?, monthlyAmount), perMonthAmount = COALESCE(?, perMonthAmount), annualAmount = COALESCE(?, annualAmount), grandTotal = COALESCE(?, grandTotal) WHERE id = ?")
+                ->execute([$d['adminNote'] ?? '', $d['reviewedBy'] ?? '', date('Y-m-d H:i:s'), $d['monthlyAmount'] ?? null, $d['perMonthAmount'] ?? null, $d['annualAmount'] ?? null, $d['grandTotal'] ?? null, $id]);
+            $stmt = $pdo->prepare("SELECT * FROM payment_requests WHERE id = ?"); $stmt->execute([$id]);
+            jsonResponse(['result' => $stmt->fetch()]);
+            break;
+
+        case 'rejectPaymentRequest':
+            $id = $input['id']; $d = $input['data'];
+            $pdo->prepare("UPDATE payment_requests SET status = 'rejected', adminNote = ?, reviewedBy = ?, reviewedAt = ? WHERE id = ?")
+                ->execute([$d['adminNote'], $d['reviewedBy'], date('Y-m-d H:i:s'), $id]);
+            $stmt = $pdo->prepare("SELECT * FROM payment_requests WHERE id = ?"); $stmt->execute([$id]);
+            jsonResponse(['result' => $stmt->fetch()]);
+            break;
+
+        // ===== SETTINGS =====
+        case 'getSettings':
+            $stmt = $pdo->query("SELECT * FROM app_settings WHERE id = 1");
+            $s = $stmt->fetch();
+            jsonResponse(['result' => $s ?: ['monthlyAmount' => 0, 'orgName' => '', 'orgDescription' => '']]);
+            break;
+
+        // ===== SMS =====
+        case 'getSmsSettings':
+            $stmt = $pdo->query("SELECT config FROM sms_settings WHERE id = 1");
+            $row = $stmt->fetch();
+            jsonResponse(['result' => $row ? json_decode($row['config'], true) : null]);
+            break;
+
+        case 'saveSmsSettings':
+            $config = json_encode($input['config']);
+            $pdo->prepare("INSERT INTO sms_settings (id, config) VALUES (1, ?) ON DUPLICATE KEY UPDATE config = ?")->execute([$config, $config]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== WITHDRAWALS =====
+        case 'getWithdrawals':
+            $memberId = $input['memberId'] ?? null;
+            if ($memberId) {
+                $stmt = $pdo->prepare("SELECT * FROM withdrawals WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt->execute([$memberId]);
+            } else {
+                $stmt = $pdo->query("SELECT * FROM withdrawals ORDER BY created_at DESC");
+            }
+            jsonResponse(['result' => $stmt->fetchAll()]);
+            break;
+
+        case 'addWithdrawal':
+            $w = $input['withdrawal']; $id = generateId();
+            $pdo->prepare("INSERT INTO withdrawals (id, memberId, amount, totalDeposited, adminId, adminName, applicationUrl, note, date, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$id, $w['memberId'], $w['amount'], $w['totalDeposited'] ?? 0, $w['adminId'] ?? '', $w['adminName'] ?? '', $w['applicationUrl'] ?? '', $w['note'] ?? '', $w['date'] ?? '', date('Y-m-d H:i:s')]);
+            $w['id'] = $id;
+            jsonResponse(['result' => $w]);
+            break;
+
+        // ===== RECEIPT LOOKUP =====
+        case 'lookupReceipt':
+            $rn = $input['receiptNumber'] ?? '';
+            $stmt = $pdo->prepare("SELECT receiptUrl FROM monthly_dues WHERE receiptUrl LIKE ? LIMIT 1");
+            $stmt->execute(["%$rn%"]);
+            $row = $stmt->fetch();
+            jsonResponse(['result' => $row ? ['found' => true, 'receiptUrl' => $row['receiptUrl']] : ['found' => false]]);
+            break;
+
+        // ===== LICENSE VALIDATION =====
+        case 'validateLicense':
+            $key = $input['license_key'] ?? '';
+            $stmt = $pdo->prepare("SELECT * FROM licenses WHERE license_key = ? AND status = 'active'");
+            $stmt->execute([$key]);
+            $lic = $stmt->fetch();
+            if ($lic) {
+                if ($lic['type'] !== 'lifetime' && $lic['expires_at'] && strtotime($lic['expires_at']) < time()) {
+                    $pdo->prepare("UPDATE licenses SET status = 'expired' WHERE id = ?")->execute([$lic['id']]);
+                    jsonResponse(['result' => ['valid' => false, 'reason' => 'মেয়াদ শেষ']]);
+                }
+                jsonResponse(['result' => ['valid' => true, 'license' => $lic]]);
+            }
+            jsonResponse(['result' => ['valid' => false, 'reason' => 'লাইসেন্স পাওয়া যায়নি']]);
+            break;
+
+        // ===== DASHBOARD SUMMARY =====
+        case 'getDashboardSummary':
+            $totalMembers = $pdo->query("SELECT COUNT(*) FROM members WHERE role != 'administrator'")->fetchColumn();
+            $monthlyCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM monthly_dues WHERE status = 'paid'")->fetchColumn();
+            $annualCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM annual_dues")->fetchColumn();
+            $specialCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM special_dues")->fetchColumn();
+            $totalExpense = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM expenses")->fetchColumn();
+            $bankBalance = $pdo->query("SELECT COALESCE(SUM(CASE WHEN type='deposit' AND status='approved' THEN amount WHEN type='withdrawal' THEN -amount ELSE 0 END),0) FROM bank_transactions")->fetchColumn();
+            $totalInvestment = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM investments WHERE status = 'active'")->fetchColumn();
+            $totalReturn = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM investment_payments WHERE type = 'return'")->fetchColumn();
+            $totalWithdrawals = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM withdrawals")->fetchColumn();
+            $totalAddFee = $pdo->query("SELECT COALESCE(SUM(addFee),0) FROM members")->fetchColumn();
+            $profitAmount = $pdo->query("SELECT COALESCE(SUM(profitAmount),0) FROM investments")->fetchColumn();
+            $lossAmount = $pdo->query("SELECT COALESCE(SUM(lossAmount),0) FROM investments")->fetchColumn();
+
+            $totalCollected = $monthlyCollected + $annualCollected + $specialCollected + $profitAmount + $totalAddFee;
+
+            jsonResponse(['result' => [
+                'totalMembers' => (int)$totalMembers,
+                'totalCollected' => (float)$totalCollected,
+                'monthlyCollected' => (float)$monthlyCollected,
+                'annualCollected' => (float)$annualCollected,
+                'specialCollected' => (float)$specialCollected,
+                'totalExpense' => (float)$totalExpense,
+                'bankBalance' => (float)$bankBalance,
+                'totalDue' => 0,
+                'adminCash' => 0,
+                'totalInvestment' => (float)$totalInvestment,
+                'totalReturn' => (float)$totalReturn,
+                'totalWithdrawals' => (float)$totalWithdrawals,
+                'investmentProfit' => (float)$profitAmount,
+                'investmentLoss' => (float)$lossAmount,
+                'currentInvestmentLocked' => (float)$totalInvestment - (float)$totalReturn,
+                'totalAddFee' => (float)$totalAddFee,
+                'membersFullyPaid' => 0,
+                'membersPartialPaid' => 0,
+                'membersUnpaid' => 0,
+            ]]);
+            break;
+
+        // ===== DATA EXPORT (for migration to Google Sheets) =====
+        case 'exportAllData':
+            $data = [];
+            $tables = ['members', 'monthly_dues', 'annual_dues', 'annual_due_payments', 'special_dues', 'special_due_payments', 'special_due_definitions', 'expenses', 'investments', 'investment_payments', 'groups_table', 'notifications', 'payment_records', 'payment_requests', 'bank_transactions', 'withdrawals'];
+            foreach ($tables as $t) {
+                try { $data[$t] = $pdo->query("SELECT * FROM $t")->fetchAll(); } catch (Exception $e) { $data[$t] = []; }
+            }
+            jsonResponse(['result' => $data]);
+            break;
+
+        // ===== DATA IMPORT (for migration from Google Sheets) =====
+        case 'importData':
+            $table = $input['table'] ?? '';
+            $rows = $input['rows'] ?? [];
+            $imported = 0;
+            if ($table && $rows) {
+                foreach ($rows as $row) {
+                    $cols = array_keys($row);
+                    $placeholders = str_repeat('?,', count($cols) - 1) . '?';
+                    $sql = "INSERT IGNORE INTO `$table` (`" . implode('`,`', $cols) . "`) VALUES ($placeholders)";
+                    try {
+                        $pdo->prepare($sql)->execute(array_values($row));
+                        $imported++;
+                    } catch (Exception $e) { /* skip duplicates */ }
+                }
+            }
+            jsonResponse(['result' => ['success' => true, 'imported' => $imported]]);
+            break;
+
+        default:
+            jsonResponse(['error' => "অজানা action: $action"], 400);
+    }
+} catch (Exception $e) {
+    jsonResponse(['error' => $e->getMessage()], 500);
+}
+
+// ===== Helper: Format member from DB row =====
+function formatMember($row) {
+    if (!$row) return null;
+    $row['group'] = $row['group_name'] ?? '';
+    $row['active'] = (bool)($row['active'] ?? true);
+    $row['shares'] = (int)($row['shares'] ?? 1);
+    $row['addFee'] = (float)($row['addFee'] ?? 0);
+    $row['nominee'] = [
+        'name' => $row['nominee_name'] ?? '',
+        'phone' => $row['nominee_phone'] ?? '',
+        'nidCard' => $row['nominee_nidCard'] ?? '',
+        'relationship' => $row['nominee_relationship'] ?? '',
+    ];
+    unset($row['nominee_name'], $row['nominee_phone'], $row['nominee_nidCard'], $row['nominee_relationship'], $row['group_name'], $row['created_at'], $row['updated_at']);
+    return $row;
+}
