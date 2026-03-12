@@ -8,6 +8,7 @@ import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSam
 import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, type BackendType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
+import AutoSyncToggle from "@/components/AutoSyncToggle";
 
 const OWNER_PASSWORD_KEY = "registry_owner_password";
 const DEFAULT_OWNER_PASSWORD = "Owner@Registry!2024";
@@ -555,9 +556,14 @@ const Settings = () => {
             </Button>
           </div>
 
+          {/* অটো-সিঙ্ক টগল */}
+          {backendType === "mysql" && isMysqlConfigured() && (
+            <AutoSyncToggle />
+          )}
+
           <div className="rounded-lg bg-accent/5 border border-accent/20 p-2.5">
             <p className="text-[10px] text-accent flex items-center gap-1">
-              <Info className="h-3 w-3" /> <strong>"সার্ভার → Sheets"</strong> বাটনে ক্লিক করলে সার্ভারের সব ডাটা গুগল শিটে সিঙ্ক হবে (ব্যাকএন্ডে PHP দিয়ে)।
+              <Info className="h-3 w-3" /> <strong>"সার্ভার → Sheets"</strong> বাটনে ক্লিক করলে সার্ভারের সব ডাটা গুগল শিটে সিঙ্ক হবে। <strong>অটো-সিঙ্ক</strong> চালু করলে প্রতিটি ডাটা পরিবর্তনে স্বয়ংক্রিয়ভাবে হবে।
             </p>
           </div>
         </div>

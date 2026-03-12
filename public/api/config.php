@@ -58,9 +58,34 @@ function validateRequest() {
 }
 
 // ========= হেল্পার =========
+// অটো-সিঙ্ক কিউ — রেসপন্স পাঠানোর পরে ব্যাকগ্রাউন্ডে চলবে
+$GLOBALS['_auto_sync_tables'] = [];
+
+function queueAutoSync($table) {
+    if (!in_array($table, $GLOBALS['_auto_sync_tables'])) {
+        $GLOBALS['_auto_sync_tables'][] = $table;
+    }
+}
+
 function jsonResponse($data, $code = 200) {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    
+    // রেসপন্স ফ্লাশ করে অটো-সিঙ্ক ব্যাকগ্রাউন্ডে চালাও
+    if (!empty($GLOBALS['_auto_sync_tables']) && function_exists('triggerAutoSync')) {
+        // Output বাফার ফ্লাশ করে ক্লায়েন্টকে রেসপন্স পাঠাও
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } else {
+            if (ob_get_level()) ob_end_flush();
+            flush();
+        }
+        // এখন ব্যাকগ্রাউন্ডে সিঙ্ক চালাও
+        $pdo = getDB();
+        foreach ($GLOBALS['_auto_sync_tables'] as $table) {
+            triggerAutoSync($pdo, $table);
+        }
+    }
     exit;
 }
 
