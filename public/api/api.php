@@ -224,7 +224,6 @@ try {
             }
             $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ?");
             $stmt->execute([$id]);
-            queueAutoSync('members');
             jsonResponse(['result' => formatMember($stmt->fetch())]);
             break;
 
