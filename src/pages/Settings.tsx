@@ -36,6 +36,8 @@ const Settings = () => {
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "gas" | "domain">("registry");
 
+  const [copiedRegistry, setCopiedRegistry] = useState(false);
+
   const handleCopyCode = async () => {
     try {
       const res = await fetch("/apps-script-code.js?v=" + Date.now());
@@ -46,6 +48,19 @@ const Settings = () => {
       setTimeout(() => setCopied(false), 3000);
     } catch {
       toast.error("কপি করতে সমস্যা হয়েছে। ম্যানুয়ালি কপি করুন।");
+    }
+  };
+
+  const handleCopyRegistryCode = async () => {
+    try {
+      const res = await fetch("/registry-script.js?v=" + Date.now());
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setCopiedRegistry(true);
+      toast.success("রেজিস্ট্রি কোড কপি হয়েছে! Apps Script এ পেস্ট করুন।");
+      setTimeout(() => setCopiedRegistry(false), 3000);
+    } catch {
+      toast.error("কপি করতে সমস্যা হয়েছে।");
     }
   };
 
