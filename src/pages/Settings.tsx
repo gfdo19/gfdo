@@ -512,14 +512,6 @@ const Settings = () => {
           </div>
 
           <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">API Base URL</Label>
-              <Input placeholder="https://yourdomain.com/api" value={mysqlUrl} onChange={(e) => setMysqlUrl(e.target.value)} className="h-10 text-xs" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">API Secret Token</Label>
-              <Input type="password" placeholder="config.php তে দেওয়া টোকেন" value={mysqlToken} onChange={(e) => setMysqlToken(e.target.value)} className="h-10 text-xs" />
-            </div>
             <div className="flex gap-2">
               <Button onClick={handleTestMysql} variant="outline" size="sm" className="flex-1 h-9 text-xs" disabled={mysqlTestStatus === "testing"}>
                 {mysqlTestStatus === "testing" ? <><RefreshCw className="h-3 w-3 mr-1 animate-spin" /> পরীক্ষা হচ্ছে...</> :
@@ -527,10 +519,13 @@ const Settings = () => {
                  mysqlTestStatus === "error" ? <><XCircle className="h-3 w-3 mr-1 text-destructive" /> ব্যর্থ</> :
                  <><Wifi className="h-3 w-3 mr-1" /> সংযোগ পরীক্ষা</>}
               </Button>
-              <Button onClick={handleSaveMysql} size="sm" className="h-9 text-xs">
-                <Save className="h-3 w-3 mr-1" /> সেভ
-              </Button>
             </div>
+            {isMysqlConfigured() && (
+              <p className="text-[10px] text-green-600 font-medium">✅ সার্ভার কনফিগার করা আছে</p>
+            )}
+            {!isMysqlConfigured() && (
+              <p className="text-[10px] text-muted-foreground">⚠️ API URL ও Token সেটআপ করুন (নিচে সিক্রেট সেকশনে)</p>
+            )}
           </div>
         </div>
 
