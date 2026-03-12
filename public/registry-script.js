@@ -79,6 +79,21 @@ function doPost(e) {
       return createResponse({ error: "সমিতি কোডটি পাওয়া যায়নি" }, true);
     }
     
+    if (action === "get_all") {
+      var rows = sheet.getDataRange().getValues();
+      var result = [];
+      for (var i = 1; i < rows.length; i++) {
+        result.push({
+          code: rows[i][0],
+          name: rows[i][1],
+          script_url: rows[i][2],
+          createdAt: rows[i][3] ? rows[i][3].toString() : '',
+          auto_id: rows[i][4] || ''
+        });
+      }
+      return createResponse(result);
+    }
+    
     return createResponse({ error: "Invalid action" }, true);
     
   } catch (err) {

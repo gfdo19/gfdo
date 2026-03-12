@@ -632,7 +632,7 @@ try {
         // ===== DATA EXPORT (for migration to Google Sheets) =====
         case 'exportAllData':
             $data = [];
-            $tables = ['members', 'monthly_dues', 'annual_dues', 'annual_due_payments', 'special_dues', 'special_due_payments', 'special_due_definitions', 'expenses', 'investments', 'investment_payments', 'groups_table', 'notifications', 'payment_records', 'payment_requests', 'bank_transactions', 'withdrawals'];
+            $tables = ['members', 'monthly_dues', 'annual_dues', 'annual_due_payments', 'special_dues', 'special_due_payments', 'special_due_definitions', 'expenses', 'investments', 'investment_payments', 'groups_table', 'notifications', 'payment_records', 'payment_requests', 'bank_transactions', 'withdrawals', 'samiti_registry'];
             foreach ($tables as $t) {
                 try { $data[$t] = $pdo->query("SELECT * FROM $t")->fetchAll(); } catch (Exception $e) { $data[$t] = []; }
             }
