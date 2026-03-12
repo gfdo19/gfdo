@@ -29,6 +29,48 @@ const WRITE_ACTIONS = [
   "addPaymentRequest", "updatePaymentRequest",
 ];
 
+// "add" → "update" ম্যাপিং: মিরর রাইটে ডিডুপ্লিকেশনের জন্য
+const ADD_TO_UPDATE_MAP: Record<string, string> = {
+  addMember: "updateMember",
+  addMonthlyDue: "updateMonthlyDue",
+  addAnnualDue: "updateAnnualDue",
+  addSpecialDue: "updateSpecialDue",
+  addInvestment: "updateInvestment",
+  addGroup: "updateGroup",
+  addBankTransaction: "updateBankTransaction",
+  addPaymentRequest: "updatePaymentRequest",
+};
+
+/**
+ * প্রাইমারি রেজাল্ট থেকে ID বের করে মিরর রাইটের জন্য ডিডুপ্লিকেটেড প্যারামস তৈরি করে।
+ * - "add" অ্যাকশনকে "update"-এ রূপান্তর করে (যদি ম্যাপিং থাকে)
+ * - প্রাইমারি থেকে প্রাপ্ত ID মিরর প্যারামসে যোগ করে
+ */
+function buildMirrorCall(
+  action: string,
+  params: Record<string, unknown>,
+  primaryResult: unknown
+): { mirrorAction: string; mirrorParams: Record<string, unknown> } {
+  // প্রাইমারি রেজাল্ট থেকে ID এক্সট্র্যাক্ট
+  const res = primaryResult as Record<string, unknown> | null;
+  const id = res?.id || res?.memberId || res?.dueId || res?.groupId || res?.expenseId || res?.investmentId || res?.requestId || "";
+
+  const mirrorParams = { ...params };
+
+  if (id) {
+    mirrorParams.id = id;
+  }
+
+  // "add" → "update" কনভার্ট করো যদি ID পাওয়া যায়
+  const updateAction = ADD_TO_UPDATE_MAP[action];
+  if (id && updateAction) {
+    return { mirrorAction: updateAction, mirrorParams };
+  }
+
+  // ম্যাপিং নেই (payment, expense ইত্যাদি) → আইডি সহ একই অ্যাকশন পাঠাও
+  return { mirrorAction: action, mirrorParams };
+}
+
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 // Environment variable fallback for production (Vercel)
 const ENV_SCRIPT_URL = import.meta.env.VITE_SCRIPT_URL || "";
@@ -141,12 +183,13 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
     try {
       const result = await mysqlCall<T>(action, params);
       
-      // Dual-write: mirror write to Google Sheets in background
+      // Dual-write: mirror write to Google Sheets in background (dedup via ID)
       if (dualSync && isWriteAction) {
         const sheetsUrl = getScriptUrl();
         if (sheetsUrl) {
-          sheetsCall(action, params).catch((err) => {
-            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${action}):`, err);
+          const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+          sheetsCall(mirrorAction, mirrorParams).catch((err) => {
+            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${mirrorAction}):`, err);
           });
         }
       }
@@ -177,13 +220,14 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
   try {
     const result = await sheetsCall<T>(action, params);
     
-    // Dual-write: mirror write to MySQL in background
+    // Dual-write: mirror write to MySQL in background (dedup via ID)
     if (dualSync && isWriteAction) {
       const mysqlEndpoint = getMysqlApiEndpoint();
       const mysqlToken = getMysqlApiToken();
       if (mysqlEndpoint && mysqlToken) {
-        mysqlCall(action, params).catch((err) => {
-          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${action}):`, err);
+        const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+        mysqlCall(mirrorAction, mirrorParams).catch((err) => {
+          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${mirrorAction}):`, err);
         });
       }
     }
