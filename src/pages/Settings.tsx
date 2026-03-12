@@ -146,69 +146,222 @@ const Settings = () => {
     toast.success(type === "mysql" ? "✅ হোস্টিং সার্ভারে সুইচ হয়েছে!" : "✅ Google Sheets এ সুইচ হয়েছে!");
   };
 
+  // MySQL টেবিলের কলাম অনুযায়ী শুধু প্রয়োজনীয় ফিল্ড রাখে, বাকি বাদ দেয়
+  const filterFields = (row: any, allowedFields: string[]): any => {
+    const filtered: any = {};
+    for (const key of allowedFields) {
+      if (row[key] !== undefined) filtered[key] = row[key];
+    }
+    return filtered;
+  };
+
+  const MEMBER_FIELDS = ['id', 'memberId', 'name', 'phone', 'email', 'photo', 'nidCard', 'dateOfBirth', 'group_name', 'memberGroup', 'assignedAdmin', 'designation', 'shares', 'nominee_name', 'nominee_phone', 'nominee_nidCard', 'nominee_relationship', 'nomineeNidUrl', 'username', 'password', 'role', 'avatar', 'joinDate', 'active', 'memberStatus', 'agreementPaper', 'addFee', 'addFeeReceipt'];
+  const MONTHLY_DUE_FIELDS = ['id', 'memberId', 'month', 'amount', 'status', 'paidDate', 'receiver', 'receiptUrl'];
+  const ANNUAL_DUE_FIELDS = ['id', 'memberId', 'year', 'totalAmount', 'amount', 'status', 'paidDate', 'receiver', 'receiptUrl'];
+  const ANNUAL_PAYMENT_FIELDS = ['id', 'dueId', 'amount', 'paidDate', 'receiver', 'receiptNumber', 'receiptUrl'];
+  const SPECIAL_DUE_FIELDS = ['id', 'memberId', 'title', 'totalAmount', 'amount', 'status', 'paidDate', 'receiver', 'receiptUrl'];
+  const SPECIAL_PAYMENT_FIELDS = ['id', 'dueId', 'amount', 'paidDate', 'receiver', 'receiptNumber', 'receiptUrl'];
+  const EXPENSE_FIELDS = ['id', 'description', 'amount', 'date', 'category', 'approvedBy'];
+  const INVESTMENT_FIELDS = ['id', 'description', 'amount', 'date', 'type', 'status', 'recipientName', 'recipientPhone', 'recipientAddress', 'recipientNidUrl', 'agreementUrl', 'totalInstallments', 'installmentAmount', 'returnAmount', 'returnDate', 'profitAmount', 'lossAmount', 'totalPaid', 'approvedBy', 'adminId'];
+  const INVESTMENT_PAYMENT_FIELDS = ['id', 'investmentId', 'amount', 'paidDate', 'receiptUrl', 'note', 'type'];
+  const GROUP_FIELDS = ['id', 'name', 'startDate', 'description', 'annualDueAmount', 'monthlyRates', 'createdAt'];
+  const NOTIFICATION_FIELDS = ['id', 'title', 'message', 'target', 'createdBy', 'createdByName', 'createdAt', 'readBy', 'dismissedBy'];
+  const PAYMENT_RECORD_FIELDS = ['id', 'memberId', 'memberName', 'monthFrom', 'monthTo', 'monthCount', 'monthlyAmount', 'perMonthAmount', 'annualAmount', 'specialAmounts', 'grandTotal', 'receiptNumber', 'receiptUrl', 'receiver', 'paidDate', 'createdAt'];
+  const BANK_TX_FIELDS = ['id', 'type', 'amount', 'date', 'description', 'receiptUrl', 'bankName', 'accountInfo', 'recordedBy', 'adminId', 'status', 'createdAt'];
+  const WITHDRAWAL_FIELDS = ['id', 'memberId', 'amount', 'totalDeposited', 'adminId', 'adminName', 'applicationUrl', 'note', 'date', 'createdAt'];
+  const SPECIAL_DEF_FIELDS = ['id', 'title', 'amount', 'description', 'createdAt'];
+
   const handleMigrateToMysql = async () => {
     if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
     const sheetsUrl = getScriptUrl();
     if (!sheetsUrl) { toast.error("Google Sheets URL কনফিগার করা নেই। আগে Sheets URL দিন।"); return; }
     setMigrating(true);
+    let total = 0;
+    let errors: string[] = [];
     try {
-      // সরাসরি Google Sheets থেকে ডাটা আনবে (MySQL থেকে নয়)
-      const tables = [
-        { name: "members", action: "getMembers", transform: (items: any[]) => items.map((m: any) => ({ ...m, group_name: m.group, nominee_name: m.nominee?.name || '', nominee_phone: m.nominee?.phone || '', nominee_nidCard: m.nominee?.nidCard || '', nominee_relationship: m.nominee?.relationship || '' })) },
-        { name: "monthly_dues", action: "getMonthlyDues" },
-        { name: "annual_dues", action: "getAnnualDues" },
-        { name: "special_dues", action: "getSpecialDues" },
-        { name: "expenses", action: "getExpenses" },
-        { name: "investments", action: "getInvestments" },
-        { name: "groups_table", action: "getGroups", transform: (items: any[]) => items.map((g: any) => ({ ...g, monthlyRates: JSON.stringify(g.monthlyRates || []) })) },
-        { name: "notifications", action: "getNotifications" },
-        { name: "payment_records", action: "getPaymentRecords", transform: (items: any[]) => items.map((r: any) => ({ ...r, specialAmounts: JSON.stringify(r.specialAmounts || {}) })) },
-        { name: "bank_transactions", action: "getBankTransactions" },
-        { name: "withdrawals", action: "getWithdrawals" },
-        { name: "special_due_definitions", action: "getSpecialDueDefinitions" },
-      ];
+      // ১. সদস্যরা প্রথমে (FK dependency)
+      setMigrationProgress("1/8: সদস্য ডাটা...");
+      try {
+        const members = await sheetsCall<any[]>("getMembers", {});
+        const memberRows = (members || []).map((m: any) => filterFields({
+          ...m,
+          group_name: m.group || m.group_name || '',
+          nominee_name: m.nominee?.name || m.nominee_name || '',
+          nominee_phone: m.nominee?.phone || m.nominee_phone || '',
+          nominee_nidCard: m.nominee?.nidCard || m.nominee_nidCard || '',
+          nominee_relationship: m.nominee?.relationship || m.nominee_relationship || '',
+          active: m.active === true || m.active === 1 || m.active === 'true' ? 1 : 0,
+          shares: parseInt(m.shares) || 1,
+          addFee: parseFloat(m.addFee) || 0,
+        }, MEMBER_FIELDS));
+        if (memberRows.length > 0) {
+          const r = await importToMysql("members", memberRows);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("members: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
-      // মাদার শীট (রেজিস্ট্রি) মাইগ্রেশন
-      const registryUrl = getRegistryUrl();
-      if (registryUrl) {
-        tables.push({
-          name: "samiti_registry",
-          action: "_registry_",
-          transform: undefined,
-        } as any);
-      }
+      // ২. গ্রুপ
+      setMigrationProgress("2/8: গ্রুপ ডাটা...");
+      try {
+        const groups = await sheetsCall<any[]>("getGroups", {});
+        const groupRows = (groups || []).map((g: any) => filterFields({
+          ...g,
+          monthlyRates: typeof g.monthlyRates === 'string' ? g.monthlyRates : JSON.stringify(g.monthlyRates || []),
+        }, GROUP_FIELDS));
+        if (groupRows.length > 0) {
+          const r = await importToMysql("groups_table", groupRows);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("groups: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
-      let total = 0;
-      for (let i = 0; i < tables.length; i++) {
-        const t = tables[i];
-        setMigrationProgress(`${i + 1}/${tables.length}: ${t.name}...`);
-        try {
-          let data: any[];
-          if (t.action === "_registry_") {
-            // মাদার শীট থেকে সব রেজিস্ট্রি ডাটা আনো
-            const regUrl = getRegistryUrl();
-            const allRows = await sheetsCall<any[]>("get_all", {}, regUrl);
-            data = (allRows || []).map((r: any) => ({
-              id: r.auto_id || r.id || `reg_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
-              code: r.code || r.Code || '',
-              name: r.name || r.Name || '',
-              script_url: r.script_url || r.scriptUrl || '',
-              auto_id: r.auto_id || r.autoId || '',
-            }));
-          } else {
-            // সরাসরি sheetsCall ব্যবহার করে Google Sheets থেকে ডাটা আনা হচ্ছে
-            data = await sheetsCall<any[]>(t.action, {});
+      // ৩. মাসিক চাঁদা
+      setMigrationProgress("3/8: মাসিক চাঁদা...");
+      try {
+        const monthly = await sheetsCall<any[]>("getMonthlyDues", {});
+        const monthlyRows = (monthly || []).map((d: any) => filterFields(d, MONTHLY_DUE_FIELDS));
+        if (monthlyRows.length > 0) {
+          const r = await importToMysql("monthly_dues", monthlyRows);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("monthly_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
+
+      // ৪. বাৎসরিক চাঁদা + পেমেন্ট (নেস্টেড payments এক্সট্র্যাক্ট)
+      setMigrationProgress("4/8: বাৎসরিক চাঁদা...");
+      try {
+        const annual = await sheetsCall<any[]>("getAnnualDues", {});
+        const annualRows: any[] = [];
+        const annualPayments: any[] = [];
+        for (const d of (annual || [])) {
+          annualRows.push(filterFields(d, ANNUAL_DUE_FIELDS));
+          // নেস্টেড payments এক্সট্র্যাক্ট করো
+          let payments = d.payments || [];
+          if (typeof payments === 'string') {
+            try { payments = JSON.parse(payments); } catch { payments = []; }
           }
-          const rows = t.transform ? t.transform(data) : data;
+          if (Array.isArray(payments)) {
+            for (const p of payments) {
+              annualPayments.push(filterFields({ ...p, dueId: d.id }, ANNUAL_PAYMENT_FIELDS));
+            }
+          }
+        }
+        if (annualRows.length > 0) {
+          const r = await importToMysql("annual_dues", annualRows);
+          total += r.imported;
+        }
+        if (annualPayments.length > 0) {
+          const r = await importToMysql("annual_due_payments", annualPayments);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("annual_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
+
+      // ৫. বিশেষ চাঁদা + পেমেন্ট
+      setMigrationProgress("5/8: বিশেষ চাঁদা...");
+      try {
+        const special = await sheetsCall<any[]>("getSpecialDues", {});
+        const specialRows: any[] = [];
+        const specialPayments: any[] = [];
+        for (const d of (special || [])) {
+          specialRows.push(filterFields(d, SPECIAL_DUE_FIELDS));
+          let payments = d.payments || [];
+          if (typeof payments === 'string') {
+            try { payments = JSON.parse(payments); } catch { payments = []; }
+          }
+          if (Array.isArray(payments)) {
+            for (const p of payments) {
+              specialPayments.push(filterFields({ ...p, dueId: d.id }, SPECIAL_PAYMENT_FIELDS));
+            }
+          }
+        }
+        if (specialRows.length > 0) {
+          const r = await importToMysql("special_dues", specialRows);
+          total += r.imported;
+        }
+        if (specialPayments.length > 0) {
+          const r = await importToMysql("special_due_payments", specialPayments);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("special_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
+
+      // ৬. বিনিয়োগ + পেমেন্ট
+      setMigrationProgress("6/8: বিনিয়োগ...");
+      try {
+        const investments = await sheetsCall<any[]>("getInvestments", {});
+        const invRows: any[] = [];
+        const invPayments: any[] = [];
+        for (const inv of (investments || [])) {
+          invRows.push(filterFields(inv, INVESTMENT_FIELDS));
+          let payments = inv.payments || [];
+          if (typeof payments === 'string') {
+            try { payments = JSON.parse(payments); } catch { payments = []; }
+          }
+          if (Array.isArray(payments)) {
+            for (const p of payments) {
+              invPayments.push(filterFields({ ...p, investmentId: inv.id }, INVESTMENT_PAYMENT_FIELDS));
+            }
+          }
+        }
+        if (invRows.length > 0) {
+          const r = await importToMysql("investments", invRows);
+          total += r.imported;
+        }
+        if (invPayments.length > 0) {
+          const r = await importToMysql("investment_payments", invPayments);
+          total += r.imported;
+        }
+      } catch (err) { errors.push("investments: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
+
+      // ৭. বাকি টেবিল (কোনো নেস্টেড ডাটা নেই)
+      setMigrationProgress("7/8: অন্যান্য ডাটা...");
+      const simpleTables = [
+        { name: "expenses", action: "getExpenses", fields: EXPENSE_FIELDS },
+        { name: "notifications", action: "getNotifications", fields: NOTIFICATION_FIELDS },
+        { name: "payment_records", action: "getPaymentRecords", fields: PAYMENT_RECORD_FIELDS, transform: (items: any[]) => items.map((r: any) => ({ ...r, specialAmounts: typeof r.specialAmounts === 'string' ? r.specialAmounts : JSON.stringify(r.specialAmounts || {}) })) },
+        { name: "bank_transactions", action: "getBankTransactions", fields: BANK_TX_FIELDS },
+        { name: "withdrawals", action: "getWithdrawals", fields: WITHDRAWAL_FIELDS },
+        { name: "special_due_definitions", action: "getSpecialDueDefinitions", fields: SPECIAL_DEF_FIELDS },
+      ];
+      for (const t of simpleTables) {
+        try {
+          const data = await sheetsCall<any[]>(t.action, {});
+          const transformed = t.transform ? t.transform(data || []) : (data || []);
+          const rows = transformed.map((r: any) => filterFields(r, t.fields));
           if (rows.length > 0) {
-            const result = await importToMysql(t.name, rows);
-            total += result.imported;
+            const r = await importToMysql(t.name, rows);
+            total += r.imported;
           }
         } catch (err) {
-          console.error(`Migration failed for ${t.name}:`, err);
+          errors.push(`${t.name}: ` + (err instanceof Error ? err.message : "ব্যর্থ"));
         }
       }
-      toast.success(`✅ মাইগ্রেশন সম্পন্ন! মোট ${total} টি রেকর্ড ট্রান্সফার হয়েছে।`);
+
+      // ৮. রেজিস্ট্রি
+      setMigrationProgress("8/8: রেজিস্ট্রি...");
+      const registryUrl = getRegistryUrl();
+      if (registryUrl) {
+        try {
+          const allRows = await sheetsCall<any[]>("get_all", {}, registryUrl);
+          const regRows = (allRows || []).map((r: any) => ({
+            id: r.auto_id || r.id || `reg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            code: r.code || r.Code || '',
+            name: r.name || r.Name || '',
+            script_url: r.script_url || r.scriptUrl || '',
+            auto_id: r.auto_id || r.autoId || '',
+          }));
+          if (regRows.length > 0) {
+            const r = await importToMysql("samiti_registry", regRows);
+            total += r.imported;
+          }
+        } catch (err) {
+          errors.push("registry: " + (err instanceof Error ? err.message : "ব্যর্থ"));
+        }
+      }
+
+      if (errors.length > 0) {
+        toast.warning(`⚠️ মাইগ্রেশন আংশিক সম্পন্ন। ${total} রেকর্ড ট্রান্সফার হয়েছে। সমস্যা: ${errors.join(', ')}`);
+        console.error("Migration errors:", errors);
+      } else {
+        toast.success(`✅ মাইগ্রেশন সম্পন্ন! মোট ${total} টি রেকর্ড ট্রান্সফার হয়েছে।`);
+      }
     } catch (err) {
       toast.error("মাইগ্রেশনে সমস্যা হয়েছে: " + (err instanceof Error ? err.message : "অজানা ত্রুটি"));
     } finally {
