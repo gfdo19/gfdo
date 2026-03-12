@@ -1938,6 +1938,202 @@ function handleDeletePaymentRecord(id) {
   return handleDeleteRow("payment_records", id);
 }
 
+// ===== REVERSE PAYMENT ACTIONS =====
+
+function handleReverseMonthlyDues(memberId, months) {
+  if (!memberId || !months || !Array.isArray(months)) return { success: false, reversed: 0 };
+  
+  var sheet = getSpreadsheet().getSheetByName("monthly_dues");
+  if (!sheet) return { success: true, reversed: 0 };
+  
+  var reversed = 0;
+  var data = sheet.getDataRange().getValues();
+  
+  // কলাম-ভিত্তিক স্ট্রাকচার: প্রতি সদস্যের জন্য ROWS_PER_MEMBER সংখ্যক রো
+  // memberId প্রথম রো-তে, month তৃতীয় রো-তে
+  var col = 1; // কলাম ১ থেকে শুরু (0-indexed)
+  while (col < (data[0] ? data[0].length : 0)) {
+    // খুঁজে দেখো এই কলামটি কি এই সদস্যের
+    var colMemberId = "";
+    for (var r = 0; r < data.length; r++) {
+      if (data[r] && data[r][0] === "memberId") {
+        colMemberId = String(data[r][col] || "");
+        break;
+      }
+    }
+    
+    if (colMemberId === memberId) {
+      // এই কলামের মাস ও স্ট্যাটাস রো খুঁজো
+      for (var r = 0; r < data.length; r++) {
+        if (data[r] && data[r][0] === "month") {
+          var monthVal = String(data[r][col] || "");
+          if (months.indexOf(monthVal) !== -1) {
+            // এই মাসের পেমেন্ট unpaid করো
+            for (var r2 = 0; r2 < data.length; r2++) {
+              if (data[r2][0] === "status") sheet.getRange(r2 + 1, col + 1).setValue("unpaid");
+              if (data[r2][0] === "amount") sheet.getRange(r2 + 1, col + 1).setValue(0);
+              if (data[r2][0] === "paidDate") sheet.getRange(r2 + 1, col + 1).setValue("");
+              if (data[r2][0] === "receiver") sheet.getRange(r2 + 1, col + 1).setValue("");
+              if (data[r2][0] === "receiptUrl") sheet.getRange(r2 + 1, col + 1).setValue("");
+            }
+            reversed++;
+          }
+        }
+      }
+    }
+    col++;
+  }
+  
+  // ফলব্যাক: যদি row-based স্ট্রাকচার হয় (হেডারসহ টেবিল)
+  if (reversed === 0) {
+    var headers = data[0] || [];
+    var memberIdIdx = headers.indexOf("memberId");
+    var monthIdx = headers.indexOf("month");
+    var statusIdx = headers.indexOf("status");
+    var amountIdx = headers.indexOf("amount");
+    var paidDateIdx = headers.indexOf("paidDate");
+    var receiverIdx = headers.indexOf("receiver");
+    var receiptUrlIdx = headers.indexOf("receiptUrl");
+    
+    if (memberIdIdx !== -1 && monthIdx !== -1) {
+      for (var r = data.length - 1; r >= 1; r--) {
+        if (String(data[r][memberIdIdx]) === memberId && months.indexOf(String(data[r][monthIdx])) !== -1) {
+          // ডিলিট বা unpaid করো
+          if (statusIdx !== -1) sheet.getRange(r + 1, statusIdx + 1).setValue("unpaid");
+          if (amountIdx !== -1) sheet.getRange(r + 1, amountIdx + 1).setValue(0);
+          if (paidDateIdx !== -1) sheet.getRange(r + 1, paidDateIdx + 1).setValue("");
+          if (receiverIdx !== -1) sheet.getRange(r + 1, receiverIdx + 1).setValue("");
+          if (receiptUrlIdx !== -1) sheet.getRange(r + 1, receiptUrlIdx + 1).setValue("");
+          reversed++;
+        }
+      }
+    }
+  }
+  
+  return { success: true, reversed: reversed };
+}
+
+function handleReverseAnnualDuePayment(memberId, amount, receiptNumber) {
+  if (!memberId) return { success: false };
+  
+  var sheet = getSpreadsheet().getSheetByName("annual_dues");
+  if (!sheet) return { success: true };
+  
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0];
+  var idIdx = headers.indexOf("id");
+  var memberIdIdx = headers.indexOf("memberId");
+  var amountIdx = headers.indexOf("amount");
+  var totalAmountIdx = headers.indexOf("totalAmount");
+  var statusIdx = headers.indexOf("status");
+  
+  // পেমেন্ট কলাম (p1_amount, p2_amount...) খুঁজো
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][memberIdIdx]) !== memberId) continue;
+    
+    // পেমেন্ট কলামগুলো থেকে ম্যাচিং পেমেন্ট খুঁজো ও মুছো
+    var found = false;
+    for (var c = 0; c < headers.length; c++) {
+      var h = String(headers[c]);
+      if (h.match(/^p\d+_amount$/) && parseFloat(data[r][c] || 0) === parseFloat(amount)) {
+        // রিসিপ্ট নম্বর চেক (যদি দেওয়া থাকে)
+        var pNum = h.replace("_amount", "");
+        var rnIdx = headers.indexOf(pNum + "_receiptNumber");
+        if (receiptNumber && rnIdx !== -1 && String(data[r][rnIdx]) !== receiptNumber) continue;
+        
+        // এই পেমেন্ট কলামগুলো ক্লিয়ার করো
+        sheet.getRange(r + 1, c + 1).setValue("");
+        if (rnIdx !== -1) sheet.getRange(r + 1, rnIdx + 1).setValue("");
+        var pdIdx = headers.indexOf(pNum + "_paidDate");
+        if (pdIdx !== -1) sheet.getRange(r + 1, pdIdx + 1).setValue("");
+        var rcvIdx = headers.indexOf(pNum + "_receiver");
+        if (rcvIdx !== -1) sheet.getRange(r + 1, rcvIdx + 1).setValue("");
+        var ruIdx = headers.indexOf(pNum + "_receiptUrl");
+        if (ruIdx !== -1) sheet.getRange(r + 1, ruIdx + 1).setValue("");
+        
+        found = true;
+        break;
+      }
+    }
+    
+    if (found) {
+      // মোট paid রিক্যালকুলেট করো
+      var totalPaid = 0;
+      var updatedData = sheet.getRange(r + 1, 1, 1, headers.length).getValues()[0];
+      for (var c = 0; c < headers.length; c++) {
+        if (String(headers[c]).match(/^p\d+_amount$/)) {
+          totalPaid += parseFloat(updatedData[c] || 0);
+        }
+      }
+      if (amountIdx !== -1) sheet.getRange(r + 1, amountIdx + 1).setValue(totalPaid);
+      var ta = parseFloat(data[r][totalAmountIdx] || 0);
+      var newStatus = totalPaid <= 0 ? "unpaid" : (totalPaid >= ta ? "paid" : "partial");
+      if (statusIdx !== -1) sheet.getRange(r + 1, statusIdx + 1).setValue(newStatus);
+      break;
+    }
+  }
+  
+  return { success: true };
+}
+
+function handleReverseSpecialDuePayment(memberId, title, amount, receiptNumber) {
+  if (!memberId || !title) return { success: false };
+  
+  var sheet = getSpreadsheet().getSheetByName("special_dues");
+  if (!sheet) return { success: true };
+  
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0];
+  var memberIdIdx = headers.indexOf("memberId");
+  var titleIdx = headers.indexOf("title");
+  var amountIdx = headers.indexOf("amount");
+  var totalAmountIdx = headers.indexOf("totalAmount");
+  var statusIdx = headers.indexOf("status");
+  
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][memberIdIdx]) !== memberId || String(data[r][titleIdx]) !== title) continue;
+    
+    var found = false;
+    for (var c = 0; c < headers.length; c++) {
+      var h = String(headers[c]);
+      if (h.match(/^p\d+_amount$/) && parseFloat(data[r][c] || 0) === parseFloat(amount)) {
+        var pNum = h.replace("_amount", "");
+        var rnIdx = headers.indexOf(pNum + "_receiptNumber");
+        if (receiptNumber && rnIdx !== -1 && String(data[r][rnIdx]) !== receiptNumber) continue;
+        
+        sheet.getRange(r + 1, c + 1).setValue("");
+        if (rnIdx !== -1) sheet.getRange(r + 1, rnIdx + 1).setValue("");
+        var pdIdx = headers.indexOf(pNum + "_paidDate");
+        if (pdIdx !== -1) sheet.getRange(r + 1, pdIdx + 1).setValue("");
+        var rcvIdx = headers.indexOf(pNum + "_receiver");
+        if (rcvIdx !== -1) sheet.getRange(r + 1, rcvIdx + 1).setValue("");
+        var ruIdx = headers.indexOf(pNum + "_receiptUrl");
+        if (ruIdx !== -1) sheet.getRange(r + 1, ruIdx + 1).setValue("");
+        
+        found = true;
+        break;
+      }
+    }
+    
+    if (found) {
+      var totalPaid = 0;
+      var updatedData = sheet.getRange(r + 1, 1, 1, headers.length).getValues()[0];
+      for (var c = 0; c < headers.length; c++) {
+        if (String(headers[c]).match(/^p\d+_amount$/)) {
+          totalPaid += parseFloat(updatedData[c] || 0);
+        }
+      }
+      if (amountIdx !== -1) sheet.getRange(r + 1, amountIdx + 1).setValue(totalPaid);
+      var ta = parseFloat(data[r][totalAmountIdx] || 0);
+      var newStatus = totalPaid <= 0 ? "unpaid" : (totalPaid >= ta ? "paid" : "partial");
+      if (statusIdx !== -1) sheet.getRange(r + 1, statusIdx + 1).setValue(newStatus);
+      break;
+    }
+  }
+  
+  return { success: true };
+}
+
 // ===== এসএমএস সেটিংস =====
 function handleGetSmsSettings() {
   var sheet = getOrCreateSheet("sms_settings", ["key", "value"]);
