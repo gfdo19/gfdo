@@ -65,6 +65,15 @@ export function isMysqlConfigured(): boolean {
   return !!getMysqlApiUrl() && !!getMysqlApiToken();
 }
 
+// File Storage preference
+export function getFileStorage(): FileStorageType {
+  return (localStorage.getItem(FILE_STORAGE_KEY) as FileStorageType) || "google_drive";
+}
+
+export function setFileStorage(type: FileStorageType) {
+  localStorage.setItem(FILE_STORAGE_KEY, type);
+}
+
 // MySQL API call helper
 export async function mysqlApiCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
   const endpoint = getMysqlApiEndpoint();
