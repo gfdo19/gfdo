@@ -580,16 +580,34 @@ const Payments = () => {
     setIsDeleting(true);
     try {
       if (withReversal) {
-        // 1. মাসিক চাঁদা রিভার্স
+        // 1. মাসিক চাঁদা রিভার্স - monthFrom ও monthTo থেকে মাসের তালিকা তৈরি
         if (record.monthlyAmount > 0 && record.monthFrom) {
           const months: string[] = [];
-          const fromIdx = allMonths.findIndex(m => m.label === record.monthFrom);
-          const toIdx = allMonths.findIndex(m => m.label === (record.monthTo || record.monthFrom));
-          if (fromIdx !== -1 && toIdx !== -1) {
-            for (let i = fromIdx; i <= toIdx; i++) {
-              months.push(allMonths[i].label);
+          const from = record.monthFrom;
+          const to = record.monthTo || record.monthFrom;
+
+          // Parse "মাস বছর" format to generate range
+          const parseMonthLabel = (label: string) => {
+            const parts = label.split(" ");
+            const monthName = parts[0];
+            const year = parseInt(parts[1]);
+            const monthIdx = BANGLA_MONTHS_FULL.indexOf(monthName);
+            return { monthIdx, year };
+          };
+
+          const fromParsed = parseMonthLabel(from);
+          const toParsed = parseMonthLabel(to);
+
+          if (fromParsed.monthIdx !== -1 && toParsed.monthIdx !== -1) {
+            let y = fromParsed.year, m = fromParsed.monthIdx;
+            const endY = toParsed.year, endM = toParsed.monthIdx;
+            while (y < endY || (y === endY && m <= endM)) {
+              months.push(`${BANGLA_MONTHS_FULL[m]} ${y}`);
+              m++;
+              if (m > 11) { m = 0; y++; }
             }
           }
+
           if (months.length > 0) {
             await reverseMonthlyDues(record.memberId, months);
           }
