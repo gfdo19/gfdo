@@ -33,6 +33,7 @@ const Settings = () => {
   const [licenseStatus, setLicenseStatus] = useState<"idle" | "valid" | "invalid">(getActiveLicense() ? "valid" : "idle");
   const [migrating, setMigrating] = useState(false);
   const [migrationProgress, setMigrationProgress] = useState("");
+  const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
 
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
