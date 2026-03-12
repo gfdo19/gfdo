@@ -71,18 +71,46 @@ async function sheetsCall<T>(action: string, params: Record<string, unknown> = {
   return data.result as T;
 }
 
-// Generic fetch helper — auto-routes based on backend type
+// Generic fetch helper — auto-routes based on backend type with auto-fallback
 async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
   // customUrl means it's a registry call — always use Google Sheets
   if (customUrl) {
     return sheetsCall<T>(action, params, customUrl);
   }
 
-  try {
-    const backend = getBackendType();
-    if (backend === "mysql") {
+  const backend = getBackendType();
+  
+  // MySQL primary → Google Sheets fallback
+  if (backend === "mysql") {
+    try {
       return await mysqlCall<T>(action, params);
+    } catch (mysqlError) {
+      console.warn(`[AutoFallback] MySQL ব্যর্থ (${action}):`, mysqlError);
+      
+      // Google Sheets URL কনফিগার থাকলে ফলব্যাক করো
+      const sheetsUrl = getScriptUrl();
+      if (sheetsUrl) {
+        console.info(`[AutoFallback] Google Sheets এ ফলব্যাক হচ্ছে...`);
+        try {
+          const result = await sheetsCall<T>(action, params);
+          // শুধু প্রথমবার ফলব্যাক টোস্ট দেখাও (স্প্যাম এড়াতে)
+          if (!sessionStorage.getItem("fallback_notified")) {
+            sessionStorage.setItem("fallback_notified", "true");
+            console.info("[AutoFallback] ✅ Google Sheets ফলব্যাক সফল");
+          }
+          return result;
+        } catch (sheetsError) {
+          // দুটোই ফেইল
+          throw sheetsError;
+        }
+      }
+      // Google Sheets URL নেই, MySQL এরর থ্রো করো
+      throw mysqlError;
     }
+  }
+  
+  // Google Sheets primary
+  try {
     return await sheetsCall<T>(action, params);
   } catch (error) {
     if (error instanceof Error) throw error;
