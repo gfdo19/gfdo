@@ -808,6 +808,19 @@ function doPost(e) {
       case "sendTestSms": result = handleSendTestSms(body.phone); break;
       case "getWithdrawals": result = handleGetWithdrawals(body.memberId); break;
       case "addWithdrawal": result = handleAddWithdrawal(body.withdrawal); break;
+      // ===== সার্ভার → Sheets সিঙ্ক হ্যান্ডলার =====
+      case "syncMembers": result = handleSyncMembers(body.members); break;
+      case "syncGroups": result = handleSyncGroups(body.groups); break;
+      case "syncMonthlyDues": result = handleSyncMonthlyDues(body.dues); break;
+      case "syncAnnualDues": result = handleSyncAnnualDues(body.dues); break;
+      case "syncSpecialDues": result = handleSyncSpecialDues(body.dues); break;
+      case "syncExpenses": result = handleSyncExpenses(body.expenses); break;
+      case "syncInvestments": result = handleSyncInvestments(body.investments); break;
+      case "syncPaymentRecords": result = handleSyncPaymentRecords(body.records); break;
+      case "syncNotifications": result = handleSyncNotifications(body.notifications); break;
+      case "syncWithdrawals": result = handleSyncWithdrawals(body.withdrawals); break;
+      case "syncSpecialDueDefinitions": result = handleSyncSpecialDueDefinitions(body.definitions); break;
+      case "syncBankTransactions": result = handleSyncBankTransactions(body.transactions); break;
       default: throw new Error("Unknown action: " + action);
     }
 
