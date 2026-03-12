@@ -382,6 +382,30 @@ const Settings = () => {
     }
   };
 
+  // সার্ভার → Sheets সিঙ্ক (PHP backend ব্যবহার করে পুরো ডাটা Sheets-এ পাঠাবে)
+  const handleSyncToSheets = async () => {
+    if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
+    const sheetsUrl = getScriptUrl();
+    if (!sheetsUrl) { toast.error("Google Sheets URL কনফিগার করা নেই।"); return; }
+    setMigrating(true);
+    try {
+      setMigrationProgress("সার্ভার → Sheets সিঙ্ক হচ্ছে...");
+      const result = await syncToSheets(sheetsUrl);
+      if (result.errors && result.errors.length > 0) {
+        toast.warning(`⚠️ আংশিক সিঙ্ক: ${result.synced?.length || 0} সফল, ${result.errors.length} ব্যর্থ`, { duration: 10000 });
+        console.error("Sync errors:", result.errors);
+      } else {
+        toast.success(`✅ সিঙ্ক সম্পন্ন! ${result.synced?.length || 0} টেবিল Google Sheets-এ আপডেট হয়েছে।`, { duration: 8000 });
+      }
+      console.log("Sync results:", result);
+    } catch (err) {
+      toast.error("সিঙ্ক সমস্যা: " + (err instanceof Error ? err.message : "অজানা ত্রুটি"));
+    } finally {
+      setMigrating(false);
+      setMigrationProgress("");
+    }
+  };
+
   const handleUnlockRegistry = () => {
     const savedPw = localStorage.getItem(OWNER_PASSWORD_KEY) || DEFAULT_OWNER_PASSWORD;
     if (ownerPassword === savedPw) {
