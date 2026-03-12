@@ -694,6 +694,8 @@ const Settings = () => {
                 setFileStorage("server");
                 setFileStorageState("server");
                 toast.success("✅ ফাইল সার্ভারে সেভ হবে");
+                const sc = localStorage.getItem("samiti_code");
+                if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
               }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "server" ? "border-blue-500 bg-blue-500/5" : "border-border/50 bg-muted/20"}`}
             >
