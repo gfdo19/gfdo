@@ -4,6 +4,8 @@
  * Google Sheets ↔ MySQL (Hostinger) দুই ব্যাকএন্ডের মধ্যে সুইচ করার জন্য
  */
 
+import { supabase } from "@/integrations/supabase/client";
+
 export type BackendType = "google_sheets" | "mysql";
 
 const BACKEND_TYPE_KEY = "samiti_backend_type";
