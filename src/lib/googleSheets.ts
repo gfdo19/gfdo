@@ -1,4 +1,5 @@
 import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group, Notification } from "./types";
+import { getBackendType, getMysqlApiUrl, getMysqlApiToken } from "./backendService";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 // Environment variable fallback for production (Vercel)
@@ -22,29 +23,67 @@ export const getRegistryUrl = () => {
 };
 
 export const isConfigured = () => {
+  const backend = getBackendType();
+  if (backend === "mysql") {
+    return !!getMysqlApiUrl() && !!getMysqlApiToken();
+  }
   return !!getScriptUrl();
 };
 
-// Generic fetch helper
-async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
+// MySQL API call helper
+async function mysqlCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
+  const apiUrl = getMysqlApiUrl();
+  const token = getMysqlApiToken();
+
+  if (!apiUrl || !token) {
+    throw new Error("MySQL API কনফিগার করা হয়নি। সেটিংস থেকে সেটআপ করুন।");
+  }
+
+  const response = await fetch(`${apiUrl}/api.php`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Api-Token": token,
+    },
+    body: JSON.stringify({ action, ...params }),
+  });
+
+  const data = await response.json();
+  if (data.error) throw new Error(data.error);
+  return data.result as T;
+}
+
+// Google Sheets API call helper
+async function sheetsCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
   const url = customUrl || getScriptUrl();
   if (!url) {
     throw new Error("Google Apps Script URL সেট করা হয়নি।");
   }
 
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ action, ...params }),
+  });
+
+  const data = await response.json();
+  if (data.error) throw new Error(data.error);
+  return data.result as T;
+}
+
+// Generic fetch helper — auto-routes based on backend type
+async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
+  // customUrl means it's a registry call — always use Google Sheets
+  if (customUrl) {
+    return sheetsCall<T>(action, params, customUrl);
+  }
 
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ action, ...params }),
-    });
-
-    const data = await response.json();
-    if (data.error) {
-      throw new Error(data.error);
+    const backend = getBackendType();
+    if (backend === "mysql") {
+      return await mysqlCall<T>(action, params);
     }
-    return data.result as T;
+    return await sheetsCall<T>(action, params);
   } catch (error) {
     if (error instanceof Error) throw error;
     throw new Error("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
