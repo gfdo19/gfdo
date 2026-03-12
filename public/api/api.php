@@ -245,9 +245,10 @@ try {
             $stmt = $pdo->prepare("INSERT INTO monthly_dues (id, memberId, month, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?)");
             $stmt->execute([$id, $d['memberId'], $d['month'], $d['amount'], $d['status'] ?? 'unpaid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
             $d['id'] = $id;
-            queueAutoSync('monthly_dues');
             jsonResponse(['result' => $d]);
             break;
+
+        case 'updateMonthlyDue':
             $id = $input['id'];
             $d = $input['due'];
             $sets = [];
