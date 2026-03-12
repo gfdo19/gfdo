@@ -268,11 +268,27 @@ export const getSettings = (): Promise<AppSettings> =>
   apiCall<AppSettings>("getSettings");
 
 // ===== Groups =====
+const normalizeGroupStartDate = (value: unknown): string => {
+  const raw = String(value || "").trim();
+  if (!raw) return new Date().toISOString();
+
+  const normalized = raw.replace(/T(\d{2}:\d{2}:\d{2})\.$/, "T$1.000Z");
+  const parsed = new Date(normalized);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+
+  // MySQL datetime fallback: "YYYY-MM-DD HH:mm:ss"
+  const mysqlLike = raw.replace(" ", "T") + "Z";
+  const parsedMysql = new Date(mysqlLike);
+  if (!Number.isNaN(parsedMysql.getTime())) return parsedMysql.toISOString();
+
+  return new Date().toISOString();
+};
+
 export const getGroups = async (): Promise<Group[]> => {
   const groups = await apiCall<Group[]>("getGroups");
-  // MySQL থেকে monthlyRates JSON string হিসেবে আসতে পারে — parse করো
-  return (groups || []).map(g => ({
+  return (groups || []).map((g: any) => ({
     ...g,
+    startDate: normalizeGroupStartDate(g.startDate || g.createdAt || g.created_at),
     monthlyRates: typeof g.monthlyRates === 'string' ? (() => { try { return JSON.parse(g.monthlyRates as any); } catch { return []; } })() : (g.monthlyRates || []),
     annualDueAmount: Number(g.annualDueAmount) || 0,
   }));
