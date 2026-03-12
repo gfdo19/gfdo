@@ -6,7 +6,7 @@ import { getAutoSync, setAutoSync } from "@/lib/backendService";
 import { getScriptUrl } from "@/lib/googleSheets";
 import { toast } from "sonner";
 
-const AutoSyncToggle = () => {
+export default function AutoSyncToggle() {
   const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -46,6 +46,4 @@ const AutoSyncToggle = () => {
       <Switch checked={enabled} onCheckedChange={handleToggle} />
     </div>
   );
-};
-
-export default AutoSyncToggle;
+}
