@@ -111,6 +111,7 @@ $ACTION_TABLE_MAP = [
     'addGroup' => 'groups_table', 'updateGroup' => 'groups_table', 'deleteGroup' => 'groups_table',
     'sendNotification' => 'notifications', 'deleteNotification' => 'notifications',
     'addPaymentRecord' => 'payment_records', 'deletePaymentRecord' => 'payment_records',
+    'reverseMonthlyDues' => 'monthly_dues', 'reverseAnnualDuePayment' => 'annual_dues', 'reverseSpecialDuePayment' => 'special_dues',
     'addBankTransaction' => 'bank_transactions', 'deleteBankTransaction' => 'bank_transactions', 'approveBankTransaction' => 'bank_transactions',
     'addPaymentRequest' => 'payment_records', 'approvePaymentRequest' => 'payment_records', 'rejectPaymentRequest' => 'payment_records',
     'addWithdrawal' => 'withdrawals',
@@ -541,6 +542,80 @@ try {
 
         case 'deletePaymentRecord':
             $pdo->prepare("DELETE FROM payment_records WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        // ===== REVERSE PAYMENT ACTIONS =====
+        case 'reverseMonthlyDues':
+            $memberId = $input['memberId'] ?? '';
+            $months = $input['months'] ?? [];
+            $reversed = 0;
+            if ($memberId && is_array($months)) {
+                $stmt = $pdo->prepare("DELETE FROM monthly_dues WHERE memberId = ? AND month = ?");
+                foreach ($months as $m) {
+                    $stmt->execute([$memberId, $m]);
+                    $reversed += $stmt->rowCount();
+                }
+            }
+            queueAutoSync('monthly_dues');
+            jsonResponse(['result' => ['success' => true, 'reversed' => $reversed]]);
+            break;
+
+        case 'reverseAnnualDuePayment':
+            $memberId = $input['memberId'] ?? '';
+            $amount = floatval($input['amount'] ?? 0);
+            $receiptNumber = $input['receiptNumber'] ?? '';
+            if ($memberId) {
+                // বাৎসরিক চাঁদার পেমেন্ট খুঁজে বের করো
+                $dues = $pdo->prepare("SELECT id, amount FROM annual_dues WHERE memberId = ? ORDER BY created_at DESC");
+                $dues->execute([$memberId]);
+                $allDues = $dues->fetchAll();
+                foreach ($allDues as $due) {
+                    // পেমেন্ট ম্যাচ করে ডিলিট করো
+                    $delStmt = $pdo->prepare("DELETE FROM annual_due_payments WHERE dueId = ? AND CAST(amount AS DECIMAL(15,2)) = ? AND (receiptNumber = ? OR ? = '') LIMIT 1");
+                    $delStmt->execute([$due['id'], $amount, $receiptNumber, $receiptNumber]);
+                    if ($delStmt->rowCount() > 0) {
+                        // মোট paid আপডেট করো
+                        $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM annual_due_payments WHERE dueId = ?");
+                        $sumStmt->execute([$due['id']]);
+                        $newTotal = $sumStmt->fetch()['total'];
+                        $totalAmount = $pdo->prepare("SELECT totalAmount FROM annual_dues WHERE id = ?");
+                        $totalAmount->execute([$due['id']]);
+                        $ta = floatval($totalAmount->fetch()['totalAmount'] ?? 0);
+                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+                        $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ? WHERE id = ?")->execute([$newTotal, $status, $due['id']]);
+                        break;
+                    }
+                }
+            }
+            queueAutoSync('annual_dues');
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'reverseSpecialDuePayment':
+            $memberId = $input['memberId'] ?? '';
+            $title = $input['title'] ?? '';
+            $amount = floatval($input['amount'] ?? 0);
+            $receiptNumber = $input['receiptNumber'] ?? '';
+            if ($memberId && $title) {
+                $dues = $pdo->prepare("SELECT id, totalAmount FROM special_dues WHERE memberId = ? AND title = ?");
+                $dues->execute([$memberId, $title]);
+                $allDues = $dues->fetchAll();
+                foreach ($allDues as $due) {
+                    $delStmt = $pdo->prepare("DELETE FROM special_due_payments WHERE dueId = ? AND CAST(amount AS DECIMAL(15,2)) = ? AND (receiptNumber = ? OR ? = '') LIMIT 1");
+                    $delStmt->execute([$due['id'], $amount, $receiptNumber, $receiptNumber]);
+                    if ($delStmt->rowCount() > 0) {
+                        $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM special_due_payments WHERE dueId = ?");
+                        $sumStmt->execute([$due['id']]);
+                        $newTotal = $sumStmt->fetch()['total'];
+                        $ta = floatval($due['totalAmount'] ?? 0);
+                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+                        $pdo->prepare("UPDATE special_dues SET amount = ?, status = ? WHERE id = ?")->execute([$newTotal, $status, $due['id']]);
+                        break;
+                    }
+                }
+            }
+            queueAutoSync('special_dues');
             jsonResponse(['result' => ['success' => true]]);
             break;
 
