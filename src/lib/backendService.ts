@@ -212,11 +212,15 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
     const bt = getBackendType();
     const url = getMysqlApiUrl();
     const token = getMysqlApiToken();
+    const dualSync = localStorage.getItem("samiti_dual_sync") === "true";
+    const fileStorage = localStorage.getItem("samiti_file_storage") || "google_drive";
 
     const payload = {
       backend_type: bt,
       mysql_api_url: url,
       mysql_api_token: token,
+      dual_sync: dualSync,
+      file_storage: fileStorage,
     } as Record<string, unknown>;
 
     let { data, error } = await supabase
