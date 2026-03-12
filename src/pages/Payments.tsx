@@ -573,15 +573,62 @@ const Payments = () => {
     }
   };
 
-  const handleDeleteRecord = async (id: string) => {
+  const handleDeleteRecord = async (id: string, withReversal: boolean) => {
+    const record = paymentRecords.find(r => r.id === id);
+    if (!record) return;
+
+    setIsDeleting(true);
     try {
+      if (withReversal) {
+        // 1. মাসিক চাঁদা রিভার্স
+        if (record.monthlyAmount > 0 && record.monthFrom) {
+          const months: string[] = [];
+          const fromIdx = allMonths.findIndex(m => m.label === record.monthFrom);
+          const toIdx = allMonths.findIndex(m => m.label === (record.monthTo || record.monthFrom));
+          if (fromIdx !== -1 && toIdx !== -1) {
+            for (let i = fromIdx; i <= toIdx; i++) {
+              months.push(allMonths[i].label);
+            }
+          }
+          if (months.length > 0) {
+            await reverseMonthlyDues(record.memberId, months);
+          }
+        }
+
+        // 2. বাৎসরিক চাঁদা রিভার্স
+        if (record.annualAmount > 0) {
+          await reverseAnnualDuePayment(record.memberId, record.annualAmount, record.receiptNumber);
+        }
+
+        // 3. বিশেষ চাঁদা রিভার্স
+        const specials = typeof record.specialAmounts === "string"
+          ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })()
+          : (record.specialAmounts || {});
+        for (const [title, amount] of Object.entries(specials)) {
+          if (Number(amount) > 0) {
+            await reverseSpecialDuePayment(record.memberId, title, Number(amount), record.receiptNumber);
+          }
+        }
+      }
+
+      // রেকর্ড ডিলিট
       await deletePaymentRecord(id);
       queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
-      toast({ title: "সফল!", description: "পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে।" });
+      queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
+      queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+      queryClient.invalidateQueries({ queryKey: ["specialDues"] });
+      toast({
+        title: "সফল!",
+        description: withReversal
+          ? "পেমেন্ট রেকর্ড ও সংশ্লিষ্ট চাঁদা মুছে ফেলা হয়েছে।"
+          : "শুধু পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে। চাঁদার হিসাব অপরিবর্তিত আছে।",
+      });
     } catch (err) {
-      toast({ title: "ত্রুটি", description: "মুছে ফেলা যায়নি।", variant: "destructive" });
+      toast({ title: "ত্রুটি", description: err instanceof Error ? err.message : "মুছে ফেলা যায়নি।", variant: "destructive" });
     } finally {
+      setIsDeleting(false);
       setDeleteConfirm(null);
+      setDeleteWithReversal(true);
     }
   };
 
