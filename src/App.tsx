@@ -57,6 +57,7 @@ const App = () => (
           <Route path="/samiti-setup" element={<SamitiSetup />} />
           <Route path="/sms-settings" element={<AdministratorRoute><SmsSettings /></AdministratorRoute>} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/mother-panel" element={<MotherPanel />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
