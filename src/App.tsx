@@ -22,6 +22,7 @@ import Install from "./pages/Install";
 import SamitiSetup from "./pages/SamitiSetup";
 import SmsSettings from "./pages/SmsSettings";
 import Reports from "./pages/Reports";
+import MotherPanel from "./pages/MotherPanel";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
