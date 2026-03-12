@@ -808,6 +808,19 @@ function doPost(e) {
       case "sendTestSms": result = handleSendTestSms(body.phone); break;
       case "getWithdrawals": result = handleGetWithdrawals(body.memberId); break;
       case "addWithdrawal": result = handleAddWithdrawal(body.withdrawal); break;
+      // ===== সার্ভার → Sheets সিঙ্ক হ্যান্ডলার =====
+      case "syncMembers": result = handleSyncMembers(body.members); break;
+      case "syncGroups": result = handleSyncGroups(body.groups); break;
+      case "syncMonthlyDues": result = handleSyncMonthlyDues(body.dues); break;
+      case "syncAnnualDues": result = handleSyncAnnualDues(body.dues); break;
+      case "syncSpecialDues": result = handleSyncSpecialDues(body.dues); break;
+      case "syncExpenses": result = handleSyncExpenses(body.expenses); break;
+      case "syncInvestments": result = handleSyncInvestments(body.investments); break;
+      case "syncPaymentRecords": result = handleSyncPaymentRecords(body.records); break;
+      case "syncNotifications": result = handleSyncNotifications(body.notifications); break;
+      case "syncWithdrawals": result = handleSyncWithdrawals(body.withdrawals); break;
+      case "syncSpecialDueDefinitions": result = handleSyncSpecialDueDefinitions(body.definitions); break;
+      case "syncBankTransactions": result = handleSyncBankTransactions(body.transactions); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -2161,6 +2174,296 @@ function handleAddWithdrawal(withdrawal) {
   var row = headers.map(function(h) { return data[h] !== undefined ? data[h] : ""; });
   sheet.appendRow(row);
   return data;
+}
+
+// ===== সার্ভার → Sheets সিঙ্ক ফাংশনসমূহ =====
+
+// হেল্পার: শিট ক্লিয়ার করে নতুন ডাটা লেখে (হেডার রেখে)
+function syncReplaceSheet(sheetName, rows, fieldMap) {
+  if (!rows || !Array.isArray(rows) || rows.length === 0) return { synced: 0 };
+  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return { synced: 0, error: sheetName + " শিট পাওয়া যায়নি" };
+  
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  // পুরনো ডাটা মুছে ফেলো (হেডার রেখে)
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clear();
+  }
+  
+  // নতুন ডাটা লেখো
+  var writeData = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = fieldMap ? fieldMap(rows[i]) : rows[i];
+    var rowArr = [];
+    for (var h = 0; h < headers.length; h++) {
+      var key = headers[h];
+      rowArr.push(r[key] !== undefined && r[key] !== null ? r[key] : "");
+    }
+    writeData.push(rowArr);
+  }
+  
+  if (writeData.length > 0) {
+    sheet.getRange(2, 1, writeData.length, headers.length).setValues(writeData);
+  }
+  
+  return { synced: writeData.length };
+}
+
+// 1. Members সিঙ্ক
+function handleSyncMembers(members) {
+  if (!members || members.length === 0) return { synced: 0 };
+  return syncReplaceSheet("members", members, function(m) {
+    // nominee অবজেক্ট → ফ্ল্যাট ফিল্ড
+    var nominee = m.nominee || {};
+    return {
+      id: m.id || "",
+      memberId: m.memberId || "",
+      name: m.name || "",
+      phone: m.phone || "",
+      email: m.email || "",
+      photo: m.photo || "",
+      nidCard: m.nidCard || "",
+      dateOfBirth: m.dateOfBirth || "",
+      group: m.group || "",
+      assignedAdmin: m.assignedAdmin || "",
+      designation: m.designation || "",
+      nomineeName: nominee.name || m.nomineeName || "",
+      nomineePhone: nominee.phone || m.nomineePhone || "",
+      nomineeNid: nominee.nidCard || m.nomineeNid || "",
+      nomineeNidUrl: m.nomineeNidUrl || "",
+      nomineeRelationship: nominee.relationship || m.nomineeRelationship || "",
+      username: m.username || "",
+      password: m.password || "",
+      role: m.role || "member",
+      avatar: m.avatar || "",
+      joinDate: m.joinDate || "",
+      active: m.active === true || m.active === "true" || m.active === 1 ? true : false,
+      agreementPaper: m.agreementPaper || "",
+      memberGroup: m.memberGroup || "",
+      shares: Number(m.shares) || 1,
+      addFee: Number(m.addFee) || 0,
+      addFeeReceipt: m.addFeeReceipt || "",
+      memberStatus: m.memberStatus || "active"
+    };
+  });
+}
+
+// 2. Groups সিঙ্ক
+function handleSyncGroups(groups) {
+  if (!groups || groups.length === 0) return { synced: 0 };
+  return syncReplaceSheet("groups", groups, function(g) {
+    var rates = g.monthlyRates;
+    if (rates && typeof rates !== "string") {
+      try { rates = JSON.stringify(rates); } catch(e) { rates = "[]"; }
+    }
+    return {
+      id: g.id || "",
+      name: g.name || "",
+      startDate: g.startDate || "",
+      description: g.description || "",
+      annualDueAmount: Number(g.annualDueAmount) || 0,
+      monthlyRates: rates || "[]",
+      createdAt: g.createdAt || ""
+    };
+  });
+}
+
+// 3. Monthly Dues সিঙ্ক (কলাম-ভিত্তিক ফরম্যাটে)
+function handleSyncMonthlyDues(dues) {
+  if (!dues || dues.length === 0) return { synced: 0 };
+  
+  var sheet = getSpreadsheet().getSheetByName("monthly_dues");
+  if (!sheet) return { synced: 0 };
+  
+  // প্রথমে সদস্য ভিত্তিক গ্রুপ করি
+  var byMember = {};
+  for (var i = 0; i < dues.length; i++) {
+    var d = dues[i];
+    var mid = d.memberId || "";
+    if (!byMember[mid]) byMember[mid] = [];
+    byMember[mid].push(d);
+  }
+  
+  // শিট ক্লিয়ার
+  sheet.clear();
+  
+  // কলাম-ভিত্তিক ফরম্যাটে লেখা
+  var currentRow = 1;
+  var memberIds = Object.keys(byMember);
+  
+  for (var m = 0; m < memberIds.length; m++) {
+    var memberId = memberIds[m];
+    var memberDues = byMember[memberId];
+    
+    // সর্ট by month
+    memberDues.sort(function(a, b) {
+      return monthLabelToNumeric(a.month) - monthLabelToNumeric(b.month);
+    });
+    
+    // Row 1: memberId header
+    sheet.getRange(currentRow, 1).setValue("memberId");
+    sheet.getRange(currentRow, 2).setValue(memberId);
+    
+    // Rows 2-8: ফিল্ড + মাসের ডাটা
+    var fields = ["id", "month", "amount", "status", "paidDate", "receiver", "receiptUrl"];
+    for (var f = 0; f < fields.length; f++) {
+      sheet.getRange(currentRow + 1 + f, 1).setValue(fields[f]);
+      for (var d2 = 0; d2 < memberDues.length; d2++) {
+        sheet.getRange(currentRow + 1 + f, 2 + d2).setValue(
+          memberDues[d2][fields[f]] !== undefined ? memberDues[d2][fields[f]] : ""
+        );
+      }
+    }
+    
+    currentRow += ROWS_PER_MEMBER;
+  }
+  
+  return { synced: dues.length };
+}
+
+// 4. Annual Dues সিঙ্ক (পেমেন্ট কলামসহ)
+function handleSyncAnnualDues(dues) {
+  if (!dues || dues.length === 0) return { synced: 0 };
+  var sheet = getSpreadsheet().getSheetByName("annual_dues");
+  if (!sheet) return { synced: 0 };
+  
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  // ক্লিয়ার
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clear();
+  }
+  
+  for (var i = 0; i < dues.length; i++) {
+    var d = dues[i];
+    var rowData = headers.map(function(h) {
+      if (h === "payments") return "";
+      if (String(h).match(/^p\d+_/)) return "";
+      return d[h] !== undefined && d[h] !== null ? d[h] : "";
+    });
+    sheet.appendRow(rowData);
+    
+    // পেমেন্ট কলামে লেখা
+    var payments = d.payments || [];
+    if (typeof payments === "string") {
+      try { payments = JSON.parse(payments); } catch(e) { payments = []; }
+    }
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    for (var p = 0; p < payments.length; p++) {
+      writePaymentToColumns(sheet, i + 2, headers, payments[p], p + 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    }
+  }
+  
+  return { synced: dues.length };
+}
+
+// 5. Special Dues সিঙ্ক
+function handleSyncSpecialDues(dues) {
+  if (!dues || dues.length === 0) return { synced: 0 };
+  var sheet = getSpreadsheet().getSheetByName("special_dues");
+  if (!sheet) return { synced: 0 };
+  
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clear();
+  }
+  
+  for (var i = 0; i < dues.length; i++) {
+    var d = dues[i];
+    var rowData = headers.map(function(h) {
+      if (h === "payments") return "";
+      if (String(h).match(/^p\d+_/)) return "";
+      return d[h] !== undefined && d[h] !== null ? d[h] : "";
+    });
+    sheet.appendRow(rowData);
+    
+    var payments = d.payments || [];
+    if (typeof payments === "string") {
+      try { payments = JSON.parse(payments); } catch(e) { payments = []; }
+    }
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    for (var p = 0; p < payments.length; p++) {
+      writePaymentToColumns(sheet, i + 2, headers, payments[p], p + 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    }
+  }
+  
+  return { synced: dues.length };
+}
+
+// 6. Expenses সিঙ্ক
+function handleSyncExpenses(expenses) {
+  return syncReplaceSheet("expenses", expenses);
+}
+
+// 7. Investments সিঙ্ক (পেমেন্ট কলামসহ)
+function handleSyncInvestments(investments) {
+  if (!investments || investments.length === 0) return { synced: 0 };
+  var sheet = getSpreadsheet().getSheetByName("investments");
+  if (!sheet) return { synced: 0 };
+  
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clear();
+  }
+  
+  for (var i = 0; i < investments.length; i++) {
+    var inv = investments[i];
+    var rowData = headers.map(function(h) {
+      if (h === "payments") return "";
+      if (String(h).match(/^ip\d+_/)) return "";
+      return inv[h] !== undefined && inv[h] !== null ? inv[h] : "";
+    });
+    sheet.appendRow(rowData);
+    
+    var payments = inv.payments || [];
+    if (typeof payments === "string") {
+      try { payments = JSON.parse(payments); } catch(e) { payments = []; }
+    }
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    for (var p = 0; p < payments.length; p++) {
+      writeInvPaymentToColumns(sheet, i + 2, headers, payments[p], p + 1);
+      headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    }
+  }
+  
+  return { synced: investments.length };
+}
+
+// 8. Payment Records সিঙ্ক
+function handleSyncPaymentRecords(records) {
+  if (!records || records.length === 0) return { synced: 0 };
+  return syncReplaceSheet("payment_records", records, function(r) {
+    // specialAmounts অবজেক্ট → JSON string
+    if (r.specialAmounts && typeof r.specialAmounts !== "string") {
+      try { r.specialAmounts = JSON.stringify(r.specialAmounts); } catch(e) { r.specialAmounts = "{}"; }
+    }
+    return r;
+  });
+}
+
+// 9. Notifications সিঙ্ক
+function handleSyncNotifications(notifications) {
+  return syncReplaceSheet("notifications", notifications);
+}
+
+// 10. Withdrawals সিঙ্ক
+function handleSyncWithdrawals(withdrawals) {
+  return syncReplaceSheet("withdrawals", withdrawals);
+}
+
+// 11. Special Due Definitions সিঙ্ক
+function handleSyncSpecialDueDefinitions(definitions) {
+  return syncReplaceSheet("special_due_definitions", definitions);
+}
+
+// 12. Bank Transactions সিঙ্ক
+function handleSyncBankTransactions(transactions) {
+  return syncReplaceSheet("bank_transactions", transactions);
 }
 
 // ===== মাইগ্রেশন ফাংশন =====
