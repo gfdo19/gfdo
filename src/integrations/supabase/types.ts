@@ -19,6 +19,8 @@ export type Database = {
           backend_type: string | null
           code: string
           created_at: string
+          dual_sync: boolean | null
+          file_storage: string | null
           id: string
           license_expires_at: string | null
           license_key: string | null
@@ -32,6 +34,8 @@ export type Database = {
           backend_type?: string | null
           code: string
           created_at?: string
+          dual_sync?: boolean | null
+          file_storage?: string | null
           id?: string
           license_expires_at?: string | null
           license_key?: string | null
@@ -45,6 +49,8 @@ export type Database = {
           backend_type?: string | null
           code?: string
           created_at?: string
+          dual_sync?: boolean | null
+          file_storage?: string | null
           id?: string
           license_expires_at?: string | null
           license_key?: string | null
