@@ -668,12 +668,14 @@ try {
                     
                     $cols = array_keys($filteredRow);
                     $placeholders = str_repeat('?,', count($cols) - 1) . '?';
-                    $sql = "INSERT IGNORE INTO `$table` (`" . implode('`,`', $cols) . "`) VALUES ($placeholders)";
+                    // REPLACE INTO ব্যবহার করো যাতে পুনরায় মাইগ্রেশনে আপডেট হয়
+                    $sql = "REPLACE INTO `$table` (`" . implode('`,`', $cols) . "`) VALUES ($placeholders)";
                     try {
                         $pdo->prepare($sql)->execute(array_values($filteredRow));
                         $imported++;
                     } catch (Exception $e) { 
                         $skipped++;
+                        error_log("Import error in $table: " . $e->getMessage());
                     }
                 }
                 
