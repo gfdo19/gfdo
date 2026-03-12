@@ -543,13 +543,22 @@ const Settings = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button onClick={handleMigrateToMysql} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
               <Upload className="h-3.5 w-3.5 mr-1" /> Sheets → সার্ভার
             </Button>
-            <Button onClick={handleMigrateToSheets} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
-              <Download className="h-3.5 w-3.5 mr-1" /> সার্ভার → ব্যাকআপ
+            <Button onClick={handleSyncToSheets} variant="outline" size="sm" className="h-9 text-[10px] border-success/50 text-success hover:bg-success/10" disabled={migrating}>
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> সার্ভার → Sheets
             </Button>
+            <Button onClick={handleMigrateToSheets} variant="outline" size="sm" className="h-9 text-[10px]" disabled={migrating}>
+              <Download className="h-3.5 w-3.5 mr-1" /> ব্যাকআপ
+            </Button>
+          </div>
+
+          <div className="rounded-lg bg-accent/5 border border-accent/20 p-2.5">
+            <p className="text-[10px] text-accent flex items-center gap-1">
+              <Info className="h-3 w-3" /> <strong>"সার্ভার → Sheets"</strong> বাটনে ক্লিক করলে সার্ভারের সব ডাটা গুগল শিটে সিঙ্ক হবে (ব্যাকএন্ডে PHP দিয়ে)।
+            </p>
           </div>
         </div>
 
