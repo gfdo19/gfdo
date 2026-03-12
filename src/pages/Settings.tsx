@@ -4,7 +4,7 @@ import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Ch
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall } from "@/lib/googleSheets";
+import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall, isDualSyncEnabled, setDualSync } from "@/lib/googleSheets";
 import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, getFileStorage, setFileStorage, type BackendType, type FileStorageType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ const Settings = () => {
   const [migrating, setMigrating] = useState(false);
   const [migrationProgress, setMigrationProgress] = useState("");
   const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
+  const [dualSyncOn, setDualSyncOn] = useState(isDualSyncEnabled());
 
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
@@ -619,9 +620,43 @@ const Settings = () => {
             <AutoSyncToggle />
           )}
 
+          {/* ===== Dual Sync Toggle ===== */}
+          <div className="rounded-lg border border-border/50 p-3 bg-muted/20 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ArrowRightLeft className="h-4 w-4 text-primary" />
+                <div>
+                  <p className="text-xs font-semibold text-foreground">দ্বিমুখী সিঙ্ক (Dual Sync)</p>
+                  <p className="text-[10px] text-muted-foreground">ডাটা উভয় ব্যাকএন্ডে অটো-আপডেট</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  const bothConfigured = getScriptUrl() && isMysqlConfigured();
+                  if (!bothConfigured) {
+                    toast.error("দ্বিমুখী সিঙ্কের জন্য Google Sheets ও সার্ভার দুটোই কনফিগার থাকতে হবে");
+                    return;
+                  }
+                  const newVal = !dualSyncOn;
+                  setDualSync(newVal);
+                  setDualSyncOn(newVal);
+                  toast.success(newVal ? "✅ দ্বিমুখী সিঙ্ক চালু হয়েছে" : "দ্বিমুখী সিঙ্ক বন্ধ হয়েছে");
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${dualSyncOn ? "bg-primary" : "bg-muted-foreground/30"}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${dualSyncOn ? "translate-x-6" : "translate-x-1"}`} />
+              </button>
+            </div>
+            {dualSyncOn && (
+              <p className="text-[10px] text-green-600 dark:text-green-400 font-medium">
+                ✅ পেমেন্ট, সদস্য ও অন্যান্য ডাটা পরিবর্তন হলে উভয় ব্যাকএন্ডে স্বয়ংক্রিয়ভাবে আপডেট হবে
+              </p>
+            )}
+          </div>
+
           <div className="rounded-lg bg-accent/5 border border-accent/20 p-2.5">
             <p className="text-[10px] text-accent flex items-center gap-1">
-              <Info className="h-3 w-3" /> <strong>"সার্ভার → Sheets"</strong> বাটনে ক্লিক করলে সার্ভারের সব ডাটা গুগল শিটে সিঙ্ক হবে। <strong>অটো-সিঙ্ক</strong> চালু করলে প্রতিটি ডাটা পরিবর্তনে স্বয়ংক্রিয়ভাবে হবে।
+              <Info className="h-3 w-3" /> <strong>"দ্বিমুখী সিঙ্ক"</strong> চালু করলে যেকোনো ব্যাকএন্ডে ডাটা লেখার সাথে সাথে অন্য ব্যাকএন্ডেও অটো-মিরর হবে।
             </p>
           </div>
         </div>
