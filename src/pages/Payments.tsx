@@ -1171,22 +1171,78 @@ const Payments = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) setDeleteConfirm(null); }}>
+      {/* Delete Confirmation with Options */}
+      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) { setDeleteConfirm(null); setDeleteWithReversal(true); } }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>পেমেন্ট রেকর্ড মুছবেন?</AlertDialogTitle>
-            <AlertDialogDescription>
-              এই রেকর্ডটি মুছে ফেলা হবে। তবে সংশ্লিষ্ট মাসিক/বাৎসরিক/বিশেষ চাঁদার রেকর্ড আলাদাভাবে আপডেট করতে হবে।
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              পেমেন্ট রেকর্ড মুছবেন?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {(() => {
+                  const rec = paymentRecords.find(r => r.id === deleteConfirm);
+                  if (!rec) return null;
+                  const specials = typeof rec.specialAmounts === "string"
+                    ? (() => { try { return JSON.parse(rec.specialAmounts); } catch { return {}; } })()
+                    : (rec.specialAmounts || {});
+                  return (
+                    <div className="rounded-lg border border-border/50 bg-muted/30 p-3 text-xs space-y-1">
+                      <p className="font-semibold text-foreground">{rec.memberName} — রিসিপ্ট #{rec.receiptNumber || "N/A"}</p>
+                      {rec.monthlyAmount > 0 && <p>মাসিক চাঁদা: ৳{rec.monthlyAmount} ({rec.monthFrom} — {rec.monthTo || rec.monthFrom})</p>}
+                      {rec.annualAmount > 0 && <p>বাৎসরিক চাঁদা: ৳{rec.annualAmount}</p>}
+                      {Object.entries(specials).map(([title, amt]) => Number(amt) > 0 && (
+                        <p key={title}>{title}: ৳{Number(amt)}</p>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                <div className="space-y-2">
+                  <label className="flex items-start gap-3 rounded-lg border-2 border-destructive/30 bg-destructive/5 p-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="deleteMode"
+                      checked={deleteWithReversal}
+                      onChange={() => setDeleteWithReversal(true)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-destructive">চাঁদাসহ মুছুন (প্রস্তাবিত)</p>
+                      <p className="text-xs text-muted-foreground">রেকর্ডটি মুছবে এবং সংশ্লিষ্ট মাসিক/বাৎসরিক/বিশেষ চাঁদার জমা রিভার্স করবে।</p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-lg border border-border/50 bg-muted/10 p-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="deleteMode"
+                      checked={!deleteWithReversal}
+                      onChange={() => setDeleteWithReversal(false)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">শুধু রেকর্ড মুছুন</p>
+                      <p className="text-xs text-muted-foreground">শুধু পেমেন্ট রেকর্ডটি মুছবে। সদস্যের চাঁদার হিসাব অপরিবর্তিত থাকবে।</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>বাতিল</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteConfirm && handleDeleteRecord(deleteConfirm)}
+              disabled={isDeleting}
+              onClick={() => deleteConfirm && handleDeleteRecord(deleteConfirm, deleteWithReversal)}
             >
-              মুছে ফেলুন
+              {isDeleting ? (
+                <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> মুছছে...</>
+              ) : (
+                deleteWithReversal ? "চাঁদাসহ মুছুন" : "শুধু রেকর্ড মুছুন"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
