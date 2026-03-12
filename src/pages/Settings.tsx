@@ -168,8 +168,22 @@ const Settings = () => {
         const t = tables[i];
         setMigrationProgress(`${i + 1}/${tables.length}: ${t.name}...`);
         try {
-          // সরাসরি sheetsCall ব্যবহার করে Google Sheets থেকে ডাটা আনা হচ্ছে
-          const data = await sheetsCall<any[]>(t.action, {});
+          let data: any[];
+          if (t.action === "_registry_") {
+            // মাদার শীট থেকে সব রেজিস্ট্রি ডাটা আনো
+            const regUrl = getRegistryUrl();
+            const allRows = await sheetsCall<any[]>("get_all", {}, regUrl);
+            data = (allRows || []).map((r: any) => ({
+              id: r.auto_id || r.id || `reg_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+              code: r.code || r.Code || '',
+              name: r.name || r.Name || '',
+              script_url: r.script_url || r.scriptUrl || '',
+              auto_id: r.auto_id || r.autoId || '',
+            }));
+          } else {
+            // সরাসরি sheetsCall ব্যবহার করে Google Sheets থেকে ডাটা আনা হচ্ছে
+            data = await sheetsCall<any[]>(t.action, {});
+          }
           const rows = t.transform ? t.transform(data) : data;
           if (rows.length > 0) {
             const result = await importToMysql(t.name, rows);
