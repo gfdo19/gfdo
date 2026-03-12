@@ -36,6 +36,8 @@ const Settings = () => {
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "gas" | "domain">("registry");
 
+  const [copiedRegistry, setCopiedRegistry] = useState(false);
+
   const handleCopyCode = async () => {
     try {
       const res = await fetch("/apps-script-code.js?v=" + Date.now());
@@ -46,6 +48,19 @@ const Settings = () => {
       setTimeout(() => setCopied(false), 3000);
     } catch {
       toast.error("কপি করতে সমস্যা হয়েছে। ম্যানুয়ালি কপি করুন।");
+    }
+  };
+
+  const handleCopyRegistryCode = async () => {
+    try {
+      const res = await fetch("/registry-script.js?v=" + Date.now());
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      setCopiedRegistry(true);
+      toast.success("রেজিস্ট্রি কোড কপি হয়েছে! Apps Script এ পেস্ট করুন।");
+      setTimeout(() => setCopiedRegistry(false), 3000);
+    } catch {
+      toast.error("কপি করতে সমস্যা হয়েছে।");
     }
   };
 
@@ -456,6 +471,17 @@ const Settings = () => {
                     <Button onClick={handleSave} size="sm" className="w-full h-9 text-xs">
                       <Save className="h-3.5 w-3.5 mr-1" /> Registry URL সেভ করুন
                     </Button>
+
+                    {/* Registry Script কোড কপি */}
+                    <div className="rounded-lg border border-border/50 p-3 bg-muted/20 space-y-2">
+                      <Label className="text-xs font-semibold flex items-center gap-1.5">
+                        <FileCode className="h-3.5 w-3.5 text-primary" /> রেজিস্ট্রি স্ক্রিপ্ট কোড
+                      </Label>
+                      <p className="text-[10px] text-muted-foreground">মাদার শীটের Apps Script-এ এই কোড পেস্ট করুন</p>
+                      <Button onClick={handleCopyRegistryCode} variant="outline" size="sm" className="w-full h-9 text-xs">
+                        {copiedRegistry ? <><Check className="h-3.5 w-3.5 mr-1.5" /> কপি হয়েছে!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> রেজিস্ট্রি কোড কপি করুন</>}
+                      </Button>
+                    </div>
 
                     {/* Change Owner Password */}
                     <div className="rounded-lg border border-border/50 p-3 bg-muted/20 space-y-2">
