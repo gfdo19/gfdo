@@ -113,17 +113,15 @@ export async function sheetsCall<T>(action: string, params: Record<string, unkno
 // Registry actions that should go to MySQL when mysql backend is active
 const REGISTRY_ACTIONS = ["register", "check_code", "generate_code", "lookup", "getAllRegistry"];
 
-// Generic fetch helper — auto-routes based on backend type with auto-fallback
+// Generic fetch helper — auto-routes based on backend type with auto-fallback + dual-write
 async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
   // customUrl means it's a registry call
-  // If MySQL backend is active AND it's a registry action, route to MySQL instead
   if (customUrl && REGISTRY_ACTIONS.includes(action)) {
     const backend = getBackendType();
     if (backend === "mysql") {
       try {
         return await mysqlCall<T>(action, params);
       } catch (e) {
-        // Fallback to Google Sheets registry
         console.warn("[Registry] MySQL ব্যর্থ, Sheets ফলব্যাক:", e);
         return sheetsCall<T>(action, params, customUrl);
       }
@@ -135,39 +133,62 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
   }
 
   const backend = getBackendType();
+  const dualSync = isDualSyncEnabled();
+  const isWriteAction = WRITE_ACTIONS.includes(action);
   
   // MySQL primary → Google Sheets fallback
   if (backend === "mysql") {
     try {
-      return await mysqlCall<T>(action, params);
+      const result = await mysqlCall<T>(action, params);
+      
+      // Dual-write: mirror write to Google Sheets in background
+      if (dualSync && isWriteAction) {
+        const sheetsUrl = getScriptUrl();
+        if (sheetsUrl) {
+          sheetsCall(action, params).catch((err) => {
+            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${action}):`, err);
+          });
+        }
+      }
+      
+      return result;
     } catch (mysqlError) {
       console.warn(`[AutoFallback] MySQL ব্যর্থ (${action}):`, mysqlError);
       
-      // Google Sheets URL কনফিগার থাকলে ফলব্যাক করো
       const sheetsUrl = getScriptUrl();
       if (sheetsUrl) {
         console.info(`[AutoFallback] Google Sheets এ ফলব্যাক হচ্ছে...`);
         try {
           const result = await sheetsCall<T>(action, params);
-          // শুধু প্রথমবার ফলব্যাক টোস্ট দেখাও (স্প্যাম এড়াতে)
           if (!sessionStorage.getItem("fallback_notified")) {
             sessionStorage.setItem("fallback_notified", "true");
             console.info("[AutoFallback] ✅ Google Sheets ফলব্যাক সফল");
           }
           return result;
         } catch (sheetsError) {
-          // দুটোই ফেইল
           throw sheetsError;
         }
       }
-      // Google Sheets URL নেই, MySQL এরর থ্রো করো
       throw mysqlError;
     }
   }
   
   // Google Sheets primary
   try {
-    return await sheetsCall<T>(action, params);
+    const result = await sheetsCall<T>(action, params);
+    
+    // Dual-write: mirror write to MySQL in background
+    if (dualSync && isWriteAction) {
+      const mysqlEndpoint = getMysqlApiEndpoint();
+      const mysqlToken = getMysqlApiToken();
+      if (mysqlEndpoint && mysqlToken) {
+        mysqlCall(action, params).catch((err) => {
+          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${action}):`, err);
+        });
+      }
+    }
+    
+    return result;
   } catch (error) {
     if (error instanceof Error) throw error;
     throw new Error("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
