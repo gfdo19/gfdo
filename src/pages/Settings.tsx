@@ -641,6 +641,9 @@ const Settings = () => {
                   setDualSync(newVal);
                   setDualSyncOn(newVal);
                   toast.success(newVal ? "✅ দ্বিমুখী সিঙ্ক চালু হয়েছে" : "দ্বিমুখী সিঙ্ক বন্ধ হয়েছে");
+                  // রেজিস্ট্রিতে সেভ
+                  const sc = localStorage.getItem("samiti_code");
+                  if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
                 }}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${dualSyncOn ? "bg-primary" : "bg-muted-foreground/30"}`}
               >
