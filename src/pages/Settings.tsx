@@ -678,7 +678,7 @@ const Settings = () => {
 
           <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); }}
+              onClick={() => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); const sc = localStorage.getItem("samiti_code"); if (sc) saveMysqlConfigToRegistry(sc).catch(() => {}); }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "google_drive" ? "border-primary bg-primary/5" : "border-border/50 bg-muted/20"}`}
             >
               <Link className={`h-6 w-6 mx-auto mb-1.5 ${fileStorage === "google_drive" ? "text-primary" : "text-muted-foreground"}`} />
