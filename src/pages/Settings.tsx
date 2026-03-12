@@ -484,6 +484,54 @@ const Settings = () => {
           </div>
         </div>
 
+        {/* ===== GAS Integration Guide (সব সমিতির জন্য) ===== */}
+        <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <FileCode className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Google Apps Script সেটআপ</h2>
+              <p className="text-xs text-muted-foreground">প্রতিটি সমিতির ডাটাবেস তৈরি করুন</p>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-2.5">
+            <p className="text-[10px] text-blue-700 dark:text-blue-300">
+              💡 <strong>কখন লাগবে?</strong> প্রতিটি নতুন সমিতির জন্য আলাদা Google Apps Script ডিপ্লয় করতে হবে। এটাই তাদের ডাটাবেস হিসেবে কাজ করে।
+            </p>
+          </div>
+
+          {/* Step 1: কোড কপি */}
+          <div className="rounded-lg border border-border/50 p-3 bg-muted/20 space-y-2">
+            <p className="text-[11px] font-bold text-foreground">ধাপ ১: Apps Script কোড কপি করুন</p>
+            <Button onClick={handleCopyCode} variant="outline" size="sm" className="w-full h-9 text-xs">
+              {copied ? <><Check className="h-3.5 w-3.5 mr-1.5" /> কপি হয়েছে!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Apps Script কোড কপি করুন</>}
+            </Button>
+          </div>
+
+          {/* Step 2-8 */}
+          <ol className="text-[11px] text-muted-foreground space-y-2.5 list-none">
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><a href="https://script.google.com" target="_blank" rel="noopener" className="text-primary underline font-semibold">script.google.com</a> যান → <strong>"New Project"</strong> ক্লিক করুন</span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span>বাম পাশে <code className="bg-muted px-1 rounded text-foreground">Code.gs</code> ফাইলে ক্লিক করুন → সব কোড <strong>মুছে</strong> কপি করা কোড <strong>পেস্ট</strong> করুন</span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span>উপরে <strong>Deploy → New Deployment</strong> ক্লিক করুন</span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span>টাইপ: <strong>Web app</strong> → Execute as: <strong>Me</strong> → Who has access: <strong>Anyone</strong> → Deploy ক্লিক করুন</span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>Google পারমিশন চাইবে → <strong>"Review Permissions"</strong> → আপনার অ্যাকাউন্ট সিলেক্ট → <strong>"Advanced"</strong> → <strong>"Go to (project name)"</strong> → <strong>"Allow"</strong></span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span><span>যে <strong>Web App URL</strong> পাবেন (https://script.google.com/macros/s/...) সেটা কপি করুন</span></li>
+            <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৮</span><span>এই সেটিংস পেজে উপরে <strong>"Google Sheets সংযোগ"</strong> তে পেস্ট করে <strong>সেভ</strong> করুন</span></li>
+          </ol>
+
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 space-y-1.5">
+            <p className="text-[10px] text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
+              <AlertTriangle className="h-3.5 w-3.5" /> গুরুত্বপূর্ণ সতর্কতা
+            </p>
+            <ul className="text-[10px] text-amber-700 dark:text-amber-300 space-y-1 list-disc list-inside">
+              <li>কোড পরিবর্তন করলে সবসময় <strong>"New Deployment"</strong> তৈরি করুন</li>
+              <li>"Manage Deployments" ব্যবহার করলে নতুন পারমিশন কাজ করবে না</li>
+            </ul>
+          </div>
+        </div>
+
         {/* ===== Server (MySQL) Connection ===== */}
         <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
           <div className="flex items-center gap-3">
