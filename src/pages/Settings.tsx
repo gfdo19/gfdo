@@ -153,6 +153,16 @@ const Settings = () => {
         { name: "special_due_definitions", action: "getSpecialDueDefinitions" },
       ];
 
+      // মাদার শীট (রেজিস্ট্রি) মাইগ্রেশন
+      const registryUrl = getRegistryUrl();
+      if (registryUrl) {
+        tables.push({
+          name: "samiti_registry",
+          action: "_registry_",
+          transform: undefined,
+        } as any);
+      }
+
       let total = 0;
       for (let i = 0; i < tables.length; i++) {
         const t = tables[i];
