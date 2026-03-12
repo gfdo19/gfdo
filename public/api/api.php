@@ -165,6 +165,7 @@ try {
                 $m['agreementPaper'] ?? '', $m['addFee'] ?? 0, $m['addFeeReceipt'] ?? ''
             ]);
             $m['id'] = $id;
+            queueAutoSync('members');
             jsonResponse(['result' => $m]);
             break;
 
