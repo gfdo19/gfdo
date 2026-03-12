@@ -16,6 +16,10 @@ function normalizeMysqlUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
+function normalizeSamitiCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
 export function resolveMysqlApiEndpoint(baseUrl: string): string {
   const normalized = normalizeMysqlUrl(baseUrl);
   if (!normalized) return "";
@@ -141,30 +145,46 @@ export async function getAutoSync(): Promise<{ enabled: boolean; sheetsUrl: stri
 /** সমিতি কোড দিয়ে রেজিস্ট্রি থেকে MySQL কনফিগ লোড করে localStorage-এ সেট করে */
 export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<boolean> {
   try {
-    const { data, error } = await supabase
+    const code = normalizeSamitiCode(samitiCode);
+
+    let { data, error } = await supabase
       .from("samiti_registry")
       .select("backend_type, mysql_api_url, mysql_api_token")
-      .eq("code", samitiCode.toUpperCase())
+      .eq("code", code)
       .maybeSingle();
+
+    // Fallback: পুরনো/মিশ্র কেস কোডের জন্য case-insensitive ম্যাচ
+    if (!data && !error) {
+      const fallback = await supabase
+        .from("samiti_registry")
+        .select("backend_type, mysql_api_url, mysql_api_token")
+        .ilike("code", code)
+        .maybeSingle();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error || !data) return false;
 
-    // Type assertion for new columns not yet in generated types
+    // Type assertion for columns in runtime row
     const row = data as Record<string, unknown>;
-    const bt = row.backend_type as string;
-    const url = row.mysql_api_url as string;
-    const token = row.mysql_api_token as string;
+    const bt = String(row.backend_type || "");
+    const url = String(row.mysql_api_url || "");
+    const token = String(row.mysql_api_token || "");
 
-    if (bt && bt !== "google_sheets") {
+    if (url) setMysqlApiUrl(url);
+    if (token) setMysqlApiToken(token);
+
+    const hasMysqlConfig = !!(url && token);
+
+    if (bt === "mysql" || bt === "google_sheets") {
       setBackendType(bt as BackendType);
+    } else if (hasMysqlConfig) {
+      // ব্যাকওয়ার্ড-কম্প্যাটিবিলিটি: পুরনো রো-তে backend_type না থাকলে MySQL সক্রিয় করো
+      setBackendType("mysql");
     }
-    if (url) {
-      setMysqlApiUrl(url);
-    }
-    if (token) {
-      setMysqlApiToken(token);
-    }
-    return !!(url && token);
+
+    return hasMysqlConfig;
   } catch {
     return false;
   }
@@ -173,20 +193,37 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
 /** বর্তমান MySQL কনফিগ সেন্ট্রাল রেজিস্ট্রিতে সেভ করে */
 export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boolean> {
   try {
+    const code = normalizeSamitiCode(samitiCode);
     const bt = getBackendType();
     const url = getMysqlApiUrl();
     const token = getMysqlApiToken();
 
-    const { error } = await supabase
-      .from("samiti_registry")
-      .update({
-        backend_type: bt,
-        mysql_api_url: url,
-        mysql_api_token: token,
-      } as Record<string, unknown>)
-      .eq("code", samitiCode.toUpperCase());
+    const payload = {
+      backend_type: bt,
+      mysql_api_url: url,
+      mysql_api_token: token,
+    } as Record<string, unknown>;
 
-    return !error;
+    let { data, error } = await supabase
+      .from("samiti_registry")
+      .update(payload)
+      .eq("code", code)
+      .select("id")
+      .maybeSingle();
+
+    // Fallback: case-insensitive update
+    if (!data && !error) {
+      const fallback = await supabase
+        .from("samiti_registry")
+        .update(payload)
+        .ilike("code", code)
+        .select("id")
+        .maybeSingle();
+      data = fallback.data;
+      error = fallback.error;
+    }
+
+    return !error && !!data;
   } catch {
     return false;
   }

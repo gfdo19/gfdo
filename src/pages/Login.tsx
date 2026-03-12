@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2, CheckCircle2, XCircle, Wifi } from "lucide-react";
 import { login, isConfigured, setScriptUrl, getScriptUrl, lookupSamiti, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
-import { loadMysqlConfigFromRegistry } from "@/lib/backendService";
+import { loadMysqlConfigFromRegistry, isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
 import { useToast } from "@/hooks/use-toast";
 
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
@@ -156,7 +156,12 @@ const Login = () => {
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
       // Auto-load MySQL config from central registry (if configured)
-      await loadMysqlConfigFromRegistry(samitiCode).catch(() => {});
+      const loadedFromRegistry = await loadMysqlConfigFromRegistry(samitiCode).catch(() => false);
+
+      // পুরনো ডিভাইসে লোকাল কনফিগ থাকলে একবারে সেন্ট্রালে ব্যাকফিল করে দাও
+      if (!loadedFromRegistry && isMysqlConfigured()) {
+        await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
+      }
 
       const result = await login(username, password);
       if (result.success && result.member) {
