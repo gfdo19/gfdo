@@ -755,6 +755,25 @@ const Settings = () => {
                 {/* Tab: Hosting Guide (Hostinger MySQL) */}
                 {secretTab === "hosting" && (
                   <div className="space-y-3 animate-fade-in">
+                    {/* MySQL API কনফিগ */}
+                    <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <Server className="h-4 w-4 text-primary" /> MySQL API কনফিগারেশন
+                      </h4>
+                      <div className="space-y-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold">API Base URL</Label>
+                          <Input placeholder="https://yourdomain.com/api" value={mysqlUrl} onChange={(e) => setMysqlUrl(e.target.value)} className="h-10 text-xs" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold">API Secret Token</Label>
+                          <Input type="password" placeholder="config.php তে দেওয়া টোকেন" value={mysqlToken} onChange={(e) => setMysqlToken(e.target.value)} className="h-10 text-xs" />
+                        </div>
+                        <Button onClick={handleSaveMysql} size="sm" className="w-full h-9 text-xs">
+                          <Save className="h-3 w-3 mr-1" /> API কনফিগ সেভ করুন
+                        </Button>
+                      </div>
+                    </div>
                     {/* STEP 1: PHP ফাইল ডাউনলোড */}
                     <div className="rounded-lg bg-muted/30 p-4 border border-border/50 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
