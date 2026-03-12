@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall } from "@/lib/googleSheets";
-import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, type BackendType } from "@/lib/backendService";
+import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, type BackendType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
 import AutoSyncToggle from "@/components/AutoSyncToggle";

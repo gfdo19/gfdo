@@ -155,6 +155,9 @@ const Login = () => {
       setScriptUrl(scriptUrl);
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
+      // Auto-load MySQL config from central registry (if configured)
+      await loadMysqlConfigFromRegistry(samitiCode).catch(() => {});
+
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
