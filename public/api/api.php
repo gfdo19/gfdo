@@ -559,6 +559,36 @@ try {
             jsonResponse(['result' => ['valid' => false, 'reason' => 'লাইসেন্স পাওয়া যায়নি']]);
             break;
 
+        // ===== FINANCE SUMMARY =====
+        case 'getFinanceSummary':
+            $monthlyCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM monthly_dues WHERE status = 'paid'")->fetchColumn();
+            $annualCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM annual_dues")->fetchColumn();
+            $specialCollected = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM special_dues")->fetchColumn();
+            $totalExpense = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM expenses")->fetchColumn();
+            $bankBalance = $pdo->query("SELECT COALESCE(SUM(CASE WHEN type='deposit' AND status='approved' THEN amount WHEN type='withdrawal' THEN -amount ELSE 0 END),0) FROM bank_transactions")->fetchColumn();
+            $totalInvestment = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM investments")->fetchColumn();
+            $totalReturn = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM investment_payments WHERE type = 'return'")->fetchColumn();
+            $totalWithdrawals = $pdo->query("SELECT COALESCE(SUM(amount),0) FROM withdrawals")->fetchColumn();
+            $totalAddFee = $pdo->query("SELECT COALESCE(SUM(addFee),0) FROM members")->fetchColumn();
+            $profitAmount = $pdo->query("SELECT COALESCE(SUM(profitAmount),0) FROM investments WHERE status = 'completed'")->fetchColumn();
+
+            $totalIncome = (float)$monthlyCollected + (float)$annualCollected + (float)$specialCollected + (float)$profitAmount + (float)$totalAddFee;
+            $totalBalance = $totalIncome - (float)$totalExpense - (float)$totalWithdrawals;
+            $cashInHand = $totalBalance - (float)$bankBalance;
+
+            jsonResponse(['result' => [
+                'totalBalance' => $totalBalance,
+                'cashInHand' => $cashInHand,
+                'bankBalance' => (float)$bankBalance,
+                'totalIncome' => $totalIncome,
+                'totalExpense' => (float)$totalExpense,
+                'totalInvestment' => (float)$totalInvestment,
+                'totalReturn' => (float)$totalReturn,
+                'totalWithdrawals' => (float)$totalWithdrawals,
+                'recentTransactions' => [],
+            ]]);
+            break;
+
         // ===== DASHBOARD SUMMARY =====
         case 'getDashboardSummary':
             $totalMembers = $pdo->query("SELECT COUNT(*) FROM members WHERE role != 'administrator'")->fetchColumn();

@@ -53,8 +53,8 @@ async function mysqlCall<T>(action: string, params: Record<string, unknown> = {}
   return data.result as T;
 }
 
-// Google Sheets API call helper
-async function sheetsCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
+// Google Sheets API call helper (exported for migration use)
+export async function sheetsCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
   const url = customUrl || getScriptUrl();
   if (!url) {
     throw new Error("Google Apps Script URL সেট করা হয়নি।");
