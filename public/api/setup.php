@@ -328,18 +328,6 @@ $tables = [
         INDEX `idx_license_key` (`license_key`),
         INDEX `idx_samiti_code` (`samiti_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-        `id` VARCHAR(50) PRIMARY KEY,
-        `license_key` VARCHAR(100) UNIQUE NOT NULL,
-        `samiti_code` VARCHAR(50) NOT NULL,
-        `samiti_name` VARCHAR(200) DEFAULT '',
-        `type` ENUM('30days','1year','lifetime') DEFAULT '30days',
-        `status` ENUM('active','expired','revoked') DEFAULT 'active',
-        `activated_at` VARCHAR(30) DEFAULT '',
-        `expires_at` VARCHAR(30) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX `idx_license_key` (`license_key`),
-        INDEX `idx_samiti_code` (`samiti_code`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
 ];
 
 $results = [];
