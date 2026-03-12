@@ -12,6 +12,93 @@ validateRequest();
 $input = getInput();
 $action = $input['action'] ?? '';
 
+// ===== অটো-সিঙ্ক হেল্পার =====
+function triggerAutoSync($pdo, $changedTable = '') {
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS sync_config (config_key VARCHAR(100) PRIMARY KEY, config_value TEXT)");
+        $stmt = $pdo->query("SELECT config_key, config_value FROM sync_config WHERE config_key IN ('auto_sync_enabled', 'auto_sync_sheets_url')");
+        $rows = $stmt->fetchAll();
+        $config = [];
+        foreach ($rows as $r) $config[$r['config_key']] = $r['config_value'];
+        if (($config['auto_sync_enabled'] ?? '0') !== '1') return;
+        $sheetsUrl = $config['auto_sync_sheets_url'] ?? '';
+        if (!$sheetsUrl) return;
+
+        $syncData = [];
+        switch ($changedTable) {
+            case 'members':
+                $r = $pdo->query("SELECT * FROM members")->fetchAll();
+                $syncData = ['action' => 'syncMembers', 'members' => array_map('formatMember', $r)];
+                break;
+            case 'groups_table':
+                $r = $pdo->query("SELECT * FROM groups_table")->fetchAll();
+                foreach ($r as &$g) { if (is_string($g['monthlyRates'])) $g['monthlyRates'] = json_decode($g['monthlyRates'], true) ?: []; }
+                $syncData = ['action' => 'syncGroups', 'groups' => $r];
+                break;
+            case 'monthly_dues':
+                $r = $pdo->query("SELECT * FROM monthly_dues")->fetchAll();
+                $syncData = ['action' => 'syncMonthlyDues', 'dues' => $r];
+                break;
+            case 'annual_dues':
+                $r = $pdo->query("SELECT * FROM annual_dues")->fetchAll();
+                foreach ($r as &$d) { $ps = $pdo->prepare("SELECT * FROM annual_due_payments WHERE dueId = ?"); $ps->execute([$d['id']]); $d['payments'] = $ps->fetchAll(); }
+                $syncData = ['action' => 'syncAnnualDues', 'dues' => $r];
+                break;
+            case 'special_dues':
+                $r = $pdo->query("SELECT * FROM special_dues")->fetchAll();
+                foreach ($r as &$d) { $ps = $pdo->prepare("SELECT * FROM special_due_payments WHERE dueId = ?"); $ps->execute([$d['id']]); $d['payments'] = $ps->fetchAll(); }
+                $syncData = ['action' => 'syncSpecialDues', 'dues' => $r];
+                break;
+            case 'expenses':
+                $r = $pdo->query("SELECT * FROM expenses")->fetchAll();
+                $syncData = ['action' => 'syncExpenses', 'expenses' => $r];
+                break;
+            case 'investments':
+                $r = $pdo->query("SELECT * FROM investments")->fetchAll();
+                foreach ($r as &$inv) { $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?"); $ps->execute([$inv['id']]); $inv['payments'] = $ps->fetchAll(); }
+                $syncData = ['action' => 'syncInvestments', 'investments' => $r];
+                break;
+            case 'payment_records':
+                $r = $pdo->query("SELECT * FROM payment_records")->fetchAll();
+                $syncData = ['action' => 'syncPaymentRecords', 'records' => $r];
+                break;
+            case 'notifications':
+                $r = $pdo->query("SELECT * FROM notifications")->fetchAll();
+                $syncData = ['action' => 'syncNotifications', 'notifications' => $r];
+                break;
+            case 'withdrawals':
+                $r = $pdo->query("SELECT * FROM withdrawals")->fetchAll();
+                $syncData = ['action' => 'syncWithdrawals', 'withdrawals' => $r];
+                break;
+            case 'special_due_definitions':
+                $r = $pdo->query("SELECT * FROM special_due_definitions")->fetchAll();
+                $syncData = ['action' => 'syncSpecialDueDefinitions', 'definitions' => $r];
+                break;
+            case 'bank_transactions':
+                $r = $pdo->query("SELECT * FROM bank_transactions")->fetchAll();
+                $syncData = ['action' => 'syncBankTransactions', 'transactions' => $r];
+                break;
+            default: return;
+        }
+        if (empty($syncData)) return;
+
+        $ch = curl_init($sheetsUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($syncData),
+            CURLOPT_HTTPHEADER => ['Content-Type: text/plain'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        curl_exec($ch);
+        curl_close($ch);
+    } catch (Exception $e) {
+        error_log("Auto-sync error: " . $e->getMessage());
+    }
+}
+
 try {
     $pdo = getDB();
 
