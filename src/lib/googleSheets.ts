@@ -1,6 +1,34 @@
 import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group, Notification } from "./types";
 import { getBackendType, getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
 
+// ===== Dual-Write (Bidirectional Sync) =====
+const DUAL_SYNC_KEY = "samiti_dual_sync";
+
+export function isDualSyncEnabled(): boolean {
+  return localStorage.getItem(DUAL_SYNC_KEY) === "true";
+}
+
+export function setDualSync(enabled: boolean) {
+  localStorage.setItem(DUAL_SYNC_KEY, enabled ? "true" : "false");
+}
+
+// Write actions that should be mirrored to the other backend
+const WRITE_ACTIONS = [
+  "addMember", "updateMember",
+  "addMonthlyDue", "updateMonthlyDue",
+  "addAnnualDue", "updateAnnualDue", "addAnnualDuePayment",
+  "addSpecialDue", "updateSpecialDue", "addSpecialDuePayment",
+  "addSpecialDueDefinition", "deleteSpecialDueDefinition",
+  "addExpense",
+  "addInvestment", "updateInvestment", "addInvestmentPayment",
+  "addGroup", "updateGroup",
+  "sendNotification",
+  "addPaymentRecord",
+  "addBankTransaction", "updateBankTransaction",
+  "addWithdrawal",
+  "addPaymentRequest", "updatePaymentRequest",
+];
+
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 // Environment variable fallback for production (Vercel)
 const ENV_SCRIPT_URL = import.meta.env.VITE_SCRIPT_URL || "";
