@@ -166,14 +166,18 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
 
 // Save license to Supabase registry for the samiti
 async function saveLicenseToRegistry(license: License): Promise<void> {
+  const payload = {
+    license_key: license.licenseKey,
+    license_type: license.type,
+    license_expires_at: license.expiresAt,
+  } as Record<string, unknown>;
+
   await supabase
     .from("samiti_registry")
-    .update({
-      license_key: license.licenseKey,
-      license_type: license.type,
-      license_expires_at: license.expiresAt,
-    } as Record<string, unknown>)
-    .ilike("code", license.samitiCode);
+    .update(payload)
+    .ilike("code", license.samitiCode)
+    .select("id")
+    .maybeSingle();
 }
 
 // Load license from Supabase registry on login
