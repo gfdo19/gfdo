@@ -644,18 +644,42 @@ try {
             $table = $input['table'] ?? '';
             $rows = $input['rows'] ?? [];
             $imported = 0;
+            $skipped = 0;
             if ($table && $rows) {
+                // FK চেক বন্ধ করো যাতে যেকোনো অর্ডারে ইমপোর্ট করা যায়
+                $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
+                
+                // টেবিলের আসল কলামগুলো জেনে নাও
+                $colStmt = $pdo->query("SHOW COLUMNS FROM `$table`");
+                $validColumns = [];
+                while ($col = $colStmt->fetch()) {
+                    $validColumns[] = $col['Field'];
+                }
+                
                 foreach ($rows as $row) {
-                    $cols = array_keys($row);
+                    // শুধু ভ্যালিড কলামগুলো রাখো, বাকি বাদ দাও
+                    $filteredRow = [];
+                    foreach ($row as $key => $val) {
+                        if (in_array($key, $validColumns)) {
+                            $filteredRow[$key] = $val;
+                        }
+                    }
+                    if (empty($filteredRow)) { $skipped++; continue; }
+                    
+                    $cols = array_keys($filteredRow);
                     $placeholders = str_repeat('?,', count($cols) - 1) . '?';
                     $sql = "INSERT IGNORE INTO `$table` (`" . implode('`,`', $cols) . "`) VALUES ($placeholders)";
                     try {
-                        $pdo->prepare($sql)->execute(array_values($row));
+                        $pdo->prepare($sql)->execute(array_values($filteredRow));
                         $imported++;
-                    } catch (Exception $e) { /* skip duplicates */ }
+                    } catch (Exception $e) { 
+                        $skipped++;
+                    }
                 }
+                
+                $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
             }
-            jsonResponse(['result' => ['success' => true, 'imported' => $imported]]);
+            jsonResponse(['result' => ['success' => true, 'imported' => $imported, 'skipped' => $skipped]]);
             break;
 
         // ===== REGISTRY (Mother Sheet) =====
