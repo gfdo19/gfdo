@@ -1,5 +1,7 @@
 // License Key Generation & Validation System
 
+import { supabase } from "@/integrations/supabase/client";
+
 export type LicenseType = "30days" | "1year" | "lifetime";
 
 export interface License {
@@ -37,8 +39,8 @@ function getExpiryDate(type: LicenseType): string {
   return now.toISOString().split("T")[0];
 }
 
-// Create a new license
-export function createLicense(samitiCode: string, samitiName: string, type: LicenseType): License {
+// Create a new license (saves to localStorage + Supabase registry)
+export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
   const license: License = {
     id: crypto.randomUUID?.() || Math.random().toString(36).slice(2),
     licenseKey: generateLicenseKey(samitiCode),
@@ -56,6 +58,9 @@ export function createLicense(samitiCode: string, samitiName: string, type: Lice
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
+  // Save to Supabase central registry
+  await saveLicenseToRegistry(license).catch(() => {});
+
   return license;
 }
 
@@ -68,8 +73,59 @@ export function getAllLicenses(): License[] {
   }
 }
 
-// Validate a license key
-export function validateLicenseKey(key: string): { valid: boolean; license?: License; reason?: string } {
+// Validate a license key — checks localStorage first, then Supabase registry
+export async function validateLicenseKey(key: string): Promise<{ valid: boolean; license?: License; reason?: string }> {
+  // 1. Check localStorage
+  const localResult = validateLicenseKeyLocal(key);
+  if (localResult.valid) return localResult;
+
+  // 2. Check Supabase registry
+  try {
+    const { data } = await supabase
+      .from("samiti_registry")
+      .select("code, name, license_key, license_type, license_expires_at")
+      .eq("license_key", key)
+      .maybeSingle();
+
+    if (!data) return { valid: false, reason: "লাইসেন্স পাওয়া যায়নি বা নিষ্ক্রিয়" };
+
+    const row = data as Record<string, unknown>;
+    const licenseType = String(row.license_type || "") as LicenseType;
+    const expiresAt = String(row.license_expires_at || "");
+
+    if (licenseType !== "lifetime" && expiresAt && expiresAt !== "9999-12-31") {
+      if (new Date(expiresAt) < new Date()) {
+        return { valid: false, reason: "লাইসেন্সের মেয়াদ শেষ হয়ে গেছে" };
+      }
+    }
+
+    const license: License = {
+      id: String(row.code),
+      licenseKey: key,
+      samitiCode: String(row.code),
+      samitiName: String(row.name),
+      type: licenseType,
+      status: "active",
+      activatedAt: "",
+      expiresAt,
+      createdAt: "",
+    };
+
+    // Cache locally
+    const licenses = getAllLicenses();
+    if (!licenses.find(l => l.licenseKey === key)) {
+      licenses.push(license);
+      localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
+    }
+
+    return { valid: true, license };
+  } catch {
+    return { valid: false, reason: "লাইসেন্স যাচাই করতে সমস্যা হয়েছে" };
+  }
+}
+
+// Local-only validation (sync, for backward compat)
+function validateLicenseKeyLocal(key: string): { valid: boolean; license?: License; reason?: string } {
   const licenses = getAllLicenses();
   const license = licenses.find((l) => l.licenseKey === key && l.status === "active");
 
@@ -78,7 +134,6 @@ export function validateLicenseKey(key: string): { valid: boolean; license?: Lic
   if (license.type !== "lifetime") {
     const expiry = new Date(license.expiresAt);
     if (expiry < new Date()) {
-      // Auto-expire
       license.status = "expired";
       localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
       return { valid: false, reason: "লাইসেন্সের মেয়াদ শেষ হয়ে গেছে" };
@@ -89,15 +144,80 @@ export function validateLicenseKey(key: string): { valid: boolean; license?: Lic
 }
 
 // Revoke a license
-export function revokeLicense(licenseId: string): boolean {
+export async function revokeLicense(licenseId: string): Promise<boolean> {
   const licenses = getAllLicenses();
   const idx = licenses.findIndex((l) => l.id === licenseId);
   if (idx >= 0) {
-    licenses[idx].status = "revoked";
+    const license = licenses[idx];
+    license.status = "revoked";
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
+
+    // Clear from Supabase registry
+    await supabase
+      .from("samiti_registry")
+      .update({ license_key: "", license_type: "", license_expires_at: "" } as Record<string, unknown>)
+      .ilike("code", license.samitiCode)
+      .catch(() => {});
+
     return true;
   }
   return false;
+}
+
+// Save license to Supabase registry for the samiti
+async function saveLicenseToRegistry(license: License): Promise<void> {
+  await supabase
+    .from("samiti_registry")
+    .update({
+      license_key: license.licenseKey,
+      license_type: license.type,
+      license_expires_at: license.expiresAt,
+    } as Record<string, unknown>)
+    .ilike("code", license.samitiCode);
+}
+
+// Load license from Supabase registry on login
+export async function loadLicenseFromRegistry(samitiCode: string): Promise<string | null> {
+  try {
+    const code = samitiCode.trim().toUpperCase();
+    const { data } = await supabase
+      .from("samiti_registry")
+      .select("license_key, license_type, license_expires_at")
+      .eq("code", code)
+      .maybeSingle();
+
+    if (!data) {
+      // Fallback case-insensitive
+      const fallback = await supabase
+        .from("samiti_registry")
+        .select("license_key, license_type, license_expires_at")
+        .ilike("code", code)
+        .maybeSingle();
+      if (!fallback.data) return null;
+      return processRegistryLicense(fallback.data as Record<string, unknown>);
+    }
+
+    return processRegistryLicense(data as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+function processRegistryLicense(row: Record<string, unknown>): string | null {
+  const key = String(row.license_key || "");
+  const type = String(row.license_type || "");
+  const expiresAt = String(row.license_expires_at || "");
+
+  if (!key) return null;
+
+  // Check expiry
+  if (type !== "lifetime" && expiresAt && expiresAt !== "9999-12-31") {
+    if (new Date(expiresAt) < new Date()) return null;
+  }
+
+  // Save to localStorage
+  setActiveLicense(key);
+  return key;
 }
 
 // Save active license for current samiti
