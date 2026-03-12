@@ -87,10 +87,16 @@ const Settings = () => {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const handleSaveMysql = () => {
+  const handleSaveMysql = async () => {
     setMysqlApiUrl(mysqlUrl.trim());
     setMysqlApiToken(mysqlToken.trim());
     toast.success("MySQL সেটিংস সেভ হয়েছে!");
+    // সেন্ট্রাল রেজিস্ট্রিতে সেভ করো যাতে অন্য ডিভাইসেও কাজ করে
+    const samitiCode = localStorage.getItem("samiti_code");
+    if (samitiCode) {
+      const ok = await saveMysqlConfigToRegistry(samitiCode);
+      if (ok) toast.success("✅ সেন্ট্রাল রেজিস্ট্রিতেও সেভ হয়েছে!");
+    }
   };
 
   const handleTestMysql = async () => {
