@@ -135,3 +135,59 @@ export async function setAutoSync(enabled: boolean, sheetsUrl: string): Promise<
 export async function getAutoSync(): Promise<{ enabled: boolean; sheetsUrl: string }> {
   return mysqlApiCall<{ enabled: boolean; sheetsUrl: string }>("getAutoSync");
 }
+
+// ===== রেজিস্ট্রি সিঙ্ক: MySQL কনফিগ সেন্ট্রাল রেজিস্ট্রিতে সেভ/লোড =====
+
+/** সমিতি কোড দিয়ে রেজিস্ট্রি থেকে MySQL কনফিগ লোড করে localStorage-এ সেট করে */
+export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase
+      .from("samiti_registry")
+      .select("backend_type, mysql_api_url, mysql_api_token")
+      .eq("code", samitiCode.toUpperCase())
+      .maybeSingle();
+
+    if (error || !data) return false;
+
+    // Type assertion for new columns not yet in generated types
+    const row = data as Record<string, unknown>;
+    const bt = row.backend_type as string;
+    const url = row.mysql_api_url as string;
+    const token = row.mysql_api_token as string;
+
+    if (bt && bt !== "google_sheets") {
+      setBackendType(bt as BackendType);
+    }
+    if (url) {
+      setMysqlApiUrl(url);
+    }
+    if (token) {
+      setMysqlApiToken(token);
+    }
+    return !!(url && token);
+  } catch {
+    return false;
+  }
+}
+
+/** বর্তমান MySQL কনফিগ সেন্ট্রাল রেজিস্ট্রিতে সেভ করে */
+export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boolean> {
+  try {
+    const bt = getBackendType();
+    const url = getMysqlApiUrl();
+    const token = getMysqlApiToken();
+
+    const { error } = await supabase
+      .from("samiti_registry")
+      .update({
+        backend_type: bt,
+        mysql_api_url: url,
+        mysql_api_token: token,
+      } as Record<string, unknown>)
+      .eq("code", samitiCode.toUpperCase());
+
+    return !error;
+  } catch {
+    return false;
+  }
+}
