@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, CheckCircle2, XCircle, Wifi } from "lucide-react"
 import { login, isConfigured, setScriptUrl, getScriptUrl, lookupSamiti, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { loadMysqlConfigFromRegistry, isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
+import { loadLicenseFromRegistry } from "@/lib/license";
 import { useToast } from "@/hooks/use-toast";
 
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
@@ -162,6 +163,9 @@ const Login = () => {
       if (!loadedFromRegistry && isMysqlConfigured()) {
         await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
       }
+
+      // Auto-load license from central registry
+      await loadLicenseFromRegistry(samitiCode).catch(() => {});
 
       const result = await login(username, password);
       if (result.success && result.member) {

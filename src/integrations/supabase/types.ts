@@ -20,6 +20,9 @@ export type Database = {
           code: string
           created_at: string
           id: string
+          license_expires_at: string | null
+          license_key: string | null
+          license_type: string | null
           mysql_api_token: string | null
           mysql_api_url: string | null
           name: string
@@ -30,6 +33,9 @@ export type Database = {
           code: string
           created_at?: string
           id?: string
+          license_expires_at?: string | null
+          license_key?: string | null
+          license_type?: string | null
           mysql_api_token?: string | null
           mysql_api_url?: string | null
           name: string
@@ -40,6 +46,9 @@ export type Database = {
           code?: string
           created_at?: string
           id?: string
+          license_expires_at?: string | null
+          license_key?: string | null
+          license_type?: string | null
           mysql_api_token?: string | null
           mysql_api_url?: string | null
           name?: string

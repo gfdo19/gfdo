@@ -68,19 +68,19 @@ const MotherPanel = () => {
     }
   };
 
-  const handleGenerateLicense = () => {
+  const handleGenerateLicense = async () => {
     if (!licSamitiCode.trim() || !licSamitiName.trim()) {
       toast.error("সমিতি কোড এবং নাম দিন");
       return;
     }
-    const license = createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
+    const license = await createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
     setGeneratedKey(license.licenseKey);
     setLicenses(getAllLicenses());
     toast.success("লাইসেন্স তৈরি হয়েছে!");
   };
 
-  const handleRevokeLicense = (id: string) => {
-    revokeLicense(id);
+  const handleRevokeLicense = async (id: string) => {
+    await revokeLicense(id);
     setLicenses(getAllLicenses());
     toast.success("লাইসেন্স বাতিল হয়েছে");
   };

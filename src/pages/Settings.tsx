@@ -121,12 +121,12 @@ const Settings = () => {
     }
   };
 
-  const handleVerifyLicense = () => {
+  const handleVerifyLicense = async () => {
     if (!licenseKey.trim()) {
       toast.error("লাইসেন্স কী দিন");
       return;
     }
-    const result = validateLicenseKey(licenseKey.trim());
+    const result = await validateLicenseKey(licenseKey.trim());
     if (result.valid) {
       setLicenseStatus("valid");
       setActiveLicense(licenseKey.trim());

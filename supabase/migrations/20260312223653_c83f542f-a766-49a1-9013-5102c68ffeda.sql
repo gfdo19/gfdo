@@ -1,0 +1,4 @@
+ALTER TABLE public.samiti_registry 
+ADD COLUMN IF NOT EXISTS license_key TEXT DEFAULT '',
+ADD COLUMN IF NOT EXISTS license_type TEXT DEFAULT '',
+ADD COLUMN IF NOT EXISTS license_expires_at TEXT DEFAULT '';
