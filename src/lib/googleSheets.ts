@@ -178,6 +178,11 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
   const dualSync = isDualSyncEnabled();
   const isWriteAction = WRITE_ACTIONS.includes(action);
   
+  // Debug logging for dual-sync diagnosis
+  if (isWriteAction) {
+    console.info(`[API] action=${action} backend=${backend} dualSync=${dualSync} sheetsUrl=${!!getScriptUrl()} mysqlConfigured=${!!getMysqlApiEndpoint()}`);
+  }
+  
   // MySQL primary → Google Sheets fallback
   if (backend === "mysql") {
     try {
@@ -188,9 +193,14 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
         const sheetsUrl = getScriptUrl();
         if (sheetsUrl) {
           const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
-          sheetsCall(mirrorAction, mirrorParams).catch((err) => {
-            console.warn(`[DualSync] Sheets মিরর ব্যর্থ (${mirrorAction}):`, err);
+          console.info(`[DualSync] ▶ Sheets মিরর: ${mirrorAction}`, mirrorParams);
+          sheetsCall(mirrorAction, mirrorParams).then(() => {
+            console.info(`[DualSync] ✅ Sheets মিরর সফল: ${mirrorAction}`);
+          }).catch((err) => {
+            console.warn(`[DualSync] ❌ Sheets মিরর ব্যর্থ (${mirrorAction}):`, err);
           });
+        } else {
+          console.warn(`[DualSync] ⚠ Sheets URL নেই, মিরর স্কিপ`);
         }
       }
       
