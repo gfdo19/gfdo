@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall } from "@/lib/googleSheets";
-import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, type BackendType } from "@/lib/backendService";
+import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, type BackendType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
 import AutoSyncToggle from "@/components/AutoSyncToggle";
@@ -87,10 +87,16 @@ const Settings = () => {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const handleSaveMysql = () => {
+  const handleSaveMysql = async () => {
     setMysqlApiUrl(mysqlUrl.trim());
     setMysqlApiToken(mysqlToken.trim());
     toast.success("MySQL সেটিংস সেভ হয়েছে!");
+    // সেন্ট্রাল রেজিস্ট্রিতে সেভ করো যাতে অন্য ডিভাইসেও কাজ করে
+    const samitiCode = localStorage.getItem("samiti_code");
+    if (samitiCode) {
+      const ok = await saveMysqlConfigToRegistry(samitiCode);
+      if (ok) toast.success("✅ সেন্ট্রাল রেজিস্ট্রিতেও সেভ হয়েছে!");
+    }
   };
 
   const handleTestMysql = async () => {
@@ -127,7 +133,7 @@ const Settings = () => {
     }
   };
 
-  const handleSwitchBackend = (type: BackendType) => {
+  const handleSwitchBackend = async (type: BackendType) => {
     if (type === "mysql") {
       if (!isMysqlConfigured()) {
         toast.error("আগে MySQL API URL ও Token সেটআপ করুন");
@@ -145,6 +151,11 @@ const Settings = () => {
     setBackendType(type);
     setBackendTypeState(type);
     toast.success(type === "mysql" ? "✅ হোস্টিং সার্ভারে সুইচ হয়েছে!" : "✅ Google Sheets এ সুইচ হয়েছে!");
+    // রেজিস্ট্রিতে ব্যাকএন্ড টাইপ আপডেট করো
+    const samitiCode = localStorage.getItem("samiti_code");
+    if (samitiCode) {
+      await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
+    }
   };
 
   // MySQL টেবিলের কলাম অনুযায়ী শুধু প্রয়োজনীয় ফিল্ড রাখে, বাকি বাদ দেয়

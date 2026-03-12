@@ -16,23 +16,32 @@ export type Database = {
     Tables: {
       samiti_registry: {
         Row: {
+          backend_type: string | null
           code: string
           created_at: string
           id: string
+          mysql_api_token: string | null
+          mysql_api_url: string | null
           name: string
           script_url: string
         }
         Insert: {
+          backend_type?: string | null
           code: string
           created_at?: string
           id?: string
+          mysql_api_token?: string | null
+          mysql_api_url?: string | null
           name: string
           script_url: string
         }
         Update: {
+          backend_type?: string | null
           code?: string
           created_at?: string
           id?: string
+          mysql_api_token?: string | null
+          mysql_api_url?: string | null
           name?: string
           script_url?: string
         }
