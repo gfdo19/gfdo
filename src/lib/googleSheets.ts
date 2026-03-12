@@ -220,13 +220,14 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
   try {
     const result = await sheetsCall<T>(action, params);
     
-    // Dual-write: mirror write to MySQL in background
+    // Dual-write: mirror write to MySQL in background (dedup via ID)
     if (dualSync && isWriteAction) {
       const mysqlEndpoint = getMysqlApiEndpoint();
       const mysqlToken = getMysqlApiToken();
       if (mysqlEndpoint && mysqlToken) {
-        mysqlCall(action, params).catch((err) => {
-          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${action}):`, err);
+        const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+        mysqlCall(mirrorAction, mirrorParams).catch((err) => {
+          console.warn(`[DualSync] MySQL মিরর ব্যর্থ (${mirrorAction}):`, err);
         });
       }
     }
