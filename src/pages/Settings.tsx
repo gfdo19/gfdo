@@ -436,7 +436,6 @@ const Settings = () => {
   const secretTabs = [
     { id: "registry" as const, label: "রেজিস্ট্রি", icon: Lock },
     { id: "hosting" as const, label: "হোস্টিং গাইড", icon: HardDrive },
-    { id: "gas" as const, label: "GAS গাইড", icon: FileCode },
     { id: "domain" as const, label: "ডোমেইন", icon: Globe },
   ];
 
