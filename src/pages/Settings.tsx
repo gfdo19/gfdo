@@ -133,7 +133,7 @@ const Settings = () => {
     }
   };
 
-  const handleSwitchBackend = (type: BackendType) => {
+  const handleSwitchBackend = async (type: BackendType) => {
     if (type === "mysql") {
       if (!isMysqlConfigured()) {
         toast.error("আগে MySQL API URL ও Token সেটআপ করুন");
@@ -151,6 +151,11 @@ const Settings = () => {
     setBackendType(type);
     setBackendTypeState(type);
     toast.success(type === "mysql" ? "✅ হোস্টিং সার্ভারে সুইচ হয়েছে!" : "✅ Google Sheets এ সুইচ হয়েছে!");
+    // রেজিস্ট্রিতে ব্যাকএন্ড টাইপ আপডেট করো
+    const samitiCode = localStorage.getItem("samiti_code");
+    if (samitiCode) {
+      await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
+    }
   };
 
   // MySQL টেবিলের কলাম অনুযায়ী শুধু প্রয়োজনীয় ফিল্ড রাখে, বাকি বাদ দেয়
