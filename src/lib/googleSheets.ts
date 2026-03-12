@@ -268,8 +268,15 @@ export const getSettings = (): Promise<AppSettings> =>
   apiCall<AppSettings>("getSettings");
 
 // ===== Groups =====
-export const getGroups = (): Promise<Group[]> =>
-  apiCall<Group[]>("getGroups");
+export const getGroups = async (): Promise<Group[]> => {
+  const groups = await apiCall<Group[]>("getGroups");
+  // MySQL থেকে monthlyRates JSON string হিসেবে আসতে পারে — parse করো
+  return (groups || []).map(g => ({
+    ...g,
+    monthlyRates: typeof g.monthlyRates === 'string' ? (() => { try { return JSON.parse(g.monthlyRates as any); } catch { return []; } })() : (g.monthlyRates || []),
+    annualDueAmount: Number(g.annualDueAmount) || 0,
+  }));
+};
 
 export const addGroup = (group: Omit<Group, "id" | "createdAt">): Promise<Group> =>
   apiCall<Group>("addGroup", { group });
