@@ -34,6 +34,7 @@ const Settings = () => {
   const [migrating, setMigrating] = useState(false);
   const [migrationProgress, setMigrationProgress] = useState("");
   const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
+  const [dualSyncOn, setDualSyncOn] = useState(isDualSyncEnabled());
 
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
