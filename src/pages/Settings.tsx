@@ -180,8 +180,18 @@ const Settings = () => {
     let tableResults: string[] = [];
     let errors: string[] = [];
     try {
+      const importTable = async (tableName: string, rows: any[]) => {
+        if (rows.length === 0) {
+          tableResults.push(`${tableName}: 0/0`);
+          return;
+        }
+        const r = await importToMysql(tableName, rows);
+        total += r.imported;
+        tableResults.push(`${tableName}: ${r.imported}/${rows.length}`);
+      };
+
       // ১. সদস্যরা প্রথমে (FK dependency)
-      setMigrationProgress("1/8: সদস্য ডাটা...");
+      setMigrationProgress("ধাপ 1/8: সদস্য ডাটা...");
       try {
         const members = await sheetsCall<any[]>("getMembers", {});
         const memberRows = (members || []).map((m: any) => filterFields({
@@ -195,42 +205,30 @@ const Settings = () => {
           shares: parseInt(m.shares) || 1,
           addFee: parseFloat(m.addFee) || 0,
         }, MEMBER_FIELDS));
-        if (memberRows.length > 0) {
-          const r = await importToMysql("members", memberRows);
-          total += r.imported;
-          tableResults.push(`members: ${r.imported}/${memberRows.length}`);
-        }
+        await importTable("members", memberRows);
       } catch (err) { errors.push("members: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
       // ২. গ্রুপ
-      setMigrationProgress("2/8: গ্রুপ ডাটা...");
+      setMigrationProgress("ধাপ 2/8: গ্রুপ ডাটা...");
       try {
         const groups = await sheetsCall<any[]>("getGroups", {});
         const groupRows = (groups || []).map((g: any) => filterFields({
           ...g,
           monthlyRates: typeof g.monthlyRates === 'string' ? g.monthlyRates : JSON.stringify(g.monthlyRates || []),
         }, GROUP_FIELDS));
-        if (groupRows.length > 0) {
-          const r = await importToMysql("groups_table", groupRows);
-          total += r.imported;
-          tableResults.push(`groups: ${r.imported}/${groupRows.length}`);
-        }
+        await importTable("groups_table", groupRows);
       } catch (err) { errors.push("groups: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
       // ৩. মাসিক চাঁদা
-      setMigrationProgress("3/8: মাসিক চাঁদা...");
+      setMigrationProgress("ধাপ 3/8: মাসিক চাঁদা...");
       try {
         const monthly = await sheetsCall<any[]>("getMonthlyDues", {});
         const monthlyRows = (monthly || []).map((d: any) => filterFields(d, MONTHLY_DUE_FIELDS));
-        if (monthlyRows.length > 0) {
-          const r = await importToMysql("monthly_dues", monthlyRows);
-          total += r.imported;
-          tableResults.push(`monthly_dues: ${r.imported}/${monthlyRows.length}`);
-        }
+        await importTable("monthly_dues", monthlyRows);
       } catch (err) { errors.push("monthly_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
-      // ৪. বাৎসরিক চাঁদা + পেমেন্ট (নেস্টেড payments এক্সট্র্যাক্ট)
-      setMigrationProgress("4/8: বাৎসরিক চাঁদা...");
+      // ৪. বাৎসরিক চাঁদা + পেমেন্ট
+      setMigrationProgress("ধাপ 4/8: বাৎসরিক চাঁদা...");
       try {
         const annual = await sheetsCall<any[]>("getAnnualDues", {});
         const annualRows: any[] = [];
@@ -242,25 +240,19 @@ const Settings = () => {
             try { payments = JSON.parse(payments); } catch { payments = []; }
           }
           if (Array.isArray(payments)) {
-            for (const p of payments) {
-              annualPayments.push(filterFields({ ...p, dueId: d.id }, ANNUAL_PAYMENT_FIELDS));
+            for (let i = 0; i < payments.length; i++) {
+              const p = payments[i];
+              const uniquePaymentId = `${d.id}_${p.id || `p${i + 1}`}`;
+              annualPayments.push(filterFields({ ...p, id: uniquePaymentId, dueId: d.id }, ANNUAL_PAYMENT_FIELDS));
             }
           }
         }
-        if (annualRows.length > 0) {
-          const r = await importToMysql("annual_dues", annualRows);
-          total += r.imported;
-          tableResults.push(`annual_dues: ${r.imported}/${annualRows.length}`);
-        }
-        if (annualPayments.length > 0) {
-          const r = await importToMysql("annual_due_payments", annualPayments);
-          total += r.imported;
-          tableResults.push(`annual_due_payments: ${r.imported}/${annualPayments.length}`);
-        }
+        await importTable("annual_dues", annualRows);
+        await importTable("annual_due_payments", annualPayments);
       } catch (err) { errors.push("annual_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
       // ৫. বিশেষ চাঁদা + পেমেন্ট
-      setMigrationProgress("5/8: বিশেষ চাঁদা...");
+      setMigrationProgress("ধাপ 5/8: বিশেষ চাঁদা...");
       try {
         const special = await sheetsCall<any[]>("getSpecialDues", {});
         const specialRows: any[] = [];
@@ -272,25 +264,19 @@ const Settings = () => {
             try { payments = JSON.parse(payments); } catch { payments = []; }
           }
           if (Array.isArray(payments)) {
-            for (const p of payments) {
-              specialPayments.push(filterFields({ ...p, dueId: d.id }, SPECIAL_PAYMENT_FIELDS));
+            for (let i = 0; i < payments.length; i++) {
+              const p = payments[i];
+              const uniquePaymentId = `${d.id}_${p.id || `p${i + 1}`}`;
+              specialPayments.push(filterFields({ ...p, id: uniquePaymentId, dueId: d.id }, SPECIAL_PAYMENT_FIELDS));
             }
           }
         }
-        if (specialRows.length > 0) {
-          const r = await importToMysql("special_dues", specialRows);
-          total += r.imported;
-          tableResults.push(`special_dues: ${r.imported}/${specialRows.length}`);
-        }
-        if (specialPayments.length > 0) {
-          const r = await importToMysql("special_due_payments", specialPayments);
-          total += r.imported;
-          tableResults.push(`special_due_payments: ${r.imported}/${specialPayments.length}`);
-        }
+        await importTable("special_dues", specialRows);
+        await importTable("special_due_payments", specialPayments);
       } catch (err) { errors.push("special_dues: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
       // ৬. বিনিয়োগ + পেমেন্ট
-      setMigrationProgress("6/8: বিনিয়োগ...");
+      setMigrationProgress("ধাপ 6/8: বিনিয়োগ...");
       try {
         const investments = await sheetsCall<any[]>("getInvestments", {});
         const invRows: any[] = [];
@@ -302,25 +288,19 @@ const Settings = () => {
             try { payments = JSON.parse(payments); } catch { payments = []; }
           }
           if (Array.isArray(payments)) {
-            for (const p of payments) {
-              invPayments.push(filterFields({ ...p, investmentId: inv.id }, INVESTMENT_PAYMENT_FIELDS));
+            for (let i = 0; i < payments.length; i++) {
+              const p = payments[i];
+              const uniquePaymentId = `${inv.id}_${p.id || `p${i + 1}`}`;
+              invPayments.push(filterFields({ ...p, id: uniquePaymentId, investmentId: inv.id }, INVESTMENT_PAYMENT_FIELDS));
             }
           }
         }
-        if (invRows.length > 0) {
-          const r = await importToMysql("investments", invRows);
-          total += r.imported;
-          tableResults.push(`investments: ${r.imported}/${invRows.length}`);
-        }
-        if (invPayments.length > 0) {
-          const r = await importToMysql("investment_payments", invPayments);
-          total += r.imported;
-          tableResults.push(`investment_payments: ${r.imported}/${invPayments.length}`);
-        }
+        await importTable("investments", invRows);
+        await importTable("investment_payments", invPayments);
       } catch (err) { errors.push("investments: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
       // ৭. বাকি টেবিল (কোনো নেস্টেড ডাটা নেই)
-      setMigrationProgress("7/8: অন্যান্য ডাটা...");
+      setMigrationProgress("ধাপ 7/8: অন্যান্য ডাটা...");
       const simpleTables = [
         { name: "expenses", action: "getExpenses", fields: EXPENSE_FIELDS },
         { name: "notifications", action: "getNotifications", fields: NOTIFICATION_FIELDS },
@@ -334,18 +314,14 @@ const Settings = () => {
           const data = await sheetsCall<any[]>(t.action, {});
           const transformed = t.transform ? t.transform(data || []) : (data || []);
           const rows = transformed.map((r: any) => filterFields(r, t.fields));
-          if (rows.length > 0) {
-            const r = await importToMysql(t.name, rows);
-            total += r.imported;
-            tableResults.push(`${t.name}: ${r.imported}/${rows.length}`);
-          }
+          await importTable(t.name, rows);
         } catch (err) {
           errors.push(`${t.name}: ` + (err instanceof Error ? err.message : "ব্যর্থ"));
         }
       }
 
       // ৮. রেজিস্ট্রি
-      setMigrationProgress("8/8: রেজিস্ট্রি...");
+      setMigrationProgress("ধাপ 8/8: রেজিস্ট্রি...");
       const registryUrl = getRegistryUrl();
       if (registryUrl) {
         try {
@@ -357,23 +333,24 @@ const Settings = () => {
             script_url: r.script_url || r.scriptUrl || '',
             auto_id: r.auto_id || r.autoId || '',
           }));
-          if (regRows.length > 0) {
-            const r = await importToMysql("samiti_registry", regRows);
-            total += r.imported;
-            tableResults.push(`registry: ${r.imported}/${regRows.length}`);
-          }
+          await importTable("samiti_registry", regRows);
         } catch (err) {
           errors.push("registry: " + (err instanceof Error ? err.message : "ব্যর্থ"));
         }
+      } else {
+        tableResults.push("samiti_registry: skipped (no registry url)");
       }
 
-      console.log("Migration results per table:", tableResults);
-      console.log("Migration errors:", errors);
+      console.table(tableResults.map((entry) => {
+        const [table, status] = entry.split(': ');
+        return { table, status };
+      }));
 
       if (errors.length > 0) {
-        toast.warning(`⚠️ আংশিক মাইগ্রেশন: ${total} রেকর্ড (${tableResults.length} টেবিল)। ❌ ${errors.length} ব্যর্থ: ${errors.join(', ')}`, { duration: 15000 });
+        toast.warning(`⚠️ ${tableResults.length} টেবিল প্রসেস, ${total} রেকর্ড। ব্যর্থ: ${errors.length} (Console দেখুন)`, { duration: 15000 });
+        console.error("Migration errors:", errors);
       } else {
-        toast.success(`✅ মাইগ্রেশন সম্পন্ন! ${total} রেকর্ড, ${tableResults.length} টেবিল। [${tableResults.join(' | ')}]`, { duration: 10000 });
+        toast.success(`✅ ${tableResults.length} টেবিল প্রসেস, ${total} রেকর্ড ট্রান্সফার হয়েছে।`, { duration: 10000 });
       }
     } catch (err) {
       toast.error("মাইগ্রেশনে সমস্যা হয়েছে: " + (err instanceof Error ? err.message : "অজানা ত্রুটি"));
