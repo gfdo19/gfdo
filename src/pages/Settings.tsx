@@ -198,6 +198,7 @@ const Settings = () => {
         if (memberRows.length > 0) {
           const r = await importToMysql("members", memberRows);
           total += r.imported;
+          tableResults.push(`members: ${r.imported}/${memberRows.length}`);
         }
       } catch (err) { errors.push("members: " + (err instanceof Error ? err.message : "ব্যর্থ")); }
 
