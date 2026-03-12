@@ -1,5 +1,5 @@
 import type { Member, MonthlyDue, AnnualDue, SpecialDue, Expense, Investment, AppSettings, LoginResult, Group, Notification } from "./types";
-import { getBackendType, getMysqlApiUrl, getMysqlApiToken } from "./backendService";
+import { getBackendType, getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
 
 // ⚠️ এই URL টি আপনার Google Apps Script Web App URL দিয়ে বদলান
 // Environment variable fallback for production (Vercel)
@@ -25,21 +25,21 @@ export const getRegistryUrl = () => {
 export const isConfigured = () => {
   const backend = getBackendType();
   if (backend === "mysql") {
-    return !!getMysqlApiUrl() && !!getMysqlApiToken();
+    return !!getMysqlApiEndpoint() && !!getMysqlApiToken();
   }
   return !!getScriptUrl();
 };
 
 // MySQL API call helper
 async function mysqlCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
-  const apiUrl = getMysqlApiUrl();
+  const endpoint = getMysqlApiEndpoint();
   const token = getMysqlApiToken();
 
-  if (!apiUrl || !token) {
+  if (!endpoint || !token) {
     throw new Error("MySQL API কনফিগার করা হয়নি। সেটিংস থেকে সেটআপ করুন।");
   }
 
-  const response = await fetch(`${apiUrl}/api.php`, {
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -48,7 +48,18 @@ async function mysqlCall<T>(action: string, params: Record<string, unknown> = {}
     body: JSON.stringify({ action, ...params }),
   });
 
-  const data = await response.json();
+  const raw = await response.text();
+  let data: { result?: unknown; error?: string };
+  try {
+    data = JSON.parse(raw) as { result?: unknown; error?: string };
+  } catch {
+    throw new Error("MySQL API URL ভুল অথবা সার্ভার JSON রেসপন্স দিচ্ছে না।");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || `HTTP ${response.status}`);
+  }
+
   if (data.error) throw new Error(data.error);
   return data.result as T;
 }

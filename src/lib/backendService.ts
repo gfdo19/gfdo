@@ -10,6 +10,16 @@ const BACKEND_TYPE_KEY = "samiti_backend_type";
 const MYSQL_API_URL_KEY = "samiti_mysql_api_url";
 const MYSQL_API_TOKEN_KEY = "samiti_mysql_api_token";
 
+function normalizeMysqlUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
+}
+
+export function resolveMysqlApiEndpoint(baseUrl: string): string {
+  const normalized = normalizeMysqlUrl(baseUrl);
+  if (!normalized) return "";
+  return /\/api\.php$/i.test(normalized) ? normalized : `${normalized}/api.php`;
+}
+
 // Get current backend type
 export function getBackendType(): BackendType {
   return (localStorage.getItem(BACKEND_TYPE_KEY) as BackendType) || "google_sheets";
@@ -26,7 +36,11 @@ export function getMysqlApiUrl(): string {
 }
 
 export function setMysqlApiUrl(url: string) {
-  localStorage.setItem(MYSQL_API_URL_KEY, url.replace(/\/+$/, ""));
+  localStorage.setItem(MYSQL_API_URL_KEY, normalizeMysqlUrl(url));
+}
+
+export function getMysqlApiEndpoint(): string {
+  return resolveMysqlApiEndpoint(getMysqlApiUrl());
 }
 
 // MySQL API Token
@@ -45,15 +59,15 @@ export function isMysqlConfigured(): boolean {
 
 // MySQL API call helper
 export async function mysqlApiCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
-  const url = getMysqlApiUrl();
+  const endpoint = getMysqlApiEndpoint();
   const token = getMysqlApiToken();
 
-  if (!url || !token) {
+  if (!endpoint || !token) {
     throw new Error("MySQL API কনফিগার করা হয়নি। সেটিংস থেকে সেটআপ করুন।");
   }
 
   try {
-    const response = await fetch(`${url}/api.php`, {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -62,10 +76,23 @@ export async function mysqlApiCall<T>(action: string, params: Record<string, unk
       body: JSON.stringify({ action, ...params }),
     });
 
-    const data = await response.json();
+    const raw = await response.text();
+    let data: { result?: unknown; error?: string };
+
+    try {
+      data = JSON.parse(raw) as { result?: unknown; error?: string };
+    } catch {
+      throw new Error("MySQL API URL ভুল অথবা সার্ভার JSON রেসপন্স দিচ্ছে না।");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.error || `HTTP ${response.status}`);
+    }
+
     if (data.error) {
       throw new Error(data.error);
     }
+
     return data.result as T;
   } catch (error) {
     if (error instanceof Error) throw error;
