@@ -71,9 +71,26 @@ export async function sheetsCall<T>(action: string, params: Record<string, unkno
   return data.result as T;
 }
 
+// Registry actions that should go to MySQL when mysql backend is active
+const REGISTRY_ACTIONS = ["register", "check_code", "generate_code", "lookup", "getAllRegistry"];
+
 // Generic fetch helper — auto-routes based on backend type with auto-fallback
 async function apiCall<T>(action: string, params: Record<string, unknown> = {}, customUrl?: string): Promise<T> {
-  // customUrl means it's a registry call — always use Google Sheets
+  // customUrl means it's a registry call
+  // If MySQL backend is active AND it's a registry action, route to MySQL instead
+  if (customUrl && REGISTRY_ACTIONS.includes(action)) {
+    const backend = getBackendType();
+    if (backend === "mysql") {
+      try {
+        return await mysqlCall<T>(action, params);
+      } catch (e) {
+        // Fallback to Google Sheets registry
+        console.warn("[Registry] MySQL ব্যর্থ, Sheets ফলব্যাক:", e);
+        return sheetsCall<T>(action, params, customUrl);
+      }
+    }
+  }
+  
   if (customUrl) {
     return sheetsCall<T>(action, params, customUrl);
   }
