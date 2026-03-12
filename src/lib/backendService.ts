@@ -16,6 +16,10 @@ function normalizeMysqlUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
+function normalizeSamitiCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
 export function resolveMysqlApiEndpoint(baseUrl: string): string {
   const normalized = normalizeMysqlUrl(baseUrl);
   if (!normalized) return "";
