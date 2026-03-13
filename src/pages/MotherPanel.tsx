@@ -61,8 +61,19 @@ const MotherPanel = () => {
     if (authenticated) {
       setLicenses(getAllLicenses());
       setSmsCredits(getSmsCredits());
+      setDomains(getDomains());
     }
   }, [authenticated]);
+
+  function getDomains(): DomainEntry[] {
+    try { return JSON.parse(localStorage.getItem(DOMAINS_KEY) || "[]"); }
+    catch { return []; }
+  }
+
+  function saveDomains(d: DomainEntry[]) {
+    localStorage.setItem(DOMAINS_KEY, JSON.stringify(d));
+    setDomains(d);
+  }
 
   function getSmsCredits(): SmsCredit[] {
     try { return JSON.parse(localStorage.getItem(SMS_CREDITS_KEY) || "[]"); }
