@@ -9,6 +9,7 @@ import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { loadMysqlConfigFromRegistry, isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
 import { loadLicenseFromRegistry } from "@/lib/license";
 import { useToast } from "@/hooks/use-toast";
+import { detectSubdomainCode } from "@/lib/subdomainDetect";
 
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
