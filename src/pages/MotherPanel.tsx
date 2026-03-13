@@ -190,7 +190,7 @@ const MotherPanel = () => {
     toast.success("ডোমেইন মুছে ফেলা হয়েছে");
   };
 
-  const SERVER_IP = "YOUR_SERVER_IP"; // Replace with actual Hostinger IP
+  const SERVER_IP = "31.220.110.249";
 
   // Stats
   const activeLicenses = licenses.filter(l => l.status === "active").length;
