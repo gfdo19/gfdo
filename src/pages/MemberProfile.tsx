@@ -587,22 +587,33 @@ const MemberProfile = () => {
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
                   toast({ title: "সংরক্ষিত!", description: "এককালীন চাঁদা জমা হয়েছে" });
                 }}
-                onDeletePayment={async (dueId, paymentId, amount) => {
+                onDeletePayment={async (dueId, paymentId, amount, receiptNumber) => {
                   const { reverseAnnualDuePayment, updateAnnualDue } = await import("@/lib/googleSheets");
+                  const { getBackendType } = await import("@/lib/backendService");
 
+                  const targetDue = annualDues.find((d) => d.id === dueId);
+                  const currentPaid = Number(targetDue?.amount || 0);
+                  const dueTarget = Number(targetDue?.totalAmount || 0);
+                  const removingAmount = Math.max(0, Number(amount || 0));
+
+                  const nextPaid = Math.max(0, currentPaid - removingAmount);
+                  const nextStatus = nextPaid <= 0
+                    ? "unpaid"
+                    : (dueTarget > 0 && nextPaid >= dueTarget ? "paid" : "partial");
+
+                  const isMysqlPrimary = getBackendType() === "mysql";
                   const isFallbackReset = String(paymentId).startsWith("year-") || String(paymentId).endsWith("_fallback");
 
-                  if (isFallbackReset) {
+                  if (isFallbackReset || isMysqlPrimary) {
                     await updateAnnualDue(dueId, {
-                      amount: 0,
-                      status: "unpaid",
-                      paidDate: "",
-                      receiver: "",
-                      receiptUrl: "",
+                      amount: nextPaid,
+                      status: nextStatus,
+                      paidDate: nextPaid > 0 ? (targetDue?.paidDate || "") : "",
+                      receiver: nextPaid > 0 ? (targetDue?.receiver || "") : "",
+                      receiptUrl: nextPaid > 0 ? (targetDue?.receiptUrl || "") : "",
                     });
                   } else {
-                    // receiptNumber ফাঁকা পাঠাই যাতে MySQL collation mismatch এড়িয়ে amount-ভিত্তিক রিভার্স হয়
-                    await reverseAnnualDuePayment(id!, Number(amount || 0), "");
+                    await reverseAnnualDuePayment(id!, removingAmount, receiptNumber || "");
                   }
 
                   queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
