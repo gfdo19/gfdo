@@ -300,17 +300,9 @@ const Dashboard = () => {
     // আয়ের উৎস
     const monthlyCollected = allMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + Number(d.amount || 0), 0);
 
-    const annualCollected = allAnnualDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-      return sum + Number(d.amount || 0);
-    }, 0);
+    const annualCollected = getTotalDuePaidAmount(allAnnualDues);
 
-    const specialCollected = allSpecialDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-      return sum + Number(d.amount || 0);
-    }, 0);
+    const specialCollected = getTotalDuePaidAmount(allSpecialDues);
 
     const investmentProfit = allInvestments
       .filter(i => i.status === "completed")
