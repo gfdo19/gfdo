@@ -47,34 +47,54 @@ const AnnualDuesCard = ({
   const years: number[] = [];
   for (let y = firstFullYear; y <= currentYear; y++) years.push(y);
 
+  // Parse due payments with legacy-safe fallback
+  const getParsedPaymentsForDue = (due: AnnualDue): AnnualDuePayment[] => {
+    const dueAmount = Number(due.amount || 0);
+    const dueStatus = String(due.status || "").toLowerCase();
+    const isClearedButStale = dueAmount <= 0 && dueStatus === "unpaid";
+
+    // Legacy MySQL edge-case: amount/status already reset but old payment rows still returned
+    if (isClearedButStale) return [];
+
+    if (Array.isArray(due.payments) && due.payments.length > 0) {
+      return due.payments.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+    }
+
+    if (typeof due.payments === "string" && due.payments) {
+      try {
+        const parsed = JSON.parse(due.payments);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+        }
+      } catch {
+        // ignore and fallback below
+      }
+    }
+
+    if (dueAmount > 0) {
+      return [{
+        id: `${due.id}_fallback`,
+        amount: dueAmount,
+        paidDate: due.paidDate || "",
+        receiver: due.receiver || "",
+        receiptNumber: "",
+        receiptUrl: due.receiptUrl || "",
+      } as AnnualDuePayment];
+    }
+
+    return [];
+  };
+
   // Get all payments across all annual dues, sorted by date
   const allPayments: (AnnualDuePayment & { year?: string })[] = [];
   annualDues.forEach(d => {
-    // payments string হলে parse করা
-    let payments: AnnualDuePayment[] = [];
-    if (Array.isArray(d.payments)) {
-      payments = d.payments;
-    } else if (typeof d.payments === 'string' && d.payments) {
-      try { payments = JSON.parse(d.payments); } catch { payments = []; }
-    }
-    
-    if (payments.length > 0) {
-      payments.forEach(p => allPayments.push({ ...p, amount: Number((p as AnnualDuePayment).amount || 0), year: d.year }));
-    } else if (Number(d.amount || 0) > 0) {
-      allPayments.push({
-        id: d.id,
-        amount: Number(d.amount || 0),
-        paidDate: d.paidDate,
-        receiver: d.receiver,
-        receiptNumber: "",
-        receiptUrl: d.receiptUrl,
-        year: d.year,
-      });
-    }
+    getParsedPaymentsForDue(d).forEach((p) => {
+      allPayments.push({ ...p, year: d.year });
+    });
   });
 
   // Calculate cumulative: total paid fills years from firstFullYear
-  const totalAllPaid = allPayments.reduce((s, p) => s + p.amount, 0);
+  const totalAllPaid = allPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
 
   // Calculate how many years are fully paid and remaining
   let cumulative = 0;
@@ -126,35 +146,7 @@ const AnnualDuesCard = ({
   const getYearPayments = (year: number): AnnualDuePayment[] => {
     const due = annualDues.find(d => normalizeYearValue(d.year) === year);
     if (!due) return [];
-
-    if (Array.isArray(due.payments) && due.payments.length > 0) {
-      return due.payments.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
-    }
-
-    if (typeof due.payments === "string" && due.payments) {
-      try {
-        const parsed = JSON.parse(due.payments);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
-        }
-      } catch {
-        // ignore and fallback below
-      }
-    }
-
-    // Fallback: legacy/partial data where amount আছে কিন্তু payments array নেই
-    if (Number(due.amount || 0) > 0) {
-      return [{
-        id: `${due.id}_fallback`,
-        amount: Number(due.amount || 0),
-        paidDate: due.paidDate || "",
-        receiver: due.receiver || "",
-        receiptNumber: "",
-        receiptUrl: due.receiptUrl || "",
-      } as AnnualDuePayment];
-    }
-
-    return [];
+    return getParsedPaymentsForDue(due);
   };
 
   
