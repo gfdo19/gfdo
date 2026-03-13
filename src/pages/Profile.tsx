@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember, getSettings } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
-import { getDriveImageUrl } from "@/lib/driveImage";
+import { getTotalDuePaidAmount } from "@/lib/duePayments";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
