@@ -265,6 +265,8 @@ const AnnualDuesCard = ({
           const isAdvance = year > currentYear;
           const isExpanded = expandedYear === year;
           const payments = getYearPayments(year);
+          const dueRecord = annualDues.find(d => normalizeYearValue(d.year) === year);
+          const canExpand = payments.length > 0 || !!dueRecord;
 
           return (
             <div key={year}>
@@ -300,15 +302,13 @@ const AnnualDuesCard = ({
                       <p className="text-xs font-bold text-foreground">জমা: ৳{paid.toLocaleString("bn-BD")}</p>
                       {remaining > 0 && <p className="text-[10px] text-destructive font-medium">বাকি: ৳{remaining.toLocaleString("bn-BD")}</p>}
                     </div>
-                    {payments.length > 0 && (
-                      isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    )}
+                    {canExpand && (isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />)}
                   </div>
                 </div>
               </button>
 
               {/* Expanded Payment History */}
-              {isExpanded && payments.length > 0 && (
+              {isExpanded && canExpand && (
                 <div className="bg-secondary/20 px-4 py-3 space-y-2">
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                     পেমেন্ট হিস্ট্রি ({payments.length} কিস্তি)
