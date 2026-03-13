@@ -937,18 +937,7 @@ const MemberProfile = () => {
                 <Label className="text-xs">মোট জমা (নির্ধারিত)</Label>
                 <div className="rounded-lg bg-success/10 px-3 py-2 text-center">
                   <p className="text-sm font-bold text-success">
-                    ৳{(() => {
-                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      return (totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid).toLocaleString("bn-BD");
-                    })()}
+                    ৳{safeTotalDeposited.toLocaleString("bn-BD")}
                   </p>
                 </div>
               </div>
