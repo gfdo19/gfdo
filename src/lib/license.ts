@@ -214,8 +214,10 @@ export async function loadLicenseFromRegistry(samitiCode: string): Promise<strin
 
 function processRegistryLicense(row: Record<string, unknown>): string | null {
   const key = String(row.license_key || "");
-  const type = String(row.license_type || "");
+  const type = String(row.license_type || "") as LicenseType;
   const expiresAt = String(row.license_expires_at || "");
+  const samitiCode = String(row.code || "");
+  const samitiName = String(row.name || "");
 
   if (!key) return null;
 
@@ -224,8 +226,26 @@ function processRegistryLicense(row: Record<string, unknown>): string | null {
     if (new Date(expiresAt) < new Date()) return null;
   }
 
-  // Save to localStorage
+  // Save to localStorage — both active key AND full license object
   setActiveLicense(key);
+
+  // Ensure license is in the samiti_licenses array so validation works on this device
+  const licenses = getAllLicenses();
+  if (!licenses.find(l => l.licenseKey === key)) {
+    licenses.push({
+      id: samitiCode || crypto.randomUUID?.() || Math.random().toString(36).slice(2),
+      licenseKey: key,
+      samitiCode: samitiCode,
+      samitiName: samitiName,
+      type: type || "1year",
+      status: "active",
+      activatedAt: "",
+      expiresAt,
+      createdAt: "",
+    });
+    localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
+  }
+
   return key;
 }
 
