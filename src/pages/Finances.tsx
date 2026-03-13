@@ -98,7 +98,7 @@ const Finances = () => {
   });
 
   // অ্যাডমিন তালিকা (administrator + admin)
-  const adminMembers = members.filter(m => m.role === "admin" || m.role === "administrator");
+  const adminMembers = sortMembers(members.filter(m => m.role === "admin" || m.role === "administrator"));
 
   const addExpenseMutation = useMutation({
     mutationFn: () => addExpense({
