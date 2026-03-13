@@ -334,6 +334,12 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
     enabled: configured && !!user?.id,
   });
 
+  const totalMonthlyPaidSafe = monthlyDues
+    .filter((d) => d.status === "paid")
+    .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  const totalAnnualPaidSafe = getTotalDuePaidAmount(annualDues);
+  const totalSpecialPaidSafe = getTotalDuePaidAmount(specialDues);
+
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
       totalCollected: acc.totalCollected + record.grandTotal,
