@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Calendar, CheckCircle2, XCircle, Clock,
-  Image, Hash, User, ChevronDown, ChevronUp, Banknote, History
+  Image, Hash, User, ChevronDown, ChevronUp, Banknote, History, Trash2, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AnnualDue, AnnualDuePayment, Group } from "@/lib/types";
