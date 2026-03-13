@@ -61,9 +61,8 @@ export const formatBDDateTime = (dateStr: string): string => {
 export const formatBDShortDate = (dateStr: string): string => {
   if (!dateStr) return "—";
   try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return dateStr;
-    const p = getDhakaParts(date);
+    const p = getDateParts(dateStr);
+    if (!p) return dateStr;
     return `${toBanglaDigits(p.day)} ${BANGLA_MONTHS_SHORT[p.month]} ${toBanglaDigits(p.year)}`;
   } catch {
     return dateStr;
