@@ -1054,19 +1054,19 @@ const Payments = () => {
                 );
               })
               .sort((a, b) => {
-                const mA = members.find(m => m.id === a.memberId || m.name === a.memberName);
-                const mB = members.find(m => m.id === b.memberId || m.name === b.memberName);
-                const roleOrder: Record<string, number> = { administrator: 0, admin: 0, member: 1 };
-                const statusOrder: Record<string, number> = { active: 1, inactive: 2, leave: 3 };
-                const rA = roleOrder[mA?.role || "member"] ?? 1;
-                const rB = roleOrder[mB?.role || "member"] ?? 1;
-                if (rA !== rB) return rA - rB;
-                const sA = statusOrder[(mA as any)?.memberStatus || "active"] ?? 1;
-                const sB = statusOrder[(mB as any)?.memberStatus || "active"] ?? 1;
-                if (sA !== sB) return sA - sB;
-                const idA = parseInt(mA?.memberId || "9999", 10);
-                const idB = parseInt(mB?.memberId || "9999", 10);
-                return idA - idB;
+                const parseReceiptNumber = (value: unknown): number => {
+                  const normalized = String(value ?? "")
+                    .replace(/[০-৯]/g, (d) => "0123456789"["০১২৩৪৫৬৭৮৯".indexOf(d)])
+                    .trim();
+                  const match = normalized.match(/\d+/);
+                  return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
+                };
+
+                const receiptA = parseReceiptNumber(a.receiptNumber);
+                const receiptB = parseReceiptNumber(b.receiptNumber);
+                if (receiptA !== receiptB) return receiptA - receiptB;
+
+                return String(b.paidDate || "").localeCompare(String(a.paidDate || ""));
               })
               .map((record) => (
               <div
