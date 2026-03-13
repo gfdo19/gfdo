@@ -118,7 +118,12 @@ const AnnualDuesCard = ({
   // Get payments for a specific year from annualDues
   const getYearPayments = (year: number): AnnualDuePayment[] => {
     const due = annualDues.find(d => String(d.year) === String(year));
-    return due?.payments || [];
+    if (!due) return [];
+    if (Array.isArray(due.payments)) return due.payments;
+    if (typeof due.payments === 'string' && due.payments) {
+      try { return JSON.parse(due.payments); } catch { return []; }
+    }
+    return [];
   };
 
   
