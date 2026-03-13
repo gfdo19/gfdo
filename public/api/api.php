@@ -102,7 +102,7 @@ function triggerAutoSync($pdo, $changedTable = '') {
 // অ্যাকশন → টেবিল ম্যাপিং (অটো-সিঙ্ক)
 $ACTION_TABLE_MAP = [
     'addMember' => 'members', 'updateMember' => 'members',
-    'addMonthlyDue' => 'monthly_dues', 'updateMonthlyDue' => 'monthly_dues',
+    'addMonthlyDue' => 'monthly_dues', 'updateMonthlyDue' => 'monthly_dues', 'bulkAddMonthlyDues' => 'monthly_dues',
     'addAnnualDue' => 'annual_dues', 'updateAnnualDue' => 'annual_dues', 'addAnnualDuePayment' => 'annual_dues',
     'addSpecialDue' => 'special_dues', 'updateSpecialDue' => 'special_dues', 'addSpecialDuePayment' => 'special_dues',
     'addSpecialDueDefinition' => 'special_due_definitions', 'deleteSpecialDueDefinition' => 'special_due_definitions',
