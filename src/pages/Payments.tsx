@@ -437,29 +437,17 @@ const Payments = () => {
         const selectedMonths = monthOptions.slice(fromIdx, toIdx + 1);
 
         if (isMysqlPrimary) {
-          const concurrency = 4;
-          let processed = 0;
-
-          for (let start = 0; start < selectedMonths.length; start += concurrency) {
-            const chunk = selectedMonths.slice(start, start + concurrency);
-            await Promise.all(chunk.map(async (mo) => {
-              const monthRate = getPerMonthRate(mo.label);
-              await withRetry(() => addMonthlyDue({
-                memberId: selectedMemberId,
-                month: mo.label,
-                amount: monthRate,
-                status: "paid",
-                paidDate: today,
-                receiver: receiverName,
-                receiptUrl: receiptUrl,
-              }), 3, 700);
-              processed += 1;
-            }));
-
-            if (totalMonths > 6 && (processed === totalMonths || processed % 4 === 0)) {
-              toast({ title: "দ্রুত প্রসেসিং...", description: `মাসিক চাঁদা: ${processed}/${totalMonths}` });
-            }
-          }
+          // একটি মাত্র API কলে সব মাস পাঠাও — ইনস্ট্যান্ট!
+          const bulkDues = selectedMonths.map(mo => ({
+            memberId: selectedMemberId,
+            month: mo.label,
+            amount: getPerMonthRate(mo.label),
+            status: "paid" as const,
+            paidDate: today,
+            receiver: receiverName,
+            receiptUrl: receiptUrl,
+          }));
+          await bulkAddMonthlyDues(bulkDues);
         } else {
           for (let i = fromIdx; i <= toIdx; i++) {
             const mo = monthOptions[i];
