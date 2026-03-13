@@ -191,6 +191,7 @@ const MotherPanel = () => {
   };
 
   const SERVER_IP = "31.220.110.249";
+  const MAIN_DOMAIN = "goecomtech.com";
 
   // Stats
   const activeLicenses = licenses.filter(l => l.status === "active").length;
