@@ -9,6 +9,7 @@ import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
+import { getTotalDuePaidAmount, getDuePaidAmount } from "@/lib/duePayments";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";
@@ -234,22 +235,14 @@ const Dashboard = () => {
         const expYears = Math.max(0, cy - ffy + 1);
         const totalAnnualExpected = annualRate * expYears;
         const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
-        const totalAnnualPaid = memberAnnualDues.reduce((sum, d) => {
-          const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-          if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-          return sum + toSafeNumber(d.amount);
-        }, 0);
+        const totalAnnualPaid = getTotalDuePaidAmount(memberAnnualDues);
         memberDue += Math.max(0, totalAnnualExpected - totalAnnualPaid);
         memberPaid += totalAnnualPaid;
         memberExpected += totalAnnualExpected;
       }
 
       const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
-      const totalSpecialPaid = memberSpecialDues.reduce((sum, d) => {
-        const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-        if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-        return sum + toSafeNumber(d.amount);
-      }, 0);
+      const totalSpecialPaid = getTotalDuePaidAmount(memberSpecialDues);
       const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (toSafeNumber(def.amount) * memberShares), 0);
       memberDue += Math.max(0, totalSpecialExpected - totalSpecialPaid);
       memberPaid += totalSpecialPaid;
@@ -261,7 +254,13 @@ const Dashboard = () => {
         totalExpected += memberExpected;
       }
       if (memberDue === 0 || isInactiveOrLeave) fullyPaid++;
-      else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || allAnnualDues.some(d => d.memberId === member.id && toSafeNumber(d.amount) > 0))) partialPaid++;
+      else if (
+        memberDue > 0 &&
+        (
+          allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") ||
+          allAnnualDues.some(d => d.memberId === member.id && getDuePaidAmount(d) > 0)
+        )
+      ) partialPaid++;
       else unpaidCount++;
     }
 
@@ -301,17 +300,9 @@ const Dashboard = () => {
     // আয়ের উৎস
     const monthlyCollected = allMonthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + Number(d.amount || 0), 0);
 
-    const annualCollected = allAnnualDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-      return sum + Number(d.amount || 0);
-    }, 0);
+    const annualCollected = getTotalDuePaidAmount(allAnnualDues);
 
-    const specialCollected = allSpecialDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-      return sum + Number(d.amount || 0);
-    }, 0);
+    const specialCollected = getTotalDuePaidAmount(allSpecialDues);
 
     const investmentProfit = allInvestments
       .filter(i => i.status === "completed")
@@ -372,20 +363,8 @@ const Dashboard = () => {
     const totalMonthlyPaid = monthlyDues
       .filter(d => d.status === "paid")
       .reduce((s, d) => s + toSafeNumber(d.amount), 0);
-    const totalAnnualPaid = annualDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) {
-        return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-      }
-      return sum + toSafeNumber(d.amount);
-    }, 0);
-    const totalSpecialPaid = specialDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) {
-        return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-      }
-      return sum + toSafeNumber(d.amount);
-    }, 0);
+    const totalAnnualPaid = getTotalDuePaidAmount(annualDues);
+    const totalSpecialPaid = getTotalDuePaidAmount(specialDues);
     
     // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
     const totalWithdrawn = memberWithdrawals.reduce((sum, w) => sum + toSafeNumber(w.amount), 0);

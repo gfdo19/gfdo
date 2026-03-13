@@ -17,6 +17,7 @@ import type { Member, MonthlyDue, WithdrawalRecord } from "@/lib/types";
 import { MEMBER_STATUS_OPTIONS } from "@/lib/types";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
+import { getTotalDuePaidAmount, removePaymentFromDue } from "@/lib/duePayments";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -172,6 +173,12 @@ const MemberProfile = () => {
   const memberStatus = member.memberStatus || "active";
   const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
   const adminMembers = allMembers.filter(m => m.role === "admin" || m.role === "administrator");
+  const safeTotalMonthlyPaid = monthlyDues.filter((d) => d.status === "paid").reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  const safeTotalAnnualPaid = getTotalDuePaidAmount(annualDues);
+  const safeTotalSpecialPaid = getTotalDuePaidAmount(specialDues);
+  const safeTotalDeposited = safeTotalMonthlyPaid + safeTotalAnnualPaid + safeTotalSpecialPaid;
+  const safeTotalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+  const safeMaxWithdrawable = Math.max(0, safeTotalDeposited - safeTotalWithdrawn);
 
   // Build the dues grid: year → month → status
   const years = generateYears(2024);
@@ -275,22 +282,11 @@ const MemberProfile = () => {
              
               const safeNum = (v: unknown): number => { const n = Number(v); return isNaN(n) ? 0 : n; };
 
-              // Calculate annual total from actual annualDues data
-             const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
-                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
-                }
-                return sum + safeNum(d.amount);
-              }, 0);
-              // Calculate special total from actual specialDues data
-              const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
-                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
-                }
-                return sum + safeNum(d.amount);
-              }, 0);
+               // Calculate annual/special totals from reconciled dues data
+               const totalAnnualPaid = safeTotalAnnualPaid;
+               const totalSpecialPaid = safeTotalSpecialPaid;
                // Monthly total
-               const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + safeNum(d.amount), 0);
+               const totalMonthlyPaid = safeTotalMonthlyPaid;
                const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
                const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
 
@@ -592,11 +588,17 @@ const MemberProfile = () => {
                   const { getBackendType } = await import("@/lib/backendService");
 
                   const targetDue = annualDues.find((d) => d.id === dueId);
-                  const currentPaid = Number(targetDue?.amount || 0);
                   const dueTarget = Number(targetDue?.totalAmount || 0);
                   const removingAmount = Math.max(0, Number(amount || 0));
 
-                  const nextPaid = Math.max(0, currentPaid - removingAmount);
+                  const { nextPaid, nextPayments, latestPayment } = targetDue
+                    ? removePaymentFromDue(targetDue, {
+                        paymentId,
+                        receiptNumber,
+                        removeAmount: removingAmount,
+                      })
+                    : { nextPaid: 0, nextPayments: [], latestPayment: null };
+
                   const nextStatus = nextPaid <= 0
                     ? "unpaid"
                     : (dueTarget > 0 && nextPaid >= dueTarget ? "paid" : "partial");
@@ -608,9 +610,10 @@ const MemberProfile = () => {
                     await updateAnnualDue(dueId, {
                       amount: nextPaid,
                       status: nextStatus,
-                      paidDate: nextPaid > 0 ? (targetDue?.paidDate || "") : "",
-                      receiver: nextPaid > 0 ? (targetDue?.receiver || "") : "",
-                      receiptUrl: nextPaid > 0 ? (targetDue?.receiptUrl || "") : "",
+                      payments: nextPaid > 0 ? nextPayments : [],
+                      paidDate: nextPaid > 0 ? (latestPayment?.paidDate || targetDue?.paidDate || "") : "",
+                      receiver: nextPaid > 0 ? (latestPayment?.receiver || targetDue?.receiver || "") : "",
+                      receiptUrl: nextPaid > 0 ? (latestPayment?.receiptUrl || targetDue?.receiptUrl || "") : "",
                     });
                   } else {
                     await reverseAnnualDuePayment(id!, removingAmount, receiptNumber || "");
@@ -618,7 +621,11 @@ const MemberProfile = () => {
 
                   queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
                   queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+                  queryClient.invalidateQueries({ queryKey: ["allAnnualDues"] });
+                  queryClient.invalidateQueries({ queryKey: ["myAnnualDues"] });
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
+                  queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
                   toast({ title: "সফল!", description: "বাৎসরিক চাঁদা ডিলিট হয়েছে।" });
                 }}
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
@@ -930,18 +937,7 @@ const MemberProfile = () => {
                 <Label className="text-xs">মোট জমা (নির্ধারিত)</Label>
                 <div className="rounded-lg bg-success/10 px-3 py-2 text-center">
                   <p className="text-sm font-bold text-success">
-                    ৳{(() => {
-                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      return (totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid).toLocaleString("bn-BD");
-                    })()}
+                    ৳{safeTotalDeposited.toLocaleString("bn-BD")}
                   </p>
                 </div>
               </div>
@@ -959,20 +955,7 @@ const MemberProfile = () => {
                 <Label className="text-xs">সর্বোচ্চ উত্তোলনযোগ্য</Label>
                 <div className="rounded-lg bg-primary/10 px-3 py-2 text-center">
                   <p className="text-sm font-bold text-primary">
-                    ৳{(() => {
-                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalDeposited = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
-                      const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
-                      return Math.max(0, totalDeposited - totalWithdrawn).toLocaleString("bn-BD");
-                    })()}
+                    ৳{safeMaxWithdrawable.toLocaleString("bn-BD")}
                   </p>
                 </div>
               </div>
