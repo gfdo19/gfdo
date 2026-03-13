@@ -584,6 +584,7 @@ const Payments = () => {
       queryClient.invalidateQueries({ queryKey: ["annualDues"] });
       queryClient.invalidateQueries({ queryKey: ["specialDues"] });
       queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
+      setLastSyncTime(new Date());
       toast({ title: "সফল!", description: "পেমেন্ট সফলভাবে রেকর্ড হয়েছে।" });
       setShowAdd(false);
       resetForm();
