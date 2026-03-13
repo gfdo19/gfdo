@@ -240,16 +240,20 @@ const Login = () => {
               ) : (
                 <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">সমিতি কোড</p>
+                    <p className="text-xs text-muted-foreground">
+                      সমিতি কোড {subdomainDetected && <span className="text-[10px] text-primary/60">(সাবডোমেইন থেকে)</span>}
+                    </p>
                     <p className="text-sm font-bold font-mono text-primary">{samitiCode}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleChangeSamiti}
-                    className="text-xs text-primary underline"
-                  >
-                    পরিবর্তন
-                  </button>
+                  {!subdomainDetected && (
+                    <button
+                      type="button"
+                      onClick={handleChangeSamiti}
+                      className="text-xs text-primary underline"
+                    >
+                      পরিবর্তন
+                    </button>
+                  )}
                 </div>
               )}
 
