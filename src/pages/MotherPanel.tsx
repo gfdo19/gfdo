@@ -19,6 +19,17 @@ interface SmsCredit {
   addedAt: string;
 }
 
+interface DomainEntry {
+  samitiCode: string;
+  samitiName: string;
+  subdomain: string;
+  customDomain: string;
+  status: "active" | "pending" | "inactive";
+  addedAt: string;
+}
+
+const DOMAINS_KEY = "mother_domains";
+
 const MotherPanel = () => {
   const navigate = useNavigate();
   const [authenticated, setAuthenticated] = useState(false);
