@@ -1065,6 +1065,7 @@ const Payments = () => {
                       <CalendarDays className="h-3 w-3" />
                       <span>{formatBDShortDate(record.paidDate)}</span>
                       {record.receiver && <span>• {record.receiver}</span>}
+                      {record.receiptNumber && <span>• রি#{record.receiptNumber}</span>}
                     </div>
                   </div>
                   <span className="text-lg font-bold text-primary">৳{record.grandTotal}</span>
