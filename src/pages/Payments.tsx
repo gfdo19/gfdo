@@ -57,6 +57,7 @@ const Payments = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteWithReversal, setDeleteWithReversal] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
