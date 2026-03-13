@@ -82,7 +82,7 @@ const AnnualDuesCard = ({
 
     if (parsedPayments.length > 0) {
       const sorted = [...parsedPayments].sort((a, b) =>
-        String((b as any).created_at || b.paidDate || "").localeCompare(String((a as any).created_at || a.paidDate || ""))
+        String(b.paidDate || "").localeCompare(String(a.paidDate || ""))
       );
 
       // Reconcile with current due.amount so stale historical rows don't keep showing after reset/update
