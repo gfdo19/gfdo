@@ -41,7 +41,7 @@ const AnnualDuesCard = ({
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  
+  const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
 
   // Generate years from first full year to current (and beyond for advance)
   const years: number[] = [];
