@@ -20,6 +20,7 @@ import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import FileUpload from "@/components/FileUpload";
+import LastSyncBadge from "@/components/LastSyncBadge";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
@@ -56,6 +57,7 @@ const Payments = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteWithReversal, setDeleteWithReversal] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -582,6 +584,7 @@ const Payments = () => {
       queryClient.invalidateQueries({ queryKey: ["annualDues"] });
       queryClient.invalidateQueries({ queryKey: ["specialDues"] });
       queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
+      setLastSyncTime(new Date());
       toast({ title: "সফল!", description: "পেমেন্ট সফলভাবে রেকর্ড হয়েছে।" });
       setShowAdd(false);
       resetForm();
@@ -659,6 +662,7 @@ const Payments = () => {
       queryClient.invalidateQueries({ queryKey: ["memberSpecialDues", record.memberId] });
       queryClient.invalidateQueries({ queryKey: ["memberSummary", record.memberId] });
       queryClient.invalidateQueries({ queryKey: ["member", record.memberId] });
+      setLastSyncTime(new Date());
       toast({
         title: "সফল!",
         description: withReversal
@@ -686,11 +690,14 @@ const Payments = () => {
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
         {/* Header with Add button */}
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">
-            পেমেন্ট হিস্ট্রি
-            <span className="ml-1.5 text-xs text-muted-foreground font-normal">({paymentRecords.length}টি)</span>
-          </h3>
+        <div className="mb-2 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              পেমেন্ট হিস্ট্রি
+              <span className="ml-1.5 text-xs text-muted-foreground font-normal">({paymentRecords.length}টি)</span>
+            </h3>
+            <LastSyncBadge lastSyncTime={lastSyncTime} />
+          </div>
           {admin && (
             <Dialog open={showAdd} onOpenChange={(open) => { setShowAdd(open); if (!open) resetForm(); }}>
               <DialogTrigger asChild>
