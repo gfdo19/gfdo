@@ -564,7 +564,7 @@ const MotherPanel = () => {
                     <tr>
                       <td className="px-3 py-2 font-mono text-foreground">CNAME</td>
                       <td className="px-3 py-2 font-mono text-foreground">www</td>
-                      <td className="px-3 py-2 font-mono text-primary">gfdo.com</td>
+                      <td className="px-3 py-2 font-mono text-primary">{MAIN_DOMAIN}</td>
                     </tr>
                   </tbody>
                 </table>
