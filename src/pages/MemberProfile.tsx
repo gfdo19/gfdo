@@ -173,6 +173,12 @@ const MemberProfile = () => {
   const memberStatus = member.memberStatus || "active";
   const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
   const adminMembers = allMembers.filter(m => m.role === "admin" || m.role === "administrator");
+  const safeTotalMonthlyPaid = monthlyDues.filter((d) => d.status === "paid").reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  const safeTotalAnnualPaid = getTotalDuePaidAmount(annualDues);
+  const safeTotalSpecialPaid = getTotalDuePaidAmount(specialDues);
+  const safeTotalDeposited = safeTotalMonthlyPaid + safeTotalAnnualPaid + safeTotalSpecialPaid;
+  const safeTotalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
+  const safeMaxWithdrawable = Math.max(0, safeTotalDeposited - safeTotalWithdrawn);
 
   // Build the dues grid: year → month → status
   const years = generateYears(2024);
