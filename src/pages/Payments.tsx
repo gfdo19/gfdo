@@ -1064,7 +1064,7 @@ const Payments = () => {
 
                 const receiptA = parseReceiptNumber(a.receiptNumber);
                 const receiptB = parseReceiptNumber(b.receiptNumber);
-                if (receiptA !== receiptB) return receiptA - receiptB;
+                if (receiptA !== receiptB) return receiptB - receiptA;
 
                 return String(b.paidDate || "").localeCompare(String(a.paidDate || ""));
               })
