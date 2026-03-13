@@ -235,22 +235,14 @@ const Dashboard = () => {
         const expYears = Math.max(0, cy - ffy + 1);
         const totalAnnualExpected = annualRate * expYears;
         const memberAnnualDues = allAnnualDues.filter(d => d.memberId === member.id);
-        const totalAnnualPaid = memberAnnualDues.reduce((sum, d) => {
-          const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-          if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-          return sum + toSafeNumber(d.amount);
-        }, 0);
+        const totalAnnualPaid = getTotalDuePaidAmount(memberAnnualDues);
         memberDue += Math.max(0, totalAnnualExpected - totalAnnualPaid);
         memberPaid += totalAnnualPaid;
         memberExpected += totalAnnualExpected;
       }
 
       const memberSpecialDues = allSpecialDues.filter(d => d.memberId === member.id);
-      const totalSpecialPaid = memberSpecialDues.reduce((sum, d) => {
-        const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-        if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-        return sum + toSafeNumber(d.amount);
-      }, 0);
+      const totalSpecialPaid = getTotalDuePaidAmount(memberSpecialDues);
       const totalSpecialExpected = allSpecialDefs.reduce((sum, def) => sum + (toSafeNumber(def.amount) * memberShares), 0);
       memberDue += Math.max(0, totalSpecialExpected - totalSpecialPaid);
       memberPaid += totalSpecialPaid;
@@ -262,7 +254,13 @@ const Dashboard = () => {
         totalExpected += memberExpected;
       }
       if (memberDue === 0 || isInactiveOrLeave) fullyPaid++;
-      else if (memberDue > 0 && (allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") || allAnnualDues.some(d => d.memberId === member.id && toSafeNumber(d.amount) > 0))) partialPaid++;
+      else if (
+        memberDue > 0 &&
+        (
+          allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") ||
+          allAnnualDues.some(d => d.memberId === member.id && getDuePaidAmount(d) > 0)
+        )
+      ) partialPaid++;
       else unpaidCount++;
     }
 
