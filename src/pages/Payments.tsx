@@ -60,6 +60,8 @@ const Payments = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const configured = isConfigured();
+  const backendType = getBackendType();
+  const isMysqlPrimary = backendType === "mysql";
   const admin = isAdmin();
   const administrator = isAdministrator();
   const isAdminOnly = admin && !administrator;
