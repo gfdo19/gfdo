@@ -15,7 +15,7 @@ export function setDualSync(enabled: boolean) {
 // Write actions that should be mirrored to the other backend
 const WRITE_ACTIONS = [
   "addMember", "updateMember",
-  "addMonthlyDue", "updateMonthlyDue",
+  "addMonthlyDue", "updateMonthlyDue", "bulkAddMonthlyDues",
   "addAnnualDue", "updateAnnualDue", "addAnnualDuePayment",
   "addSpecialDue", "updateSpecialDue", "addSpecialDuePayment",
   "addSpecialDueDefinition", "deleteSpecialDueDefinition",

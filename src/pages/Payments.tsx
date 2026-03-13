@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getMonthlyDues, getAnnualDues, getSpecialDues,
-  addMonthlyDue, getMembers, isConfigured,
+  addMonthlyDue, bulkAddMonthlyDues, getMembers, isConfigured,
   getGroups, getSettings, addAnnualDuePayment, addSpecialDuePayment,
   getSpecialDueDefinitions, addAnnualDue, addSpecialDue,
   getPaymentRecords, addPaymentRecord, deletePaymentRecord, lookupReceipt,
