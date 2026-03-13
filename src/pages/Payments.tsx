@@ -662,6 +662,7 @@ const Payments = () => {
       queryClient.invalidateQueries({ queryKey: ["memberSpecialDues", record.memberId] });
       queryClient.invalidateQueries({ queryKey: ["memberSummary", record.memberId] });
       queryClient.invalidateQueries({ queryKey: ["member", record.memberId] });
+      setLastSyncTime(new Date());
       toast({
         title: "সফল!",
         description: withReversal
