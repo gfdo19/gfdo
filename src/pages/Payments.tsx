@@ -1053,6 +1053,21 @@ const Payments = () => {
                   (r.receiver || "").toLowerCase().includes(q)
                 );
               })
+              .sort((a, b) => {
+                const mA = members.find(m => m.id === a.memberId || m.name === a.memberName);
+                const mB = members.find(m => m.id === b.memberId || m.name === b.memberName);
+                const roleOrder: Record<string, number> = { administrator: 0, admin: 0, member: 1 };
+                const statusOrder: Record<string, number> = { active: 1, inactive: 2, leave: 3 };
+                const rA = roleOrder[mA?.role || "member"] ?? 1;
+                const rB = roleOrder[mB?.role || "member"] ?? 1;
+                if (rA !== rB) return rA - rB;
+                const sA = statusOrder[(mA as any)?.memberStatus || "active"] ?? 1;
+                const sB = statusOrder[(mB as any)?.memberStatus || "active"] ?? 1;
+                if (sA !== sB) return sA - sB;
+                const idA = parseInt(mA?.memberId || "9999", 10);
+                const idB = parseInt(mB?.memberId || "9999", 10);
+                return idA - idB;
+              })
               .map((record) => (
               <div
                 key={record.id}

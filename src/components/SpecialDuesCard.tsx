@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatBDShortDate } from "@/lib/dateUtils";
 import type { SpecialDue, SpecialDueDefinition } from "@/lib/types";
 import FileUpload from "@/components/FileUpload";
 import { lookupReceipt } from "@/lib/googleSheets";
@@ -222,7 +223,7 @@ const SpecialDuesCard = ({
                             <p className="text-xs font-semibold text-foreground">৳{p.amount.toLocaleString("bn-BD")}</p>
                             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                               <span className="flex items-center gap-0.5">
-                                <Calendar className="h-2.5 w-2.5" /> {p.paidDate}
+                                <Calendar className="h-2.5 w-2.5" /> {formatBDShortDate(p.paidDate)}
                               </span>
                               {p.receiptNumber && (
                                 <span className="flex items-center gap-0.5">
