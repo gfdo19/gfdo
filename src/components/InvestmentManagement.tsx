@@ -634,7 +634,7 @@ const InvestmentManagement = ({ canManage, totalInvestment, totalReturn, isAdmin
                               </div>
                               <div>
                                 <p className="text-xs font-medium text-foreground">আদায়/ফেরত</p>
-                                <p className="text-[10px] text-muted-foreground">{pay.paidDate}</p>
+                                <p className="text-[10px] text-muted-foreground">{formatBDShortDate(pay.paidDate)}</p>
                                 {pay.note && <p className="text-[10px] text-muted-foreground">{pay.note}</p>}
                               </div>
                             </div>

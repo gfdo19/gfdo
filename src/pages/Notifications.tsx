@@ -202,7 +202,7 @@ const Notifications = () => {
                     </p>
                     <div className="flex items-center gap-3 mt-2">
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-2.5 w-2.5" /> {(() => { try { const d = new Date(n.createdAt); return isNaN(d.getTime()) ? n.createdAt : d.toLocaleDateString("bn-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" }); } catch { return n.createdAt; } })()}
+                        <Clock className="h-2.5 w-2.5" /> {formatBDShortDate(n.createdAt)}
                       </span>
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                         <User className="h-2.5 w-2.5" /> {n.createdByName}

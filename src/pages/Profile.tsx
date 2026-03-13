@@ -619,7 +619,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                         <p className="font-medium text-foreground">{record.memberName}</p>
                         <p className="font-semibold text-primary">৳{record.grandTotal.toLocaleString("bn-BD")}</p>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">{record.paidDate} • রিসিট #{record.receiptNumber}</p>
+                      <p className="text-[11px] text-muted-foreground">{formatBDShortDate(record.paidDate)} • রিসিট #{record.receiptNumber}</p>
                       {(record.monthCount > 0 || record.annualAmount > 0 || Object.keys(record.specialAmounts || {}).length > 0) && (
                         <div className="mt-1 text-[10px] text-muted-foreground">
                           {record.monthCount > 0 && <span>মাসিক: {record.monthCount}টি • </span>}
