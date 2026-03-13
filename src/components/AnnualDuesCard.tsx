@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Calendar, CheckCircle2, XCircle, Clock,
-  Image, Hash, User, ChevronDown, ChevronUp, Banknote, History
+  Image, Hash, User, ChevronDown, ChevronUp, Banknote, History, Trash2, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AnnualDue, AnnualDuePayment, Group } from "@/lib/types";
@@ -21,12 +21,13 @@ interface AnnualDuesCardProps {
     receiptNumber: string;
     receiptUrl: string;
   }) => Promise<void>;
+  onDeletePayment?: (dueId: string, paymentId: string, amount: number, receiptNumber: string) => Promise<void>;
   onImageView?: (url: string, title: string) => void;
 }
 
 const AnnualDuesCard = ({
   annualDues, memberGroup, groups, isAdmin, memberId,
-  memberShares = 1, onAddPayment, onImageView
+  memberShares = 1, onAddPayment, onDeletePayment, onImageView
 }: AnnualDuesCardProps) => {
   const groupData = groups.find(g => g.name === memberGroup);
   const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
@@ -40,7 +41,7 @@ const AnnualDuesCard = ({
 
   const [expandedYear, setExpandedYear] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  
+  const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
 
   // Generate years from first full year to current (and beyond for advance)
   const years: number[] = [];
@@ -276,7 +277,9 @@ const AnnualDuesCard = ({
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                     পেমেন্ট হিস্ট্রি ({payments.length} কিস্তি)
                   </p>
-                  {payments.map((p, i) => (
+                  {payments.map((p, i) => {
+                    const dueRecord = annualDues.find(d => String(d.year) === String(year));
+                    return (
                     <div key={p.id || i} className="rounded-lg bg-card p-2.5 border border-border/30">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -284,7 +287,7 @@ const AnnualDuesCard = ({
                             <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                           </div>
                           <div>
-                            <p className="text-xs font-semibold text-foreground">৳{p.amount.toLocaleString("bn-BD")}</p>
+                            <p className="text-xs font-semibold text-foreground">৳{Number(p.amount).toLocaleString("bn-BD")}</p>
                             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                               <span className="flex items-center gap-0.5">
                                 <Calendar className="h-2.5 w-2.5" /> {formatBDShortDate(p.paidDate)}
@@ -311,10 +314,29 @@ const AnnualDuesCard = ({
                               <Image className="h-3 w-3 text-primary" />
                             </button>
                           )}
+                          {isAdmin && onDeletePayment && dueRecord && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (confirm(`৳${Number(p.amount).toLocaleString("bn-BD")} পেমেন্ট ডিলিট করবেন?`)) {
+                                  setDeletingPaymentId(p.id);
+                                  onDeletePayment(dueRecord.id, p.id, Number(p.amount), p.receiptNumber || "")
+                                    .finally(() => setDeletingPaymentId(null));
+                                }
+                              }}
+                              disabled={deletingPaymentId === p.id}
+                              className="flex h-6 w-6 items-center justify-center rounded-md bg-destructive/10 hover:bg-destructive/20 transition-colors"
+                            >
+                              {deletingPaymentId === p.id
+                                ? <Loader2 className="h-3 w-3 text-destructive animate-spin" />
+                                : <Trash2 className="h-3 w-3 text-destructive" />}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

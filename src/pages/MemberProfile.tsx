@@ -581,6 +581,14 @@ const MemberProfile = () => {
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
                   toast({ title: "সংরক্ষিত!", description: "এককালীন চাঁদা জমা হয়েছে" });
                 }}
+                onDeletePayment={async (dueId, paymentId, amount, receiptNumber) => {
+                  const { reverseAnnualDuePayment } = await import("@/lib/googleSheets");
+                  await reverseAnnualDuePayment(id!, amount, receiptNumber);
+                  queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
+                  queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+                  queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  toast({ title: "সফল!", description: "বাৎসরিক চাঁদার পেমেন্ট ডিলিট হয়েছে।" });
+                }}
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
               />
 
