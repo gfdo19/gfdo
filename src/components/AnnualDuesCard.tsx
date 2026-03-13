@@ -115,17 +115,28 @@ const AnnualDuesCard = ({
 
   const totalUnpaid = Math.max(0, totalTarget - totalAllPaid);
 
+  const normalizeYearValue = (value: unknown): number => {
+    const raw = String(value ?? "").trim();
+    const en = raw.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+    const match = en.match(/\d{4}/);
+    return match ? Number(match[0]) : NaN;
+  };
+
   // Get payments for a specific year from annualDues
   const getYearPayments = (year: number): AnnualDuePayment[] => {
-    const due = annualDues.find(d => String(d.year).trim() === String(year).trim());
+    const due = annualDues.find(d => normalizeYearValue(d.year) === year);
     if (!due) return [];
 
-    if (Array.isArray(due.payments) && due.payments.length > 0) return due.payments;
+    if (Array.isArray(due.payments) && due.payments.length > 0) {
+      return due.payments.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+    }
 
-    if (typeof due.payments === 'string' && due.payments) {
+    if (typeof due.payments === "string" && due.payments) {
       try {
         const parsed = JSON.parse(due.payments);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+        }
       } catch {
         // ignore and fallback below
       }
