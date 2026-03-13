@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { sortMembers } from "@/lib/memberSort";
 import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image, Search, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
