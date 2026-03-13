@@ -33,7 +33,7 @@ const BottomNav = React.forwardRef<HTMLElement, Record<string, never>>(
               <button
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all duration-200 ${
+                className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 touch-feedback transition-all duration-200 ${
                   isActive
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground"
@@ -47,7 +47,7 @@ const BottomNav = React.forwardRef<HTMLElement, Record<string, never>>(
                 />
                 <span className="text-[10px] font-medium">{item.label}</span>
                 {isActive && (
-                  <div className="h-0.5 w-4 rounded-full bg-primary" />
+                  <div className="h-0.5 w-4 rounded-full bg-primary animate-scale-in" />
                 )}
               </button>
             );
