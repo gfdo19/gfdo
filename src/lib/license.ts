@@ -191,7 +191,7 @@ export async function loadLicenseFromRegistry(samitiCode: string): Promise<strin
     const code = samitiCode.trim().toUpperCase();
     const { data } = await supabase
       .from("samiti_registry")
-      .select("license_key, license_type, license_expires_at")
+      .select("code, name, license_key, license_type, license_expires_at")
       .eq("code", code)
       .maybeSingle();
 
@@ -199,7 +199,7 @@ export async function loadLicenseFromRegistry(samitiCode: string): Promise<strin
       // Fallback case-insensitive
       const fallback = await supabase
         .from("samiti_registry")
-        .select("license_key, license_type, license_expires_at")
+        .select("code, name, license_key, license_type, license_expires_at")
         .ilike("code", code)
         .maybeSingle();
       if (!fallback.data) return null;
