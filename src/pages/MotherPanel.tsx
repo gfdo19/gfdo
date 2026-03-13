@@ -574,7 +574,7 @@ const MotherPanel = () => {
                 size="sm"
                 className="text-xs"
                 onClick={() => {
-                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → gfdo.com`);
+                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → ${MAIN_DOMAIN}`);
                   setCopiedDns(true);
                   toast.success("DNS তথ্য কপি হয়েছে!");
                   setTimeout(() => setCopiedDns(false), 2000);
