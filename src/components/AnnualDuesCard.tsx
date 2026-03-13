@@ -59,11 +59,11 @@ const AnnualDuesCard = ({
     }
     
     if (payments.length > 0) {
-      payments.forEach(p => allPayments.push({ ...p, year: d.year }));
-    } else if (d.amount > 0) {
+      payments.forEach(p => allPayments.push({ ...p, amount: Number((p as AnnualDuePayment).amount || 0), year: d.year }));
+    } else if (Number(d.amount || 0) > 0) {
       allPayments.push({
         id: d.id,
-        amount: d.amount,
+        amount: Number(d.amount || 0),
         paidDate: d.paidDate,
         receiver: d.receiver,
         receiptNumber: "",
