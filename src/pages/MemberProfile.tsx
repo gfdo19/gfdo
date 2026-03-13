@@ -582,12 +582,39 @@ const MemberProfile = () => {
                   toast({ title: "সংরক্ষিত!", description: "এককালীন চাঁদা জমা হয়েছে" });
                 }}
                 onDeletePayment={async (dueId, paymentId, amount, receiptNumber) => {
-                  const { reverseAnnualDuePayment } = await import("@/lib/googleSheets");
-                  await reverseAnnualDuePayment(id!, amount, receiptNumber);
+                  const { getAnnualDues, reverseAnnualDuePayment, updateAnnualDue } = await import("@/lib/googleSheets");
+
+                  // Try precise reversal using all payments under this due
+                  const dues = await getAnnualDues(id!);
+                  const due = dues.find((d) => d.id === dueId);
+
+                  const payments = Array.isArray(due?.payments)
+                    ? due!.payments
+                    : (typeof due?.payments === "string" && due.payments
+                      ? (() => { try { return JSON.parse(due.payments); } catch { return []; } })()
+                      : []);
+
+                  if (payments.length > 0) {
+                    for (const p of payments) {
+                      await reverseAnnualDuePayment(id!, Number(p.amount || 0), String(p.receiptNumber || ""));
+                    }
+                  } else {
+                    await reverseAnnualDuePayment(id!, Number(amount || 0), String(receiptNumber || ""));
+                  }
+
+                  // Safety reset for stale legacy rows
+                  await updateAnnualDue(dueId, {
+                    amount: 0,
+                    status: "unpaid",
+                    paidDate: "",
+                    receiver: "",
+                    receiptUrl: "",
+                  });
+
                   queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
                   queryClient.invalidateQueries({ queryKey: ["annualDues"] });
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
-                  toast({ title: "সফল!", description: "বাৎসরিক চাঁদার পেমেন্ট ডিলিট হয়েছে।" });
+                  toast({ title: "সফল!", description: "বাৎসরিক চাঁদা রিসেট হয়েছে।" });
                 }}
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
               />

@@ -59,11 +59,11 @@ const AnnualDuesCard = ({
     }
     
     if (payments.length > 0) {
-      payments.forEach(p => allPayments.push({ ...p, year: d.year }));
-    } else if (d.amount > 0) {
+      payments.forEach(p => allPayments.push({ ...p, amount: Number((p as AnnualDuePayment).amount || 0), year: d.year }));
+    } else if (Number(d.amount || 0) > 0) {
       allPayments.push({
         id: d.id,
-        amount: d.amount,
+        amount: Number(d.amount || 0),
         paidDate: d.paidDate,
         receiver: d.receiver,
         receiptNumber: "",
@@ -115,17 +115,28 @@ const AnnualDuesCard = ({
 
   const totalUnpaid = Math.max(0, totalTarget - totalAllPaid);
 
+  const normalizeYearValue = (value: unknown): number => {
+    const raw = String(value ?? "").trim();
+    const en = raw.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+    const match = en.match(/\d{4}/);
+    return match ? Number(match[0]) : NaN;
+  };
+
   // Get payments for a specific year from annualDues
   const getYearPayments = (year: number): AnnualDuePayment[] => {
-    const due = annualDues.find(d => String(d.year).trim() === String(year).trim());
+    const due = annualDues.find(d => normalizeYearValue(d.year) === year);
     if (!due) return [];
 
-    if (Array.isArray(due.payments) && due.payments.length > 0) return due.payments;
+    if (Array.isArray(due.payments) && due.payments.length > 0) {
+      return due.payments.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+    }
 
-    if (typeof due.payments === 'string' && due.payments) {
+    if (typeof due.payments === "string" && due.payments) {
       try {
         const parsed = JSON.parse(due.payments);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+        }
       } catch {
         // ignore and fallback below
       }
@@ -254,6 +265,8 @@ const AnnualDuesCard = ({
           const isAdvance = year > currentYear;
           const isExpanded = expandedYear === year;
           const payments = getYearPayments(year);
+          const dueRecord = annualDues.find(d => normalizeYearValue(d.year) === year);
+          const canExpand = payments.length > 0 || !!dueRecord;
 
           return (
             <div key={year}>
@@ -289,21 +302,43 @@ const AnnualDuesCard = ({
                       <p className="text-xs font-bold text-foreground">জমা: ৳{paid.toLocaleString("bn-BD")}</p>
                       {remaining > 0 && <p className="text-[10px] text-destructive font-medium">বাকি: ৳{remaining.toLocaleString("bn-BD")}</p>}
                     </div>
-                    {payments.length > 0 && (
-                      isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    )}
+                    {canExpand && (isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />)}
                   </div>
                 </div>
               </button>
 
               {/* Expanded Payment History */}
-              {isExpanded && payments.length > 0 && (
+              {isExpanded && canExpand && (
                 <div className="bg-secondary/20 px-4 py-3 space-y-2">
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                     পেমেন্ট হিস্ট্রি ({payments.length} কিস্তি)
                   </p>
+
+                  {payments.length === 0 && (
+                    <div className="rounded-lg bg-card p-3 border border-border/30">
+                      <p className="text-xs text-muted-foreground">এই বছরের কিস্তি লিস্ট পাওয়া যায়নি, কিন্তু রেকর্ড আছে।</p>
+                      {isAdmin && onDeletePayment && dueRecord && Number(dueRecord.amount || 0) > 0 && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="mt-2 h-8"
+                          onClick={() => {
+                            if (confirm(`${year} সালের ৳${Number(dueRecord.amount || 0).toLocaleString("bn-BD")} বাৎসরিক জমা রিসেট করবেন?`)) {
+                              setDeletingPaymentId(`year-${year}`);
+                              onDeletePayment(dueRecord.id, `year-${year}`, Number(dueRecord.amount || 0), "")
+                                .finally(() => setDeletingPaymentId(null));
+                            }
+                          }}
+                          disabled={deletingPaymentId === `year-${year}`}
+                        >
+                          {deletingPaymentId === `year-${year}` ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Trash2 className="h-3.5 w-3.5 mr-1" />}
+                          এই বছরের জমা রিসেট করুন
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
                   {payments.map((p, i) => {
-                    const dueRecord = annualDues.find(d => String(d.year) === String(year));
                     return (
                     <div key={p.id || i} className="rounded-lg bg-card p-2.5 border border-border/30">
                       <div className="flex items-center justify-between">
@@ -344,15 +379,15 @@ const AnnualDuesCard = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (confirm(`৳${Number(p.amount).toLocaleString("bn-BD")} পেমেন্ট ডিলিট করবেন?`)) {
-                                  setDeletingPaymentId(p.id);
-                                  onDeletePayment(dueRecord.id, p.id, Number(p.amount), p.receiptNumber || "")
+                                  setDeletingPaymentId(String(p.id));
+                                  onDeletePayment(dueRecord.id, String(p.id), Number(p.amount), p.receiptNumber || "")
                                     .finally(() => setDeletingPaymentId(null));
                                 }
                               }}
-                              disabled={deletingPaymentId === p.id}
+                              disabled={deletingPaymentId === String(p.id)}
                               className="flex h-6 w-6 items-center justify-center rounded-md bg-destructive/10 hover:bg-destructive/20 transition-colors"
                             >
-                              {deletingPaymentId === p.id
+                              {deletingPaymentId === String(p.id)
                                 ? <Loader2 className="h-3 w-3 text-destructive animate-spin" />
                                 : <Trash2 className="h-3 w-3 text-destructive" />}
                             </button>
