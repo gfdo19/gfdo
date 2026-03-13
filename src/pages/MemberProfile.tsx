@@ -96,11 +96,17 @@ const MemberProfile = () => {
     username: "rahim", password: "", role: "member", avatar: "র", joinDate: "2024-01-01", active: true, agreementPaper: "",
   };
 
-  const { data: member = mockMember, isLoading } = useQuery({
+  const cachedMembers = queryClient.getQueryData<Member[]>(["members"]) || [];
+  const cachedMember = cachedMembers.find((m) => m.id === id);
+
+  const { data: memberData, isLoading } = useQuery({
     queryKey: ["member", id],
     queryFn: () => getMember(id!),
     enabled: configured && !!id,
+    initialData: cachedMember,
   });
+
+  const member = memberData || cachedMember || mockMember;
 
   const { data: summary } = useQuery({
     queryKey: ["memberSummary", id],
