@@ -147,7 +147,7 @@ const Reports = () => {
           if (userRole === "admin") {
             members = members.filter(m => m.assignedAdmin === user.id);
           }
-          html = generateMemberListHTML(members, orgName, samitiCode);
+          html = generateMemberListHTML(sortMembers(members), orgName, samitiCode);
           break;
         }
         case "withdrawal-inactive": {
