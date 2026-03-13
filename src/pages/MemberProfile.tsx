@@ -621,7 +621,11 @@ const MemberProfile = () => {
 
                   queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", id] });
                   queryClient.invalidateQueries({ queryKey: ["annualDues"] });
+                  queryClient.invalidateQueries({ queryKey: ["allAnnualDues"] });
+                  queryClient.invalidateQueries({ queryKey: ["myAnnualDues"] });
                   queryClient.invalidateQueries({ queryKey: ["memberSummary", id] });
+                  queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
+                  queryClient.invalidateQueries({ queryKey: ["financeSummary"] });
                   toast({ title: "সফল!", description: "বাৎসরিক চাঁদা ডিলিট হয়েছে।" });
                 }}
                 onImageView={(url, title) => setShowImageDialog({ url, title })}
