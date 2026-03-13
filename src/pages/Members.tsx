@@ -147,24 +147,7 @@ const Members = () => {
       const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
       return matchSearch && matchGroup && matchStatus;
     });
-
-    // Sort: admins first, then by status (active → inactive → leave), then by memberId
-    const statusOrder: Record<string, number> = { active: 1, inactive: 2, leave: 3 };
-    const roleOrder: Record<string, number> = { administrator: 0, admin: 0, member: 1 };
-
-    return list.sort((a, b) => {
-      const roleA = roleOrder[a.role] ?? 1;
-      const roleB = roleOrder[b.role] ?? 1;
-      if (roleA !== roleB) return roleA - roleB;
-
-      const statusA = statusOrder[a.memberStatus || "active"] ?? 1;
-      const statusB = statusOrder[b.memberStatus || "active"] ?? 1;
-      if (statusA !== statusB) return statusA - statusB;
-
-      const idA = parseInt(a.memberId || "9999", 10);
-      const idB = parseInt(b.memberId || "9999", 10);
-      return idA - idB;
-    });
+    return sortMembers(list);
   }, [displayMembers, search, activeGroup, activeStatus]);
 
   const handleAddMember = () => {
