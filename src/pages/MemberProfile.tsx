@@ -267,50 +267,52 @@ const MemberProfile = () => {
                (now.getMonth() - groupStartDate.getMonth()) + 1
              );
              
-             // Calculate annual total from actual annualDues data
+              const safeNum = (v: unknown): number => { const n = Number(v); return isNaN(n) ? 0 : n; };
+
+              // Calculate annual total from actual annualDues data
              const totalAnnualPaid = annualDues.reduce((sum, d) => {
-               if (d.payments && d.payments.length > 0) {
-                 return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-               }
-               return sum + (d.amount || 0);
-             }, 0);
-             // Calculate special total from actual specialDues data
-             const totalSpecialPaid = specialDues.reduce((sum, d) => {
-               if (d.payments && d.payments.length > 0) {
-                 return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-               }
-               return sum + (d.amount || 0);
-             }, 0);
-              // Monthly total
-              const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-              const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
-              const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
+                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
+                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
+                }
+                return sum + safeNum(d.amount);
+              }, 0);
+              // Calculate special total from actual specialDues data
+              const totalSpecialPaid = specialDues.reduce((sum, d) => {
+                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
+                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
+                }
+                return sum + safeNum(d.amount);
+              }, 0);
+               // Monthly total
+               const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + safeNum(d.amount), 0);
+               const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
+               const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
 
-              // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
-              const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
-              const deduction = applyWithdrawalDeduction(totalMonthlyPaid, totalAnnualPaid, totalSpecialPaid, totalWithdrawn);
-              
-              const grandTotalCalc = deduction.effectiveMonthlyPaid + deduction.effectiveAnnualPaid + deduction.effectiveSpecialPaid;
-
-               // Calculate total monthly due using rate ranges × shares
-               const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
-               const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - deduction.effectiveMonthlyPaid);
+               // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
+               const totalWithdrawn = withdrawals.reduce((sum, w) => sum + safeNum(w.amount), 0);
+               const deduction = applyWithdrawalDeduction(totalMonthlyPaid, totalAnnualPaid, totalSpecialPaid, totalWithdrawn);
                
-               // Annual due remaining: use group's annualDueAmount × shares × number of expected years
-               const annualRate = (memberGroup?.annualDueAmount || 0) * memberShares;
-               const startMonth2 = groupStartDate.getMonth();
-               const startYear2 = groupStartDate.getFullYear();
-               const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
-               const currentYear = now.getFullYear();
-               const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
-               const totalAnnualExpected = annualRate * expectedAnnualYears;
-               const annualDueRemaining = Math.max(0, totalAnnualExpected - deduction.effectiveAnnualPaid);
+               const grandTotalCalc = deduction.effectiveMonthlyPaid + deduction.effectiveAnnualPaid + deduction.effectiveSpecialPaid;
 
-               // Special due remaining: use definitions × shares
-               const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
-               const specialDueRemaining = Math.max(0, totalSpecialExpected - deduction.effectiveSpecialPaid);
+                // Calculate total monthly due using rate ranges × shares
+                const totalMonthlyDueAmount = memberGroup ? calculateTotalMonthlyDue(groupStartDate, memberGroup.monthlyRates) * memberShares : 0;
+                const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - deduction.effectiveMonthlyPaid);
+                
+                // Annual due remaining: use group's annualDueAmount × shares × number of expected years
+                const annualRate = safeNum(memberGroup?.annualDueAmount) * memberShares;
+                const startMonth2 = groupStartDate.getMonth();
+                const startYear2 = groupStartDate.getFullYear();
+                const firstFullYear = startMonth2 === 0 ? startYear2 : startYear2 + 1;
+                const currentYear = now.getFullYear();
+                const expectedAnnualYears = Math.max(0, currentYear - firstFullYear + 1);
+                const totalAnnualExpected = annualRate * expectedAnnualYears;
+                const annualDueRemaining = Math.max(0, totalAnnualExpected - deduction.effectiveAnnualPaid);
 
-               const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
+                // Special due remaining: use definitions × shares
+                const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (safeNum(def.amount) * memberShares), 0);
+                const specialDueRemaining = Math.max(0, totalSpecialExpected - deduction.effectiveSpecialPaid);
+
+                const totalDueRemaining = monthlyDueRemaining + annualDueRemaining + specialDueRemaining;
 
              return (
                <>
