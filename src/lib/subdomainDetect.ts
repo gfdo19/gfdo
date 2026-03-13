@@ -20,43 +20,9 @@ const MAIN_DOMAINS = [
  *   id-preview--xxx.lovable.app → null
  */
 export function detectSubdomainCode(): string | null {
-  try {
-    const hostname = window.location.hostname;
-
-    // Skip localhost
-    if (hostname === "localhost" || hostname === "127.0.0.1") return null;
-
-    // Find which main domain this belongs to
-    for (const mainDomain of MAIN_DOMAINS) {
-      if (hostname.endsWith(mainDomain)) {
-        const prefix = hostname.slice(0, -(mainDomain.length + 1)); // remove ".domain.com"
-        
-        if (!prefix || prefix.includes("--") || prefix === "www") return null;
-        
-        // Could be multi-level like "app.dhaka" - take first part
-        const code = prefix.split(".")[0].toUpperCase();
-        
-        // Validate: only alphanumeric and hyphens, at least 2 chars
-        if (code.length >= 2 && /^[A-Z0-9-]+$/.test(code)) {
-          return code;
-        }
-        return null;
-      }
-    }
-
-    // Unknown domain - check if there's a subdomain
-    const parts = hostname.split(".");
-    if (parts.length >= 3) {
-      const code = parts[0].toUpperCase();
-      if (code !== "WWW" && code.length >= 2 && /^[A-Z0-9-]+$/.test(code)) {
-        return code;
-      }
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
+  // Subdomain detection disabled — samiti code entry is used instead.
+  // Re-enable this function when subdomain-based access is needed.
+  return null;
 }
 
 /**
