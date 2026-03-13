@@ -690,11 +690,14 @@ const Payments = () => {
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
         {/* Header with Add button */}
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">
-            পেমেন্ট হিস্ট্রি
-            <span className="ml-1.5 text-xs text-muted-foreground font-normal">({paymentRecords.length}টি)</span>
-          </h3>
+        <div className="mb-2 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              পেমেন্ট হিস্ট্রি
+              <span className="ml-1.5 text-xs text-muted-foreground font-normal">({paymentRecords.length}টি)</span>
+            </h3>
+            <LastSyncBadge lastSyncTime={lastSyncTime} />
+          </div>
           {admin && (
             <Dialog open={showAdd} onOpenChange={(open) => { setShowAdd(open); if (!open) resetForm(); }}>
               <DialogTrigger asChild>
