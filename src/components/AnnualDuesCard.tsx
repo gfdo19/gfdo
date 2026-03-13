@@ -117,12 +117,32 @@ const AnnualDuesCard = ({
 
   // Get payments for a specific year from annualDues
   const getYearPayments = (year: number): AnnualDuePayment[] => {
-    const due = annualDues.find(d => String(d.year) === String(year));
+    const due = annualDues.find(d => String(d.year).trim() === String(year).trim());
     if (!due) return [];
-    if (Array.isArray(due.payments)) return due.payments;
+
+    if (Array.isArray(due.payments) && due.payments.length > 0) return due.payments;
+
     if (typeof due.payments === 'string' && due.payments) {
-      try { return JSON.parse(due.payments); } catch { return []; }
+      try {
+        const parsed = JSON.parse(due.payments);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch {
+        // ignore and fallback below
+      }
     }
+
+    // Fallback: legacy/partial data where amount আছে কিন্তু payments array নেই
+    if (Number(due.amount || 0) > 0) {
+      return [{
+        id: `${due.id}_fallback`,
+        amount: Number(due.amount || 0),
+        paidDate: due.paidDate || "",
+        receiver: due.receiver || "",
+        receiptNumber: "",
+        receiptUrl: due.receiptUrl || "",
+      } as AnnualDuePayment];
+    }
+
     return [];
   };
 
