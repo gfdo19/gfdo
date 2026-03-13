@@ -955,20 +955,7 @@ const MemberProfile = () => {
                 <Label className="text-xs">সর্বোচ্চ উত্তোলনযোগ্য</Label>
                 <div className="rounded-lg bg-primary/10 px-3 py-2 text-center">
                   <p className="text-sm font-bold text-primary">
-                    ৳{(() => {
-                      const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                      const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                        if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                        return sum + (d.amount || 0);
-                      }, 0);
-                      const totalDeposited = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
-                      const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
-                      return Math.max(0, totalDeposited - totalWithdrawn).toLocaleString("bn-BD");
-                    })()}
+                    ৳{safeMaxWithdrawable.toLocaleString("bn-BD")}
                   </p>
                 </div>
               </div>
