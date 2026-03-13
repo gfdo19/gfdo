@@ -245,7 +245,8 @@ const MotherPanel = () => {
   const tabs = [
     { id: "overview" as const, label: "ওভারভিউ", icon: BarChart3 },
     { id: "licenses" as const, label: "লাইসেন্স", icon: KeyRound },
-    { id: "sms" as const, label: "SMS ক্রেডিট", icon: MessageSquare },
+    { id: "sms" as const, label: "SMS", icon: MessageSquare },
+    { id: "domains" as const, label: "ডোমেইন", icon: Globe },
   ];
 
   return (
