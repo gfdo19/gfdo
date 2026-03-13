@@ -27,7 +27,7 @@ interface AnnualDuesCardProps {
 
 const AnnualDuesCard = ({
   annualDues, memberGroup, groups, isAdmin, memberId,
-  memberShares = 1, onAddPayment, onImageView
+  memberShares = 1, onAddPayment, onDeletePayment, onImageView
 }: AnnualDuesCardProps) => {
   const groupData = groups.find(g => g.name === memberGroup);
   const startDate = groupData ? new Date(groupData.startDate) : new Date(2024, 0, 1);
