@@ -56,7 +56,7 @@ const AnnualDuesCard = ({
     // Legacy MySQL edge-case: amount/status already reset but old payment rows still returned
     if (isClearedButStale) return [];
 
-    const normalizePayment = (raw: any): AnnualDuePayment => ({
+    const normalizePayment = (raw: Partial<AnnualDuePayment>): AnnualDuePayment => ({
       id: String(raw?.id || ""),
       amount: Number(raw?.amount || 0),
       paidDate: String(raw?.paidDate || ""),
