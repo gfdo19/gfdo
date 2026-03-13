@@ -282,22 +282,11 @@ const MemberProfile = () => {
              
               const safeNum = (v: unknown): number => { const n = Number(v); return isNaN(n) ? 0 : n; };
 
-              // Calculate annual total from actual annualDues data
-             const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
-                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
-                }
-                return sum + safeNum(d.amount);
-              }, 0);
-              // Calculate special total from actual specialDues data
-              const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                if (d.payments && Array.isArray(d.payments) && d.payments.length > 0) {
-                  return sum + d.payments.reduce((s, p) => s + safeNum(p.amount), 0);
-                }
-                return sum + safeNum(d.amount);
-              }, 0);
+               // Calculate annual/special totals from reconciled dues data
+               const totalAnnualPaid = safeTotalAnnualPaid;
+               const totalSpecialPaid = safeTotalSpecialPaid;
                // Monthly total
-               const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + safeNum(d.amount), 0);
+               const totalMonthlyPaid = safeTotalMonthlyPaid;
                const paidMonths = monthlyDues.filter(d => d.status === "paid").length;
                const remainingMonths = Math.max(0, totalPossibleMonths - paidMonths);
 
