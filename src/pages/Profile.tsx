@@ -10,8 +10,8 @@ import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentR
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { getTotalDuePaidAmount } from "@/lib/duePayments";
+import { getDriveImageUrl } from "@/lib/driveImage";
 import { formatBDShortDate } from "@/lib/dateUtils";
-import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import StatCard from "@/components/StatCard";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
