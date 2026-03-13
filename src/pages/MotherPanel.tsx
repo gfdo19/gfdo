@@ -152,7 +152,7 @@ const MotherPanel = () => {
       toast.error("সমিতি কোড এবং নাম দিন"); return;
     }
     const code = domSamitiCode.toUpperCase().trim();
-    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + ".gfdo.com";
+    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + "." + MAIN_DOMAIN;
     const allDomains = getDomains();
     const existing = allDomains.find(d => d.samitiCode === code);
     if (existing) {
