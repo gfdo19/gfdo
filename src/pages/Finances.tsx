@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, ArrowDownRight, Loader2, Plus, HandCoins, Receipt, Trash2, Eye, X, CheckCircle2 } from "lucide-react";
+import { sortMembers } from "@/lib/memberSort";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getFinanceSummary, getExpenses, addExpense, isConfigured, getBankTransactions, addBankTransaction, deleteBankTransaction, getMembers, getPaymentRecords, approveBankTransaction, getInvestments, getWithdrawals } from "@/lib/googleSheets";
 import InvestmentManagement from "@/components/InvestmentManagement";
@@ -97,7 +98,7 @@ const Finances = () => {
   });
 
   // অ্যাডমিন তালিকা (administrator + admin)
-  const adminMembers = members.filter(m => m.role === "admin" || m.role === "administrator");
+  const adminMembers = sortMembers(members.filter(m => m.role === "admin" || m.role === "administrator"));
 
   const addExpenseMutation = useMutation({
     mutationFn: () => addExpense({

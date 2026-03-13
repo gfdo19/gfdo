@@ -1,5 +1,6 @@
 import { useMemo, useCallback } from "react";
 import type { Member } from "@/lib/types";
+import { sortMembers } from "@/lib/memberSort";
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -279,13 +280,13 @@ const Dashboard = () => {
 
   // Members under this admin (for admin-only role) — admin themselves is always included as a member
   const myMembers = useMemo(() => {
-    if (!isAdminOnly) return members;
+    if (!isAdminOnly) return sortMembers(members);
     const filtered = members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId);
     const adminSelf = members.find(m => m.id === user?.id || m.memberId === user?.memberId);
     if (adminSelf && !filtered.some(m => m.id === adminSelf.id)) {
       filtered.push(adminSelf);
     }
-    return filtered;
+    return sortMembers(filtered);
   }, [isAdminOnly, members, user]);
 
   const adminDuesCalc = useMemo(() => 

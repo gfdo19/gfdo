@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { sortMembers } from "@/lib/memberSort";
 import { CalendarDays, Clock, CheckCircle2, XCircle, Plus, Loader2, Upload, Receipt, Eye, Trash2, X, Image, Search, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,15 +134,16 @@ const Payments = () => {
     [isAdminOnly, allPaymentRecords, myMemberIds]
   );
   
-  // Members available for payment form
-  const payableMembers = useMemo(() => isAdminOnly
-    ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id))
-    : members.filter(m => m.active !== false && m.role !== "administrator"),
-    [isAdminOnly, members, user]
-  );
+  // Members available for payment form — sorted by standard order
+  const payableMembers = useMemo(() => {
+    const list = isAdminOnly
+      ? members.filter(m => m.active !== false && m.role !== "administrator" && (m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId || m.id === user?.id))
+      : members.filter(m => m.active !== false && m.role !== "administrator");
+    return sortMembers(list);
+  }, [isAdminOnly, members, user]);
 
   // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
-  const adminMembers = useMemo(() => members.filter(m => m.role === "admin" || m.role === "administrator"), [members]);
+  const adminMembers = useMemo(() => sortMembers(members.filter(m => m.role === "admin" || m.role === "administrator")), [members]);
 
   // Auto-set receiver for non-administrator admins
   useEffect(() => {
