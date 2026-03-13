@@ -249,6 +249,31 @@ try {
             jsonResponse(['result' => $d]);
             break;
 
+        // ===== BULK MONTHLY DUES (একসাথে অনেক মাস) =====
+        case 'bulkAddMonthlyDues':
+            $dues = $input['dues'] ?? [];
+            if (empty($dues)) {
+                jsonResponse(['result' => ['inserted' => 0, 'records' => []]]);
+                break;
+            }
+            $pdo->beginTransaction();
+            try {
+                $stmt = $pdo->prepare("INSERT INTO monthly_dues (id, memberId, month, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?)");
+                $results = [];
+                foreach ($dues as $d) {
+                    $id = generateId();
+                    $stmt->execute([$id, $d['memberId'], $d['month'], $d['amount'], $d['status'] ?? 'paid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
+                    $d['id'] = $id;
+                    $results[] = $d;
+                }
+                $pdo->commit();
+                jsonResponse(['result' => ['inserted' => count($results), 'records' => $results]]);
+            } catch (Exception $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
+            break;
+
         case 'updateMonthlyDue':
             $id = $input['id'];
             $d = $input['due'];
