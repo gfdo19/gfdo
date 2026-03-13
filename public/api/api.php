@@ -102,7 +102,7 @@ function triggerAutoSync($pdo, $changedTable = '') {
 // অ্যাকশন → টেবিল ম্যাপিং (অটো-সিঙ্ক)
 $ACTION_TABLE_MAP = [
     'addMember' => 'members', 'updateMember' => 'members',
-    'addMonthlyDue' => 'monthly_dues', 'updateMonthlyDue' => 'monthly_dues',
+    'addMonthlyDue' => 'monthly_dues', 'updateMonthlyDue' => 'monthly_dues', 'bulkAddMonthlyDues' => 'monthly_dues',
     'addAnnualDue' => 'annual_dues', 'updateAnnualDue' => 'annual_dues', 'addAnnualDuePayment' => 'annual_dues',
     'addSpecialDue' => 'special_dues', 'updateSpecialDue' => 'special_dues', 'addSpecialDuePayment' => 'special_dues',
     'addSpecialDueDefinition' => 'special_due_definitions', 'deleteSpecialDueDefinition' => 'special_due_definitions',
@@ -247,6 +247,31 @@ try {
             $stmt->execute([$id, $d['memberId'], $d['month'], $d['amount'], $d['status'] ?? 'unpaid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
             $d['id'] = $id;
             jsonResponse(['result' => $d]);
+            break;
+
+        // ===== BULK MONTHLY DUES (একসাথে অনেক মাস) =====
+        case 'bulkAddMonthlyDues':
+            $dues = $input['dues'] ?? [];
+            if (empty($dues)) {
+                jsonResponse(['result' => ['inserted' => 0, 'records' => []]]);
+                break;
+            }
+            $pdo->beginTransaction();
+            try {
+                $stmt = $pdo->prepare("INSERT INTO monthly_dues (id, memberId, month, amount, status, paidDate, receiver, receiptUrl) VALUES (?,?,?,?,?,?,?,?)");
+                $results = [];
+                foreach ($dues as $d) {
+                    $id = generateId();
+                    $stmt->execute([$id, $d['memberId'], $d['month'], $d['amount'], $d['status'] ?? 'paid', $d['paidDate'] ?? '', $d['receiver'] ?? '', $d['receiptUrl'] ?? '']);
+                    $d['id'] = $id;
+                    $results[] = $d;
+                }
+                $pdo->commit();
+                jsonResponse(['result' => ['inserted' => count($results), 'records' => $results]]);
+            } catch (Exception $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             break;
 
         case 'updateMonthlyDue':

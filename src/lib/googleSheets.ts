@@ -15,7 +15,7 @@ export function setDualSync(enabled: boolean) {
 // Write actions that should be mirrored to the other backend
 const WRITE_ACTIONS = [
   "addMember", "updateMember",
-  "addMonthlyDue", "updateMonthlyDue",
+  "addMonthlyDue", "updateMonthlyDue", "bulkAddMonthlyDues",
   "addAnnualDue", "updateAnnualDue", "addAnnualDuePayment",
   "addSpecialDue", "updateSpecialDue", "addSpecialDuePayment",
   "addSpecialDueDefinition", "deleteSpecialDueDefinition",
@@ -278,6 +278,10 @@ export const getMonthlyDues = (memberId?: string): Promise<MonthlyDue[]> =>
 
 export const addMonthlyDue = (due: Omit<MonthlyDue, "id">): Promise<MonthlyDue> =>
   apiCall<MonthlyDue>("addMonthlyDue", { due });
+
+// Bulk add monthly dues (MySQL only - single request for all months)
+export const bulkAddMonthlyDues = (dues: Omit<MonthlyDue, "id">[]): Promise<{ inserted: number; records: MonthlyDue[] }> =>
+  apiCall<{ inserted: number; records: MonthlyDue[] }>("bulkAddMonthlyDues", { dues });
 
 export const updateMonthlyDue = (id: string, due: Partial<MonthlyDue>): Promise<MonthlyDue> =>
   apiCall<MonthlyDue>("updateMonthlyDue", { id, due });
