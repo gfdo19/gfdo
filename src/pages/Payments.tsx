@@ -20,6 +20,7 @@ import { getDriveImageUrl } from "@/lib/driveImage";
 import PageHeader from "@/components/PageHeader";
 import BottomNav from "@/components/BottomNav";
 import FileUpload from "@/components/FileUpload";
+import LastSyncBadge from "@/components/LastSyncBadge";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
