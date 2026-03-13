@@ -143,7 +143,7 @@ const Payments = () => {
   }, [isAdminOnly, members, user]);
 
   // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
-  const adminMembers = useMemo(() => members.filter(m => m.role === "admin" || m.role === "administrator"), [members]);
+  const adminMembers = useMemo(() => sortMembers(members.filter(m => m.role === "admin" || m.role === "administrator")), [members]);
 
   // Auto-set receiver for non-administrator admins
   useEffect(() => {

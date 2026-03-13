@@ -280,13 +280,13 @@ const Dashboard = () => {
 
   // Members under this admin (for admin-only role) — admin themselves is always included as a member
   const myMembers = useMemo(() => {
-    if (!isAdminOnly) return members;
+    if (!isAdminOnly) return sortMembers(members);
     const filtered = members.filter(m => m.assignedAdmin === user?.id || m.assignedAdmin === user?.memberId);
     const adminSelf = members.find(m => m.id === user?.id || m.memberId === user?.memberId);
     if (adminSelf && !filtered.some(m => m.id === adminSelf.id)) {
       filtered.push(adminSelf);
     }
-    return filtered;
+    return sortMembers(filtered);
   }, [isAdminOnly, members, user]);
 
   const adminDuesCalc = useMemo(() => 
