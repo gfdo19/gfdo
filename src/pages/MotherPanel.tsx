@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, KeyRound, Copy, Shield, Users, MessageSquare, BarChart3, Eye, EyeOff, ShieldCheck, XCircle, RefreshCw, Trash2, CreditCard, Building2 } from "lucide-react";
+import { ArrowLeft, KeyRound, Copy, Shield, Users, MessageSquare, BarChart3, Eye, EyeOff, ShieldCheck, XCircle, RefreshCw, Trash2, CreditCard, Building2, Globe, CheckCircle2, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -19,12 +19,23 @@ interface SmsCredit {
   addedAt: string;
 }
 
+interface DomainEntry {
+  samitiCode: string;
+  samitiName: string;
+  subdomain: string;
+  customDomain: string;
+  status: "active" | "pending" | "inactive";
+  addedAt: string;
+}
+
+const DOMAINS_KEY = "mother_domains";
+
 const MotherPanel = () => {
   const navigate = useNavigate();
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "licenses" | "sms">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "licenses" | "sms" | "domains">("overview");
 
   // License state
   const [licSamitiCode, setLicSamitiCode] = useState("");
@@ -32,6 +43,13 @@ const MotherPanel = () => {
   const [licType, setLicType] = useState<LicenseType>("1year");
   const [licenses, setLicenses] = useState<License[]>([]);
   const [generatedKey, setGeneratedKey] = useState("");
+
+  // Domain state
+  const [domSamitiCode, setDomSamitiCode] = useState("");
+  const [domSamitiName, setDomSamitiName] = useState("");
+  const [domCustomDomain, setDomCustomDomain] = useState("");
+  const [domains, setDomains] = useState<DomainEntry[]>([]);
+  const [copiedDns, setCopiedDns] = useState(false);
 
   // SMS state
   const [smsSamitiCode, setSmsSamitiCode] = useState("");
@@ -43,8 +61,19 @@ const MotherPanel = () => {
     if (authenticated) {
       setLicenses(getAllLicenses());
       setSmsCredits(getSmsCredits());
+      setDomains(getDomains());
     }
   }, [authenticated]);
+
+  function getDomains(): DomainEntry[] {
+    try { return JSON.parse(localStorage.getItem(DOMAINS_KEY) || "[]"); }
+    catch { return []; }
+  }
+
+  function saveDomains(d: DomainEntry[]) {
+    localStorage.setItem(DOMAINS_KEY, JSON.stringify(d));
+    setDomains(d);
+  }
 
   function getSmsCredits(): SmsCredit[] {
     try { return JSON.parse(localStorage.getItem(SMS_CREDITS_KEY) || "[]"); }
@@ -118,6 +147,51 @@ const MotherPanel = () => {
     toast.success(`${amount} SMS ক্রেডিট যোগ হয়েছে!`);
   };
 
+  const handleAddDomain = () => {
+    if (!domSamitiCode.trim() || !domSamitiName.trim()) {
+      toast.error("সমিতি কোড এবং নাম দিন"); return;
+    }
+    const code = domSamitiCode.toUpperCase().trim();
+    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + ".gfdo.com";
+    const allDomains = getDomains();
+    const existing = allDomains.find(d => d.samitiCode === code);
+    if (existing) {
+      existing.customDomain = domCustomDomain.trim().toLowerCase();
+      existing.samitiName = domSamitiName.trim();
+    } else {
+      allDomains.push({
+        samitiCode: code,
+        samitiName: domSamitiName.trim(),
+        subdomain,
+        customDomain: domCustomDomain.trim().toLowerCase(),
+        status: domCustomDomain.trim() ? "pending" : "active",
+        addedAt: new Date().toISOString(),
+      });
+    }
+    saveDomains(allDomains);
+    setDomSamitiCode("");
+    setDomSamitiName("");
+    setDomCustomDomain("");
+    toast.success("ডোমেইন সেটআপ হয়েছে!");
+  };
+
+  const handleToggleDomainStatus = (code: string) => {
+    const allDomains = getDomains();
+    const d = allDomains.find(dm => dm.samitiCode === code);
+    if (d) {
+      d.status = d.status === "active" ? "inactive" : "active";
+      saveDomains(allDomains);
+      toast.success("স্ট্যাটাস আপডেট হয়েছে");
+    }
+  };
+
+  const handleRemoveDomain = (code: string) => {
+    saveDomains(getDomains().filter(d => d.samitiCode !== code));
+    toast.success("ডোমেইন মুছে ফেলা হয়েছে");
+  };
+
+  const SERVER_IP = "YOUR_SERVER_IP"; // Replace with actual Hostinger IP
+
   // Stats
   const activeLicenses = licenses.filter(l => l.status === "active").length;
   const totalLicenses = licenses.length;
@@ -171,7 +245,8 @@ const MotherPanel = () => {
   const tabs = [
     { id: "overview" as const, label: "ওভারভিউ", icon: BarChart3 },
     { id: "licenses" as const, label: "লাইসেন্স", icon: KeyRound },
-    { id: "sms" as const, label: "SMS ক্রেডিট", icon: MessageSquare },
+    { id: "sms" as const, label: "SMS", icon: MessageSquare },
+    { id: "domains" as const, label: "ডোমেইন", icon: Globe },
   ];
 
   return (
@@ -416,6 +491,141 @@ const MotherPanel = () => {
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Domains Tab */}
+        {activeTab === "domains" && (
+          <div className="space-y-4 animate-fade-in">
+            {/* Domain Assignment Form */}
+            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                  <Globe className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">ডোমেইন অ্যাসাইন করুন</h2>
+                  <p className="text-xs text-muted-foreground">সমিতির জন্য সাবডোমেইন বা কাস্টম ডোমেইন সেটআপ</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">সমিতি কোড *</Label>
+                  <Input placeholder="GFDO" value={domSamitiCode} onChange={(e) => setDomSamitiCode(e.target.value.toUpperCase())} className="h-10 font-mono uppercase" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">সমিতির নাম *</Label>
+                  <Input placeholder="গ্রামীণ উন্নয়ন সমিতি" value={domSamitiName} onChange={(e) => setDomSamitiName(e.target.value)} className="h-10" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">কাস্টম ডোমেইন (ঐচ্ছিক)</Label>
+                  <Input placeholder="samiti.example.com" value={domCustomDomain} onChange={(e) => setDomCustomDomain(e.target.value)} className="h-10 font-mono" />
+                  <p className="text-[10px] text-muted-foreground">ফাঁকা রাখলে শুধু সাবডোমেইন (code.gfdo.com) অ্যাসাইন হবে</p>
+                </div>
+                <Button onClick={handleAddDomain} className="w-full h-10 font-semibold">
+                  <Globe className="h-4 w-4 mr-2" /> ডোমেইন অ্যাসাইন করুন
+                </Button>
+              </div>
+            </div>
+
+            {/* DNS Guide for Custom Domain */}
+            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-3">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <ExternalLink className="h-4 w-4 text-primary" /> কাস্টম ডোমেইন DNS গাইড
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                ইউজার যদি নিজের ডোমেইন (যেমন: samiti.com) কানেক্ট করতে চায়, তাকে নিচের DNS রেকর্ড যোগ করতে হবে:
+              </p>
+              <div className="rounded-lg bg-muted/30 border border-border/50 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-border/50 bg-secondary/30">
+                      <th className="px-3 py-2 text-left font-semibold text-foreground">টাইপ</th>
+                      <th className="px-3 py-2 text-left font-semibold text-foreground">নেম</th>
+                      <th className="px-3 py-2 text-left font-semibold text-foreground">ভ্যালু</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-border/30">
+                      <td className="px-3 py-2 font-mono text-foreground">A</td>
+                      <td className="px-3 py-2 font-mono text-foreground">@</td>
+                      <td className="px-3 py-2 font-mono text-primary">{SERVER_IP}</td>
+                    </tr>
+                    <tr className="border-b border-border/30">
+                      <td className="px-3 py-2 font-mono text-foreground">A</td>
+                      <td className="px-3 py-2 font-mono text-foreground">www</td>
+                      <td className="px-3 py-2 font-mono text-primary">{SERVER_IP}</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-mono text-foreground">CNAME</td>
+                      <td className="px-3 py-2 font-mono text-foreground">www</td>
+                      <td className="px-3 py-2 font-mono text-primary">gfdo.com</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs"
+                onClick={() => {
+                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → gfdo.com`);
+                  setCopiedDns(true);
+                  toast.success("DNS তথ্য কপি হয়েছে!");
+                  setTimeout(() => setCopiedDns(false), 2000);
+                }}
+              >
+                {copiedDns ? <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                {copiedDns ? "কপি হয়েছে" : "DNS তথ্য কপি করুন"}
+              </Button>
+
+              <div className="rounded-lg bg-accent/5 border border-accent/20 p-3 space-y-1.5">
+                <p className="text-[11px] font-semibold text-foreground">📋 ইউজারকে জানাবেন:</p>
+                <ol className="text-[10px] text-muted-foreground space-y-1 list-decimal list-inside">
+                  <li>ডোমেইন রেজিস্ট্রার (Namecheap, GoDaddy, etc.) এ লগইন করুন</li>
+                  <li>DNS Settings / Zone Editor-এ যান</li>
+                  <li>উপরের A ও CNAME রেকর্ডগুলো যোগ করুন</li>
+                  <li>DNS প্রপাগেশনের জন্য ২৪-৭২ ঘণ্টা অপেক্ষা করুন</li>
+                  <li>SSL সার্টিফিকেট Hostinger থেকে ইস্যু করুন</li>
+                </ol>
+              </div>
+            </div>
+
+            {/* Domain List */}
+            {domains.length > 0 && (
+              <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-3">
+                <h3 className="text-sm font-semibold text-foreground">সকল ডোমেইন ({domains.length} সমিতি)</h3>
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {domains.map((d) => (
+                    <div key={d.samitiCode} className={`rounded-lg p-3 border text-xs space-y-1.5 ${d.status === "active" ? "border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-900/10" : d.status === "pending" ? "border-amber-200 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-900/10" : "border-border/50 bg-muted/20 opacity-60"}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">{d.samitiCode} — {d.samitiName}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${d.status === "active" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300" : d.status === "pending" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" : "bg-muted text-muted-foreground"}`}>
+                          {d.status === "active" ? "সক্রিয়" : d.status === "pending" ? "অপেক্ষমাণ" : "নিষ্ক্রিয়"}
+                        </span>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-[10px] text-muted-foreground">
+                          🌐 সাবডোমেইন: <span className="font-mono text-primary">{d.subdomain}</span>
+                        </p>
+                        {d.customDomain && (
+                          <p className="text-[10px] text-muted-foreground">
+                            🔗 কাস্টম: <span className="font-mono text-primary">{d.customDomain}</span>
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button onClick={() => handleToggleDomainStatus(d.samitiCode)} className="text-[10px] text-primary underline">
+                          {d.status === "active" ? "নিষ্ক্রিয় করুন" : "সক্রিয় করুন"}
+                        </button>
+                        <button onClick={() => handleRemoveDomain(d.samitiCode)} className="text-[10px] text-destructive underline">মুছুন</button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
