@@ -152,7 +152,7 @@ const MotherPanel = () => {
       toast.error("সমিতি কোড এবং নাম দিন"); return;
     }
     const code = domSamitiCode.toUpperCase().trim();
-    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + ".gfdo.com";
+    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + "." + MAIN_DOMAIN;
     const allDomains = getDomains();
     const existing = allDomains.find(d => d.samitiCode === code);
     if (existing) {
@@ -191,6 +191,7 @@ const MotherPanel = () => {
   };
 
   const SERVER_IP = "31.220.110.249";
+  const MAIN_DOMAIN = "goecomtech.com";
 
   // Stats
   const activeLicenses = licenses.filter(l => l.status === "active").length;
@@ -524,7 +525,7 @@ const MotherPanel = () => {
                 <div className="space-y-1.5">
                   <Label className="text-xs">কাস্টম ডোমেইন (ঐচ্ছিক)</Label>
                   <Input placeholder="samiti.example.com" value={domCustomDomain} onChange={(e) => setDomCustomDomain(e.target.value)} className="h-10 font-mono" />
-                  <p className="text-[10px] text-muted-foreground">ফাঁকা রাখলে শুধু সাবডোমেইন (code.gfdo.com) অ্যাসাইন হবে</p>
+                  <p className="text-[10px] text-muted-foreground">ফাঁকা রাখলে শুধু সাবডোমেইন (code.{MAIN_DOMAIN}) অ্যাসাইন হবে</p>
                 </div>
                 <Button onClick={handleAddDomain} className="w-full h-10 font-semibold">
                   <Globe className="h-4 w-4 mr-2" /> ডোমেইন অ্যাসাইন করুন
@@ -563,7 +564,7 @@ const MotherPanel = () => {
                     <tr>
                       <td className="px-3 py-2 font-mono text-foreground">CNAME</td>
                       <td className="px-3 py-2 font-mono text-foreground">www</td>
-                      <td className="px-3 py-2 font-mono text-primary">gfdo.com</td>
+                      <td className="px-3 py-2 font-mono text-primary">{MAIN_DOMAIN}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -573,7 +574,7 @@ const MotherPanel = () => {
                 size="sm"
                 className="text-xs"
                 onClick={() => {
-                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → gfdo.com`);
+                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → ${MAIN_DOMAIN}`);
                   setCopiedDns(true);
                   toast.success("DNS তথ্য কপি হয়েছে!");
                   setTimeout(() => setCopiedDns(false), 2000);
