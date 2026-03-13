@@ -28,8 +28,19 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showCodeField, setShowCodeField] = useState(true);
   const [urlStatus, setUrlStatus] = useState<"idle" | "checking" | "ok" | "error">("idle");
+  const [subdomainDetected, setSubdomainDetected] = useState(false);
 
   useEffect(() => {
+    // Priority 1: Detect from subdomain
+    const subCode = detectSubdomainCode();
+    if (subCode) {
+      setSamitiCode(subCode);
+      setShowCodeField(false);
+      setSubdomainDetected(true);
+      localStorage.setItem(SAMITI_CODE_KEY, subCode);
+      return;
+    }
+    // Priority 2: Saved code in localStorage
     const savedCode = localStorage.getItem(SAMITI_CODE_KEY);
     if (savedCode) {
       setSamitiCode(savedCode);
