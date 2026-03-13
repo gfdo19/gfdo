@@ -589,28 +589,76 @@ try {
         case 'reverseAnnualDuePayment':
             $memberId = $input['memberId'] ?? '';
             $amount = floatval($input['amount'] ?? 0);
-            $receiptNumber = $input['receiptNumber'] ?? '';
+            $receiptNumber = trim((string)($input['receiptNumber'] ?? ''));
             if ($memberId) {
-                // বাৎসরিক চাঁদার পেমেন্ট খুঁজে বের করো
-                $dues = $pdo->prepare("SELECT id, amount FROM annual_dues WHERE memberId = ? ORDER BY created_at DESC");
+                $dues = $pdo->prepare("SELECT id, totalAmount FROM annual_dues WHERE memberId = ? ORDER BY created_at DESC, id DESC");
                 $dues->execute([$memberId]);
                 $allDues = $dues->fetchAll();
+
                 foreach ($allDues as $due) {
-                    // পেমেন্ট ম্যাচ করে ডিলিট করো
-                    $delStmt = $pdo->prepare("DELETE FROM annual_due_payments WHERE dueId = ? AND CAST(amount AS DECIMAL(15,2)) = ? AND (receiptNumber = ? OR ? = '') LIMIT 1");
-                    $delStmt->execute([$due['id'], $amount, $receiptNumber, $receiptNumber]);
-                    if ($delStmt->rowCount() > 0) {
-                        // মোট paid আপডেট করো
-                        $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM annual_due_payments WHERE dueId = ?");
-                        $sumStmt->execute([$due['id']]);
-                        $newTotal = $sumStmt->fetch()['total'];
-                        $totalAmount = $pdo->prepare("SELECT totalAmount FROM annual_dues WHERE id = ?");
-                        $totalAmount->execute([$due['id']]);
-                        $ta = floatval($totalAmount->fetch()['totalAmount'] ?? 0);
-                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
-                        $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ? WHERE id = ?")->execute([$newTotal, $status, $due['id']]);
-                        break;
+                    $paymentStmt = $pdo->prepare("SELECT id, amount, receiptNumber FROM annual_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC");
+                    $paymentStmt->execute([$due['id']]);
+                    $payments = $paymentStmt->fetchAll();
+
+                    $targetPaymentId = null;
+
+                    // 1) receipt + amount (সবচেয়ে নির্ভুল)
+                    if ($receiptNumber !== '') {
+                        foreach ($payments as $payment) {
+                            $sameReceipt = trim((string)($payment['receiptNumber'] ?? '')) === $receiptNumber;
+                            $sameAmount = abs(floatval($payment['amount'] ?? 0) - $amount) <= 0.01;
+                            if ($sameReceipt && ($amount <= 0 || $sameAmount)) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
                     }
+
+                    // 2) amount fallback
+                    if (!$targetPaymentId && $amount > 0) {
+                        foreach ($payments as $payment) {
+                            if (abs(floatval($payment['amount'] ?? 0) - $amount) <= 0.01) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
+                    }
+
+                    // 3) receipt fallback
+                    if (!$targetPaymentId && $receiptNumber !== '') {
+                        foreach ($payments as $payment) {
+                            if (trim((string)($payment['receiptNumber'] ?? '')) === $receiptNumber) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!$targetPaymentId) continue;
+
+                    $pdo->prepare("DELETE FROM annual_due_payments WHERE id = ?")->execute([$targetPaymentId]);
+
+                    $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM annual_due_payments WHERE dueId = ?");
+                    $sumStmt->execute([$due['id']]);
+                    $newTotal = floatval($sumStmt->fetch()['total'] ?? 0);
+
+                    $ta = floatval($due['totalAmount'] ?? 0);
+                    $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+
+                    $latestStmt = $pdo->prepare("SELECT paidDate, receiver, receiptUrl FROM annual_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC LIMIT 1");
+                    $latestStmt->execute([$due['id']]);
+                    $latest = $latestStmt->fetch();
+
+                    $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ?, paidDate = ?, receiver = ?, receiptUrl = ? WHERE id = ?")
+                        ->execute([
+                            $newTotal,
+                            $status,
+                            $latest['paidDate'] ?? '',
+                            $latest['receiver'] ?? '',
+                            $latest['receiptUrl'] ?? '',
+                            $due['id']
+                        ]);
+                    break;
                 }
             }
             queueAutoSync('annual_dues');
@@ -621,23 +669,76 @@ try {
             $memberId = $input['memberId'] ?? '';
             $title = $input['title'] ?? '';
             $amount = floatval($input['amount'] ?? 0);
-            $receiptNumber = $input['receiptNumber'] ?? '';
+            $receiptNumber = trim((string)($input['receiptNumber'] ?? ''));
             if ($memberId && $title) {
-                $dues = $pdo->prepare("SELECT id, totalAmount FROM special_dues WHERE memberId = ? AND title = ?");
+                $dues = $pdo->prepare("SELECT id, totalAmount FROM special_dues WHERE memberId = ? AND title = ? ORDER BY created_at DESC, id DESC");
                 $dues->execute([$memberId, $title]);
                 $allDues = $dues->fetchAll();
+
                 foreach ($allDues as $due) {
-                    $delStmt = $pdo->prepare("DELETE FROM special_due_payments WHERE dueId = ? AND CAST(amount AS DECIMAL(15,2)) = ? AND (receiptNumber = ? OR ? = '') LIMIT 1");
-                    $delStmt->execute([$due['id'], $amount, $receiptNumber, $receiptNumber]);
-                    if ($delStmt->rowCount() > 0) {
-                        $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM special_due_payments WHERE dueId = ?");
-                        $sumStmt->execute([$due['id']]);
-                        $newTotal = $sumStmt->fetch()['total'];
-                        $ta = floatval($due['totalAmount'] ?? 0);
-                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
-                        $pdo->prepare("UPDATE special_dues SET amount = ?, status = ? WHERE id = ?")->execute([$newTotal, $status, $due['id']]);
-                        break;
+                    $paymentStmt = $pdo->prepare("SELECT id, amount, receiptNumber FROM special_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC");
+                    $paymentStmt->execute([$due['id']]);
+                    $payments = $paymentStmt->fetchAll();
+
+                    $targetPaymentId = null;
+
+                    // 1) receipt + amount
+                    if ($receiptNumber !== '') {
+                        foreach ($payments as $payment) {
+                            $sameReceipt = trim((string)($payment['receiptNumber'] ?? '')) === $receiptNumber;
+                            $sameAmount = abs(floatval($payment['amount'] ?? 0) - $amount) <= 0.01;
+                            if ($sameReceipt && ($amount <= 0 || $sameAmount)) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
                     }
+
+                    // 2) amount fallback
+                    if (!$targetPaymentId && $amount > 0) {
+                        foreach ($payments as $payment) {
+                            if (abs(floatval($payment['amount'] ?? 0) - $amount) <= 0.01) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
+                    }
+
+                    // 3) receipt fallback
+                    if (!$targetPaymentId && $receiptNumber !== '') {
+                        foreach ($payments as $payment) {
+                            if (trim((string)($payment['receiptNumber'] ?? '')) === $receiptNumber) {
+                                $targetPaymentId = $payment['id'];
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!$targetPaymentId) continue;
+
+                    $pdo->prepare("DELETE FROM special_due_payments WHERE id = ?")->execute([$targetPaymentId]);
+
+                    $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM special_due_payments WHERE dueId = ?");
+                    $sumStmt->execute([$due['id']]);
+                    $newTotal = floatval($sumStmt->fetch()['total'] ?? 0);
+
+                    $ta = floatval($due['totalAmount'] ?? 0);
+                    $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+
+                    $latestStmt = $pdo->prepare("SELECT paidDate, receiver, receiptUrl FROM special_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC LIMIT 1");
+                    $latestStmt->execute([$due['id']]);
+                    $latest = $latestStmt->fetch();
+
+                    $pdo->prepare("UPDATE special_dues SET amount = ?, status = ?, paidDate = ?, receiver = ?, receiptUrl = ? WHERE id = ?")
+                        ->execute([
+                            $newTotal,
+                            $status,
+                            $latest['paidDate'] ?? '',
+                            $latest['receiver'] ?? '',
+                            $latest['receiptUrl'] ?? '',
+                            $due['id']
+                        ]);
+                    break;
                 }
             }
             queueAutoSync('special_dues');
