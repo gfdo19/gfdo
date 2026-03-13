@@ -35,7 +35,7 @@ const MotherPanel = () => {
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "licenses" | "sms">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "licenses" | "sms" | "domains">("overview");
 
   // License state
   const [licSamitiCode, setLicSamitiCode] = useState("");
@@ -43,6 +43,13 @@ const MotherPanel = () => {
   const [licType, setLicType] = useState<LicenseType>("1year");
   const [licenses, setLicenses] = useState<License[]>([]);
   const [generatedKey, setGeneratedKey] = useState("");
+
+  // Domain state
+  const [domSamitiCode, setDomSamitiCode] = useState("");
+  const [domSamitiName, setDomSamitiName] = useState("");
+  const [domCustomDomain, setDomCustomDomain] = useState("");
+  const [domains, setDomains] = useState<DomainEntry[]>([]);
+  const [copiedDns, setCopiedDns] = useState(false);
 
   // SMS state
   const [smsSamitiCode, setSmsSamitiCode] = useState("");
