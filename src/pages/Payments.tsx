@@ -56,6 +56,7 @@ const Payments = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [paymentSearch, setPaymentSearch] = useState("");
   const [deleteWithReversal, setDeleteWithReversal] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
@@ -1017,6 +1018,19 @@ const Payments = () => {
           )}
         </div>
 
+        {/* Search box for payment records */}
+        {!isLoading && paymentRecords.length > 0 && (
+          <div className="mb-3 relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="নাম, রিসিপ্ট নম্বর বা তারিখ দিয়ে খুঁজুন..."
+              className="h-9 pl-9 text-xs"
+              value={paymentSearch}
+              onChange={(e) => setPaymentSearch(e.target.value)}
+            />
+          </div>
+        )}
+
         {/* Loading */}
         {isLoading && (
           <div className="flex items-center justify-center py-12">
@@ -1028,7 +1042,18 @@ const Payments = () => {
         {/* Payment Records List */}
         {!isLoading && (
           <div className="space-y-3">
-            {paymentRecords.map((record) => (
+            {paymentRecords
+              .filter((r) => {
+                if (!paymentSearch) return true;
+                const q = paymentSearch.toLowerCase();
+                return (
+                  (r.memberName || "").toLowerCase().includes(q) ||
+                  (r.receiptNumber || "").toLowerCase().includes(q) ||
+                  (r.paidDate || "").includes(q) ||
+                  (r.receiver || "").toLowerCase().includes(q)
+                );
+              })
+              .map((record) => (
               <div
                 key={record.id}
                 className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in"
@@ -1040,6 +1065,7 @@ const Payments = () => {
                       <CalendarDays className="h-3 w-3" />
                       <span>{formatBDShortDate(record.paidDate)}</span>
                       {record.receiver && <span>• {record.receiver}</span>}
+                      {record.receiptNumber && <span>• রি#{record.receiptNumber}</span>}
                     </div>
                   </div>
                   <span className="text-lg font-bold text-primary">৳{record.grandTotal}</span>
