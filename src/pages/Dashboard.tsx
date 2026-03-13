@@ -9,6 +9,7 @@ import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
+import { getTotalDuePaidAmount, getDuePaidAmount } from "@/lib/duePayments";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import MonthlyDuesGrid from "@/components/MonthlyDuesGrid";
 import AnnualDuesCard from "@/components/AnnualDuesCard";

@@ -17,6 +17,7 @@ import type { Member, MonthlyDue, WithdrawalRecord } from "@/lib/types";
 import { MEMBER_STATUS_OPTIONS } from "@/lib/types";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
+import { getTotalDuePaidAmount, removePaymentFromDue } from "@/lib/duePayments";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import BottomNav from "@/components/BottomNav";
 import { ScrollArea } from "@/components/ui/scroll-area";
