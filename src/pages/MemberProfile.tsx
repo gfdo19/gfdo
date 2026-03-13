@@ -96,11 +96,17 @@ const MemberProfile = () => {
     username: "rahim", password: "", role: "member", avatar: "র", joinDate: "2024-01-01", active: true, agreementPaper: "",
   };
 
-  const { data: member = mockMember, isLoading } = useQuery({
+  const cachedMembers = queryClient.getQueryData<Member[]>(["members"]) || [];
+  const cachedMember = cachedMembers.find((m) => m.id === id);
+
+  const { data: memberData, isLoading } = useQuery({
     queryKey: ["member", id],
     queryFn: () => getMember(id!),
     enabled: configured && !!id,
+    initialData: cachedMember,
   });
+
+  const member = memberData || cachedMember || mockMember;
 
   const { data: summary } = useQuery({
     queryKey: ["memberSummary", id],
@@ -190,7 +196,7 @@ const MemberProfile = () => {
     ...specialDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "বিশেষ" as const, month: d.title })),
   ].sort((a, b) => (b.paidDate || "").localeCompare(a.paidDate || ""));
 
-  if (isLoading) {
+  if (isLoading && !cachedMember && !memberData) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
