@@ -192,6 +192,13 @@ const MotherPanel = () => {
 
   const SERVER_IP = "YOUR_SERVER_IP"; // Replace with actual Hostinger IP
 
+  // Stats
+  const activeLicenses = licenses.filter(l => l.status === "active").length;
+  const totalLicenses = licenses.length;
+  const uniqueSamitis = [...new Set(licenses.map(l => l.samitiCode))].length;
+  const totalSmsCredits = smsCredits.reduce((s, c) => s + c.totalCredits, 0);
+  const totalSmsUsed = smsCredits.reduce((s, c) => s + c.usedCredits, 0);
+
   // Login screen
   if (!authenticated) {
     return (
