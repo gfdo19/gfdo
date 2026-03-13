@@ -56,6 +56,7 @@ const Payments = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewRecord, setViewRecord] = useState<PaymentRecord | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [paymentSearch, setPaymentSearch] = useState("");
   const [deleteWithReversal, setDeleteWithReversal] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
