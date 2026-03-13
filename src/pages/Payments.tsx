@@ -141,7 +141,6 @@ const Payments = () => {
       : members.filter(m => m.active !== false && m.role !== "administrator");
     return sortMembers(list);
   }, [isAdminOnly, members, user]);
-  );
 
   // Admin list for receiver selection (administrator picks an admin; admin is locked to self)
   const adminMembers = useMemo(() => members.filter(m => m.role === "admin" || m.role === "administrator"), [members]);
