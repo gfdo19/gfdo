@@ -1,5 +1,6 @@
 import { useMemo, useCallback } from "react";
 import type { Member } from "@/lib/types";
+import { sortMembers } from "@/lib/memberSort";
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
