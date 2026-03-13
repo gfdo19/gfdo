@@ -47,28 +47,63 @@ const AnnualDuesCard = ({
   const years: number[] = [];
   for (let y = firstFullYear; y <= currentYear; y++) years.push(y);
 
-  // Parse due payments with legacy-safe fallback
+  // Parse due payments with legacy-safe + stale-row reconciliation
   const getParsedPaymentsForDue = (due: AnnualDue): AnnualDuePayment[] => {
-    const dueAmount = Number(due.amount || 0);
+    const dueAmount = Math.max(0, Number(due.amount || 0));
     const dueStatus = String(due.status || "").toLowerCase();
     const isClearedButStale = dueAmount <= 0 && dueStatus === "unpaid";
 
     // Legacy MySQL edge-case: amount/status already reset but old payment rows still returned
     if (isClearedButStale) return [];
 
-    if (Array.isArray(due.payments) && due.payments.length > 0) {
-      return due.payments.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
-    }
+    const normalizePayment = (raw: Partial<AnnualDuePayment>): AnnualDuePayment => ({
+      id: String(raw?.id || ""),
+      amount: Number(raw?.amount || 0),
+      paidDate: String(raw?.paidDate || ""),
+      receiver: String(raw?.receiver || ""),
+      receiptNumber: String(raw?.receiptNumber || ""),
+      receiptUrl: String(raw?.receiptUrl || ""),
+    });
 
-    if (typeof due.payments === "string" && due.payments) {
+    let parsedPayments: AnnualDuePayment[] = [];
+
+    if (Array.isArray(due.payments) && due.payments.length > 0) {
+      parsedPayments = due.payments.map((p) => normalizePayment(p));
+    } else if (typeof due.payments === "string" && due.payments) {
       try {
         const parsed = JSON.parse(due.payments);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((p) => ({ ...p, amount: Number(p.amount || 0) }));
+          parsedPayments = parsed.map((p) => normalizePayment(p));
         }
       } catch {
         // ignore and fallback below
       }
+    }
+
+    if (parsedPayments.length > 0) {
+      const sorted = [...parsedPayments].sort((a, b) =>
+        String(b.paidDate || "").localeCompare(String(a.paidDate || ""))
+      );
+
+      // Reconcile with current due.amount so stale historical rows don't keep showing after reset/update
+      let remaining = dueAmount;
+      const reconciled: AnnualDuePayment[] = [];
+
+      for (const p of sorted) {
+        const amt = Math.max(0, Number(p.amount || 0));
+        if (amt <= 0 || remaining <= 0) continue;
+
+        if (amt <= remaining + 0.0001) {
+          reconciled.push({ ...p, amount: amt });
+          remaining -= amt;
+        } else {
+          // keep only the payable part when legacy data exceeds current due amount
+          reconciled.push({ ...p, amount: remaining });
+          remaining = 0;
+        }
+      }
+
+      if (reconciled.length > 0) return reconciled;
     }
 
     if (dueAmount > 0) {
