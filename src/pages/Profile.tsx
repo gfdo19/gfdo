@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMonthlyDues, getMemberSummary, isConfigured, getMembers, getPaymentRecords, getAnnualDues, getSpecialDues, getSpecialDueDefinitions, getGroups, getScriptUrl, setScriptUrl, updateMember, getSettings } from "@/lib/googleSheets";
 import { getAuth, clearAuth, isAdmin, saveAuth } from "@/lib/auth";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
+import { getTotalDuePaidAmount } from "@/lib/duePayments";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import PageHeader from "@/components/PageHeader";
@@ -334,6 +335,12 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
     enabled: configured && !!user?.id,
   });
 
+  const totalMonthlyPaidSafe = monthlyDues
+    .filter((d) => d.status === "paid")
+    .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  const totalAnnualPaidSafe = getTotalDuePaidAmount(annualDues);
+  const totalSpecialPaidSafe = getTotalDuePaidAmount(specialDues);
+
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
       totalCollected: acc.totalCollected + record.grandTotal,
@@ -409,67 +416,43 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
          })()}
          
          <div className="mb-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-              <p className="text-lg font-bold text-foreground">৳{(() => {
-                const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                  const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-                  if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
-                  return sum + (d.amount || 0);
-                }, 0);
-                const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                  const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-                  if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
-                  return sum + (d.amount || 0);
-                }, 0);
-                return (totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid).toLocaleString("bn-BD");
-              })()}</p>
-              <p className="text-[10px] text-muted-foreground">সর্বমোট জমা</p>
-            </div>
-            <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-               <p className="text-lg font-bold text-destructive">৳{(() => {
-                 const memberShares = user?.shares || 1;
-                 const effGroup = user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group);
-                 const userGroup = groups.find(g => g.name === effGroup);
-                 const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
-                 const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
-                 const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                 const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaid);
-                 // Annual: group rate × shares × expected years
-                 const annualRate = (userGroup?.annualDueAmount || 0) * memberShares;
-                 const sm = groupStartDate.getMonth();
-                 const sy = groupStartDate.getFullYear();
-                 const ffy = sm === 0 ? sy : sy + 1;
-                 const cy = new Date().getFullYear();
-                 const expYears = Math.max(0, cy - ffy + 1);
-                 const totalAnnualExpected = annualRate * expYears;
-                 const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                   const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-                   if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
-                   return sum + (d.amount || 0);
-                 }, 0);
-                 const annualDue = Math.max(0, totalAnnualExpected - totalAnnualPaid);
-                 // Special: definitions × shares
-                 const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
-                 const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                   const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-                   if (payments.length > 0) return sum + payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
-                   return sum + (d.amount || 0);
-                 }, 0);
-                 const specialDue = Math.max(0, totalSpecialExpected - totalSpecialPaid);
-                 return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
-              })()}</p>
-              <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
-            </div>
-          </div>
-          
+             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+               <p className="text-lg font-bold text-foreground">৳{(totalMonthlyPaidSafe + totalAnnualPaidSafe + totalSpecialPaidSafe).toLocaleString("bn-BD")}</p>
+               <p className="text-[10px] text-muted-foreground">সর্বমোট জমা</p>
+             </div>
+             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
+                <p className="text-lg font-bold text-destructive">৳{(() => {
+                  const memberShares = user?.shares || 1;
+                  const effGroup = user?.memberGroup || (user?.group?.includes(",") ? user.group.split(",")[0].trim() : user?.group);
+                  const userGroup = groups.find(g => g.name === effGroup);
+                  const groupStartDate = userGroup ? new Date(userGroup.startDate) : new Date();
+                  const totalMonthlyDueAmount = userGroup ? calculateTotalMonthlyDue(groupStartDate, userGroup.monthlyRates) * memberShares : 0;
+                  const monthlyDueRemaining = Math.max(0, totalMonthlyDueAmount - totalMonthlyPaidSafe);
+                  // Annual: group rate × shares × expected years
+                  const annualRate = (userGroup?.annualDueAmount || 0) * memberShares;
+                  const sm = groupStartDate.getMonth();
+                  const sy = groupStartDate.getFullYear();
+                  const ffy = sm === 0 ? sy : sy + 1;
+                  const cy = new Date().getFullYear();
+                  const expYears = Math.max(0, cy - ffy + 1);
+                  const totalAnnualExpected = annualRate * expYears;
+                  const annualDue = Math.max(0, totalAnnualExpected - totalAnnualPaidSafe);
+                  // Special: definitions × shares
+                  const totalSpecialExpected = specialDueDefinitions.reduce((sum, def) => sum + (def.amount * memberShares), 0);
+                  const specialDue = Math.max(0, totalSpecialExpected - totalSpecialPaidSafe);
+                  return (monthlyDueRemaining + annualDue + specialDue).toLocaleString("bn-BD");
+               })()}</p>
+               <p className="text-[10px] text-muted-foreground">মোট বকেয়া</p>
+             </div>
+           </div>
+           
           <div className="mb-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-              <p className="text-lg font-bold text-success">৳{annualDues.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString("bn-BD")}</p>
+              <p className="text-lg font-bold text-success">৳{totalAnnualPaidSafe.toLocaleString("bn-BD")}</p>
               <p className="text-[10px] text-muted-foreground">এককালীন জমা</p>
             </div>
             <div className="rounded-xl bg-card p-3 text-center shadow-sm border border-border/50">
-              <p className="text-lg font-bold text-accent">৳{specialDues.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString("bn-BD")}</p>
+              <p className="text-lg font-bold text-accent">৳{totalSpecialPaidSafe.toLocaleString("bn-BD")}</p>
               <p className="text-[10px] text-muted-foreground">বিশেষ চাঁদা</p>
             </div>
           </div>

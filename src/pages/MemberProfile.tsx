@@ -997,15 +997,9 @@ const MemberProfile = () => {
                   setWithdrawalSaving(true);
                   try {
                     const selectedAdmin = adminMembers.find(a => a.id === withdrawalAdmin);
-                    const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + d.amount, 0);
-                    const totalAnnualPaid = annualDues.reduce((sum, d) => {
-                      if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                      return sum + (d.amount || 0);
-                    }, 0);
-                    const totalSpecialPaid = specialDues.reduce((sum, d) => {
-                      if (d.payments && d.payments.length > 0) return sum + d.payments.reduce((s, p) => s + p.amount, 0);
-                      return sum + (d.amount || 0);
-                    }, 0);
+                    const totalMonthlyPaid = monthlyDues.filter(d => d.status === "paid").reduce((s, d) => s + Number(d.amount || 0), 0);
+                    const totalAnnualPaid = getTotalDuePaidAmount(annualDues);
+                    const totalSpecialPaid = getTotalDuePaidAmount(specialDues);
                     const totalDeposited = totalMonthlyPaid + totalAnnualPaid + totalSpecialPaid;
                     const totalWithdrawn = withdrawals.reduce((sum, w) => sum + Number(w.amount || 0), 0);
                     const maxWithdrawable = totalDeposited - totalWithdrawn;
