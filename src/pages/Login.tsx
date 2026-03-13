@@ -9,6 +9,7 @@ import { saveAuth, createDefaultMember } from "@/lib/auth";
 import { loadMysqlConfigFromRegistry, isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
 import { loadLicenseFromRegistry } from "@/lib/license";
 import { useToast } from "@/hooks/use-toast";
+import { detectSubdomainCode } from "@/lib/subdomainDetect";
 
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
 
@@ -27,8 +28,19 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showCodeField, setShowCodeField] = useState(true);
   const [urlStatus, setUrlStatus] = useState<"idle" | "checking" | "ok" | "error">("idle");
+  const [subdomainDetected, setSubdomainDetected] = useState(false);
 
   useEffect(() => {
+    // Priority 1: Detect from subdomain
+    const subCode = detectSubdomainCode();
+    if (subCode) {
+      setSamitiCode(subCode);
+      setShowCodeField(false);
+      setSubdomainDetected(true);
+      localStorage.setItem(SAMITI_CODE_KEY, subCode);
+      return;
+    }
+    // Priority 2: Saved code in localStorage
     const savedCode = localStorage.getItem(SAMITI_CODE_KEY);
     if (savedCode) {
       setSamitiCode(savedCode);
@@ -228,16 +240,20 @@ const Login = () => {
               ) : (
                 <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">সমিতি কোড</p>
+                    <p className="text-xs text-muted-foreground">
+                      সমিতি কোড {subdomainDetected && <span className="text-[10px] text-primary/60">(সাবডোমেইন থেকে)</span>}
+                    </p>
                     <p className="text-sm font-bold font-mono text-primary">{samitiCode}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleChangeSamiti}
-                    className="text-xs text-primary underline"
-                  >
-                    পরিবর্তন
-                  </button>
+                  {!subdomainDetected && (
+                    <button
+                      type="button"
+                      onClick={handleChangeSamiti}
+                      className="text-xs text-primary underline"
+                    >
+                      পরিবর্তন
+                    </button>
+                  )}
                 </div>
               )}
 
