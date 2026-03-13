@@ -147,12 +147,50 @@ const MotherPanel = () => {
     toast.success(`${amount} SMS ক্রেডিট যোগ হয়েছে!`);
   };
 
-  // Stats
-  const activeLicenses = licenses.filter(l => l.status === "active").length;
-  const totalLicenses = licenses.length;
-  const uniqueSamitis = [...new Set(licenses.map(l => l.samitiCode))].length;
-  const totalSmsCredits = smsCredits.reduce((s, c) => s + c.totalCredits, 0);
-  const totalSmsUsed = smsCredits.reduce((s, c) => s + c.usedCredits, 0);
+  const handleAddDomain = () => {
+    if (!domSamitiCode.trim() || !domSamitiName.trim()) {
+      toast.error("সমিতি কোড এবং নাম দিন"); return;
+    }
+    const code = domSamitiCode.toUpperCase().trim();
+    const subdomain = code.toLowerCase().replace(/[^a-z0-9]/g, "-") + ".gfdo.com";
+    const allDomains = getDomains();
+    const existing = allDomains.find(d => d.samitiCode === code);
+    if (existing) {
+      existing.customDomain = domCustomDomain.trim().toLowerCase();
+      existing.samitiName = domSamitiName.trim();
+    } else {
+      allDomains.push({
+        samitiCode: code,
+        samitiName: domSamitiName.trim(),
+        subdomain,
+        customDomain: domCustomDomain.trim().toLowerCase(),
+        status: domCustomDomain.trim() ? "pending" : "active",
+        addedAt: new Date().toISOString(),
+      });
+    }
+    saveDomains(allDomains);
+    setDomSamitiCode("");
+    setDomSamitiName("");
+    setDomCustomDomain("");
+    toast.success("ডোমেইন সেটআপ হয়েছে!");
+  };
+
+  const handleToggleDomainStatus = (code: string) => {
+    const allDomains = getDomains();
+    const d = allDomains.find(dm => dm.samitiCode === code);
+    if (d) {
+      d.status = d.status === "active" ? "inactive" : "active";
+      saveDomains(allDomains);
+      toast.success("স্ট্যাটাস আপডেট হয়েছে");
+    }
+  };
+
+  const handleRemoveDomain = (code: string) => {
+    saveDomains(getDomains().filter(d => d.samitiCode !== code));
+    toast.success("ডোমেইন মুছে ফেলা হয়েছে");
+  };
+
+  const SERVER_IP = "YOUR_SERVER_IP"; // Replace with actual Hostinger IP
 
   // Login screen
   if (!authenticated) {
