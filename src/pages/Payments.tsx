@@ -581,7 +581,7 @@ const Payments = () => {
     try {
       if (withReversal) {
         // 1. মাসিক চাঁদা রিভার্স - monthFrom ও monthTo থেকে মাসের তালিকা তৈরি
-        if (record.monthlyAmount > 0 && record.monthFrom) {
+        if (Number(record.monthlyAmount) > 0 && record.monthFrom) {
           const months: string[] = [];
           const from = record.monthFrom;
           const to = record.monthTo || record.monthFrom;
@@ -614,8 +614,8 @@ const Payments = () => {
         }
 
         // 2. বাৎসরিক চাঁদা রিভার্স
-        if (record.annualAmount > 0) {
-          await reverseAnnualDuePayment(record.memberId, record.annualAmount, record.receiptNumber);
+        if (Number(record.annualAmount) > 0) {
+          await reverseAnnualDuePayment(record.memberId, Number(record.annualAmount), record.receiptNumber);
         }
 
         // 3. বিশেষ চাঁদা রিভার্স
@@ -635,6 +635,11 @@ const Payments = () => {
       queryClient.invalidateQueries({ queryKey: ["monthlyDues"] });
       queryClient.invalidateQueries({ queryKey: ["annualDues"] });
       queryClient.invalidateQueries({ queryKey: ["specialDues"] });
+      queryClient.invalidateQueries({ queryKey: ["memberMonthlyDues", record.memberId] });
+      queryClient.invalidateQueries({ queryKey: ["memberAnnualDues", record.memberId] });
+      queryClient.invalidateQueries({ queryKey: ["memberSpecialDues", record.memberId] });
+      queryClient.invalidateQueries({ queryKey: ["memberSummary", record.memberId] });
+      queryClient.invalidateQueries({ queryKey: ["member", record.memberId] });
       toast({
         title: "সফল!",
         description: withReversal
