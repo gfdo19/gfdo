@@ -429,31 +429,59 @@ const Payments = () => {
         throw new Error("Retry failed");
       };
 
-      // 1. Monthly dues - process SEQUENTIALLY with progress tracking
+      // 1. Monthly dues - GAS এ sequential, MySQL এ দ্রুত batch mode
       if (hasMonthly) {
         const fromIdx = monthOptions.findIndex(m => m.label === monthFrom);
         const toIdx = monthOptions.findIndex(m => m.label === monthTo);
         const totalMonths = toIdx - fromIdx + 1;
-        for (let i = fromIdx; i <= toIdx; i++) {
-          const mo = monthOptions[i];
-          const monthRate = getPerMonthRate(mo.label);
-          const progress = i - fromIdx + 1;
-          // Show progress for large batches
-          if (totalMonths > 6) {
-            toast({ title: "প্রসেসিং...", description: `মাসিক চাঁদা: ${progress}/${totalMonths} (${mo.label})` });
+        const selectedMonths = monthOptions.slice(fromIdx, toIdx + 1);
+
+        if (isMysqlPrimary) {
+          const concurrency = 4;
+          let processed = 0;
+
+          for (let start = 0; start < selectedMonths.length; start += concurrency) {
+            const chunk = selectedMonths.slice(start, start + concurrency);
+            await Promise.all(chunk.map(async (mo) => {
+              const monthRate = getPerMonthRate(mo.label);
+              await withRetry(() => addMonthlyDue({
+                memberId: selectedMemberId,
+                month: mo.label,
+                amount: monthRate,
+                status: "paid",
+                paidDate: today,
+                receiver: receiverName,
+                receiptUrl: receiptUrl,
+              }), 3, 700);
+              processed += 1;
+            }));
+
+            if (totalMonths > 6 && (processed === totalMonths || processed % 4 === 0)) {
+              toast({ title: "দ্রুত প্রসেসিং...", description: `মাসিক চাঁদা: ${processed}/${totalMonths}` });
+            }
           }
-          await withRetry(() => addMonthlyDue({
-            memberId: selectedMemberId,
-            month: mo.label,
-            amount: monthRate,
-            status: "paid",
-            paidDate: today,
-            receiver: receiverName,
-            receiptUrl: receiptUrl,
-          }));
-          // Longer delay between months to prevent GAS rate limiting & network issues
-          if (i < toIdx) {
-            await new Promise(r => setTimeout(r, 400));
+        } else {
+          for (let i = fromIdx; i <= toIdx; i++) {
+            const mo = monthOptions[i];
+            const monthRate = getPerMonthRate(mo.label);
+            const progress = i - fromIdx + 1;
+            // Show progress for large batches
+            if (totalMonths > 6) {
+              toast({ title: "প্রসেসিং...", description: `মাসিক চাঁদা: ${progress}/${totalMonths} (${mo.label})` });
+            }
+            await withRetry(() => addMonthlyDue({
+              memberId: selectedMemberId,
+              month: mo.label,
+              amount: monthRate,
+              status: "paid",
+              paidDate: today,
+              receiver: receiverName,
+              receiptUrl: receiptUrl,
+            }));
+            // GAS rate limiting এড়াতে delay কেবল Sheets mode-এ
+            if (i < toIdx) {
+              await new Promise(r => setTimeout(r, 400));
+            }
           }
         }
       }
