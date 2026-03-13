@@ -525,7 +525,7 @@ const MotherPanel = () => {
                 <div className="space-y-1.5">
                   <Label className="text-xs">কাস্টম ডোমেইন (ঐচ্ছিক)</Label>
                   <Input placeholder="samiti.example.com" value={domCustomDomain} onChange={(e) => setDomCustomDomain(e.target.value)} className="h-10 font-mono" />
-                  <p className="text-[10px] text-muted-foreground">ফাঁকা রাখলে শুধু সাবডোমেইন (code.gfdo.com) অ্যাসাইন হবে</p>
+                  <p className="text-[10px] text-muted-foreground">ফাঁকা রাখলে শুধু সাবডোমেইন (code.{MAIN_DOMAIN}) অ্যাসাইন হবে</p>
                 </div>
                 <Button onClick={handleAddDomain} className="w-full h-10 font-semibold">
                   <Globe className="h-4 w-4 mr-2" /> ডোমেইন অ্যাসাইন করুন
