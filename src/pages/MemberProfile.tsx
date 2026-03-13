@@ -588,11 +588,17 @@ const MemberProfile = () => {
                   const { getBackendType } = await import("@/lib/backendService");
 
                   const targetDue = annualDues.find((d) => d.id === dueId);
-                  const currentPaid = Number(targetDue?.amount || 0);
                   const dueTarget = Number(targetDue?.totalAmount || 0);
                   const removingAmount = Math.max(0, Number(amount || 0));
 
-                  const nextPaid = Math.max(0, currentPaid - removingAmount);
+                  const { nextPaid, nextPayments, latestPayment } = targetDue
+                    ? removePaymentFromDue(targetDue, {
+                        paymentId,
+                        receiptNumber,
+                        removeAmount: removingAmount,
+                      })
+                    : { nextPaid: 0, nextPayments: [], latestPayment: null };
+
                   const nextStatus = nextPaid <= 0
                     ? "unpaid"
                     : (dueTarget > 0 && nextPaid >= dueTarget ? "paid" : "partial");
@@ -604,9 +610,10 @@ const MemberProfile = () => {
                     await updateAnnualDue(dueId, {
                       amount: nextPaid,
                       status: nextStatus,
-                      paidDate: nextPaid > 0 ? (targetDue?.paidDate || "") : "",
-                      receiver: nextPaid > 0 ? (targetDue?.receiver || "") : "",
-                      receiptUrl: nextPaid > 0 ? (targetDue?.receiptUrl || "") : "",
+                      payments: nextPaid > 0 ? nextPayments : [],
+                      paidDate: nextPaid > 0 ? (latestPayment?.paidDate || targetDue?.paidDate || "") : "",
+                      receiver: nextPaid > 0 ? (latestPayment?.receiver || targetDue?.receiver || "") : "",
+                      receiptUrl: nextPaid > 0 ? (latestPayment?.receiptUrl || targetDue?.receiptUrl || "") : "",
                     });
                   } else {
                     await reverseAnnualDuePayment(id!, removingAmount, receiptNumber || "");
