@@ -138,13 +138,33 @@ const Members = () => {
     { label: "লিভ", value: "leave" },
   ];
 
-  const filtered = useMemo(() => displayMembers.filter((m) => {
-    const matchSearch = String(m.name || "").toLowerCase().includes(search.toLowerCase()) || String(m.phone || "").includes(search) || String(m.memberId || "").includes(search);
-    const matchGroup = activeGroup === "সব" || m.group === activeGroup;
-    const memberStatus = m.memberStatus || "active";
-    const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
-    return matchSearch && matchGroup && matchStatus;
-  }), [displayMembers, search, activeGroup, activeStatus]);
+  const filtered = useMemo(() => {
+    const list = displayMembers.filter((m) => {
+      const matchSearch = String(m.name || "").toLowerCase().includes(search.toLowerCase()) || String(m.phone || "").includes(search) || String(m.memberId || "").includes(search);
+      const matchGroup = activeGroup === "সব" || m.group === activeGroup;
+      const memberStatus = m.memberStatus || "active";
+      const matchStatus = activeStatus === "সব" || memberStatus === activeStatus;
+      return matchSearch && matchGroup && matchStatus;
+    });
+
+    // Sort: admins first, then by status (active → inactive → leave), then by memberId
+    const statusOrder: Record<string, number> = { active: 1, inactive: 2, leave: 3 };
+    const roleOrder: Record<string, number> = { administrator: 0, admin: 0, member: 1 };
+
+    return list.sort((a, b) => {
+      const roleA = roleOrder[a.role] ?? 1;
+      const roleB = roleOrder[b.role] ?? 1;
+      if (roleA !== roleB) return roleA - roleB;
+
+      const statusA = statusOrder[a.memberStatus || "active"] ?? 1;
+      const statusB = statusOrder[b.memberStatus || "active"] ?? 1;
+      if (statusA !== statusB) return statusA - statusB;
+
+      const idA = parseInt(a.memberId || "9999", 10);
+      const idB = parseInt(b.memberId || "9999", 10);
+      return idA - idB;
+    });
+  }, [displayMembers, search, activeGroup, activeStatus]);
 
   const handleAddMember = () => {
     if (!form.name || !form.phone || !form.username || !form.password) {
