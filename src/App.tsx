@@ -8,17 +8,19 @@ import { isAdministrator } from "@/lib/auth";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageLoader from "@/components/PageLoader";
 
-// Lazy load all pages for code splitting
-const Login = lazy(() => import("./pages/Login"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Members = lazy(() => import("./pages/Members"));
-const MemberProfile = lazy(() => import("./pages/MemberProfile"));
+// Core pages - direct import (no loading spinner)
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Members from "./pages/Members";
+import MemberProfile from "./pages/MemberProfile";
+import Payments from "./pages/Payments";
+import Profile from "./pages/Profile";
+
+// Less-used pages - lazy loaded
 const MemberProfileEdit = lazy(() => import("./pages/MemberProfileEdit"));
 const AdminManagement = lazy(() => import("./pages/AdminManagement"));
 const GroupManagement = lazy(() => import("./pages/GroupManagement"));
-const Payments = lazy(() => import("./pages/Payments"));
 const Finances = lazy(() => import("./pages/Finances"));
-const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const SpecialDuesManagement = lazy(() => import("./pages/SpecialDuesManagement"));
 const Notifications = lazy(() => import("./pages/Notifications"));
