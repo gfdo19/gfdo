@@ -313,8 +313,32 @@ const AnnualDuesCard = ({
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                     পেমেন্ট হিস্ট্রি ({payments.length} কিস্তি)
                   </p>
+
+                  {payments.length === 0 && (
+                    <div className="rounded-lg bg-card p-3 border border-border/30">
+                      <p className="text-xs text-muted-foreground">এই বছরের কিস্তি লিস্ট পাওয়া যায়নি, কিন্তু রেকর্ড আছে।</p>
+                      {isAdmin && onDeletePayment && dueRecord && Number(dueRecord.amount || 0) > 0 && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="mt-2 h-8"
+                          onClick={() => {
+                            if (confirm(`${year} সালের ৳${Number(dueRecord.amount || 0).toLocaleString("bn-BD")} বাৎসরিক জমা রিসেট করবেন?`)) {
+                              setDeletingPaymentId(`year-${year}`);
+                              onDeletePayment(dueRecord.id, `year-${year}`, Number(dueRecord.amount || 0), "")
+                                .finally(() => setDeletingPaymentId(null));
+                            }
+                          }}
+                          disabled={deletingPaymentId === `year-${year}`}
+                        >
+                          {deletingPaymentId === `year-${year}` ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Trash2 className="h-3.5 w-3.5 mr-1" />}
+                          এই বছরের জমা রিসেট করুন
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
                   {payments.map((p, i) => {
-                    const dueRecord = annualDues.find(d => String(d.year) === String(year));
                     return (
                     <div key={p.id || i} className="rounded-lg bg-card p-2.5 border border-border/30">
                       <div className="flex items-center justify-between">
@@ -355,15 +379,15 @@ const AnnualDuesCard = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (confirm(`৳${Number(p.amount).toLocaleString("bn-BD")} পেমেন্ট ডিলিট করবেন?`)) {
-                                  setDeletingPaymentId(p.id);
-                                  onDeletePayment(dueRecord.id, p.id, Number(p.amount), p.receiptNumber || "")
+                                  setDeletingPaymentId(String(p.id));
+                                  onDeletePayment(dueRecord.id, String(p.id), Number(p.amount), p.receiptNumber || "")
                                     .finally(() => setDeletingPaymentId(null));
                                 }
                               }}
-                              disabled={deletingPaymentId === p.id}
+                              disabled={deletingPaymentId === String(p.id)}
                               className="flex h-6 w-6 items-center justify-center rounded-md bg-destructive/10 hover:bg-destructive/20 transition-colors"
                             >
-                              {deletingPaymentId === p.id
+                              {deletingPaymentId === String(p.id)
                                 ? <Loader2 className="h-3 w-3 text-destructive animate-spin" />
                                 : <Trash2 className="h-3 w-3 text-destructive" />}
                             </button>
