@@ -21,6 +21,7 @@ interface AnnualDuesCardProps {
     receiptNumber: string;
     receiptUrl: string;
   }) => Promise<void>;
+  onDeletePayment?: (dueId: string, paymentId: string, amount: number, receiptNumber: string) => Promise<void>;
   onImageView?: (url: string, title: string) => void;
 }
 
