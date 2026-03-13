@@ -534,64 +534,85 @@ const MotherPanel = () => {
             </div>
 
             {/* DNS Guide for Custom Domain */}
-            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-3">
+            <div className="rounded-xl bg-card p-5 shadow-sm border border-border/50 space-y-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <ExternalLink className="h-4 w-4 text-primary" /> কাস্টম ডোমেইন DNS গাইড
+                <ExternalLink className="h-4 w-4 text-primary" /> কাস্টম ডোমেইন সেটআপ গাইড
               </h3>
               <p className="text-xs text-muted-foreground">
-                ইউজার যদি নিজের ডোমেইন (যেমন: samiti.com) কানেক্ট করতে চায়, তাকে নিচের DNS রেকর্ড যোগ করতে হবে:
+                ইউজার যদি নিজের ডোমেইন (যেমন: samiti.com) কানেক্ট করতে চায়, নিচের দুটি পদ্ধতির যেকোনো একটি অনুসরণ করতে হবে:
               </p>
-              <div className="rounded-lg bg-muted/30 border border-border/50 overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-border/50 bg-secondary/30">
-                      <th className="px-3 py-2 text-left font-semibold text-foreground">টাইপ</th>
-                      <th className="px-3 py-2 text-left font-semibold text-foreground">নেম</th>
-                      <th className="px-3 py-2 text-left font-semibold text-foreground">ভ্যালু</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-border/30">
-                      <td className="px-3 py-2 font-mono text-foreground">A</td>
-                      <td className="px-3 py-2 font-mono text-foreground">@</td>
-                      <td className="px-3 py-2 font-mono text-primary">{SERVER_IP}</td>
-                    </tr>
-                    <tr className="border-b border-border/30">
-                      <td className="px-3 py-2 font-mono text-foreground">A</td>
-                      <td className="px-3 py-2 font-mono text-foreground">www</td>
-                      <td className="px-3 py-2 font-mono text-primary">{SERVER_IP}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-2 font-mono text-foreground">CNAME</td>
-                      <td className="px-3 py-2 font-mono text-foreground">www</td>
-                      <td className="px-3 py-2 font-mono text-primary">{MAIN_DOMAIN}</td>
-                    </tr>
-                  </tbody>
-                </table>
+
+              {/* Option 1: Nameserver */}
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+                <p className="text-[11px] font-bold text-foreground">✅ অপশন ১: নেমসার্ভার পরিবর্তন (সুপারিশকৃত — সবচেয়ে সহজ)</p>
+                <p className="text-[10px] text-muted-foreground">ডোমেইন রেজিস্ট্রারে গিয়ে নেমসার্ভার পরিবর্তন করুন:</p>
+                <div className="rounded-md bg-muted/40 border border-border/50 p-2.5 space-y-1">
+                  <p className="font-mono text-[11px] text-primary font-semibold">ns1.dns-parking.com</p>
+                  <p className="font-mono text-[11px] text-primary font-semibold">ns2.dns-parking.com</p>
+                </div>
+                <p className="text-[10px] text-muted-foreground italic">এতে সব DNS Hostinger থেকে ম্যানেজ হবে। Hostinger hPanel থেকে ডোমেইন যোগ ও SSL ইস্যু করুন।</p>
               </div>
+
+              {/* Option 2: DNS Records */}
+              <div className="rounded-lg border border-border/50 bg-muted/10 p-3 space-y-2">
+                <p className="text-[11px] font-bold text-foreground">⚙️ অপশন ২: শুধু DNS রেকর্ড পরিবর্তন (নেমসার্ভার অপরিবর্তিত)</p>
+                <p className="text-[10px] text-muted-foreground">নেমসার্ভার যেখানে আছে সেখানেই রেখে শুধু নিচের রেকর্ড যোগ করুন:</p>
+                <div className="rounded-md bg-muted/30 border border-border/50 overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border/50 bg-secondary/30">
+                        <th className="px-3 py-1.5 text-left font-semibold text-foreground">টাইপ</th>
+                        <th className="px-3 py-1.5 text-left font-semibold text-foreground">নেম</th>
+                        <th className="px-3 py-1.5 text-left font-semibold text-foreground">ভ্যালু</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-border/30">
+                        <td className="px-3 py-1.5 font-mono text-foreground">A</td>
+                        <td className="px-3 py-1.5 font-mono text-foreground">@</td>
+                        <td className="px-3 py-1.5 font-mono text-primary">{SERVER_IP}</td>
+                      </tr>
+                      <tr className="border-b border-border/30">
+                        <td className="px-3 py-1.5 font-mono text-foreground">A</td>
+                        <td className="px-3 py-1.5 font-mono text-foreground">www</td>
+                        <td className="px-3 py-1.5 font-mono text-primary">{SERVER_IP}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-3 py-1.5 font-mono text-foreground">CNAME</td>
+                        <td className="px-3 py-1.5 font-mono text-foreground">www</td>
+                        <td className="px-3 py-1.5 font-mono text-primary">{MAIN_DOMAIN}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               <Button
                 variant="outline"
                 size="sm"
                 className="text-xs"
                 onClick={() => {
-                  navigator.clipboard.writeText(`A Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → ${MAIN_DOMAIN}`);
+                  navigator.clipboard.writeText(
+                    `📌 অপশন ১ — নেমসার্ভার:\nns1.dns-parking.com\nns2.dns-parking.com\n\n📌 অপশন ২ — DNS রেকর্ড:\nA Record: @ → ${SERVER_IP}\nA Record: www → ${SERVER_IP}\nCNAME: www → ${MAIN_DOMAIN}`
+                  );
                   setCopiedDns(true);
-                  toast.success("DNS তথ্য কপি হয়েছে!");
+                  toast.success("সম্পূর্ণ DNS তথ্য কপি হয়েছে!");
                   setTimeout(() => setCopiedDns(false), 2000);
                 }}
               >
                 {copiedDns ? <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-                {copiedDns ? "কপি হয়েছে" : "DNS তথ্য কপি করুন"}
+                {copiedDns ? "কপি হয়েছে" : "সম্পূর্ণ DNS তথ্য কপি করুন"}
               </Button>
 
               <div className="rounded-lg bg-accent/5 border border-accent/20 p-3 space-y-1.5">
-                <p className="text-[11px] font-semibold text-foreground">📋 ইউজারকে জানাবেন:</p>
+                <p className="text-[11px] font-semibold text-foreground">📋 ইউজারকে ধাপে ধাপে জানাবেন:</p>
                 <ol className="text-[10px] text-muted-foreground space-y-1 list-decimal list-inside">
                   <li>ডোমেইন রেজিস্ট্রার (Namecheap, GoDaddy, etc.) এ লগইন করুন</li>
-                  <li>DNS Settings / Zone Editor-এ যান</li>
-                  <li>উপরের A ও CNAME রেকর্ডগুলো যোগ করুন</li>
+                  <li>নেমসার্ভার পরিবর্তন করুন <strong>অথবা</strong> DNS রেকর্ড যোগ করুন</li>
+                  <li>Hostinger hPanel → Websites → Add Website → কাস্টম ডোমেইন যোগ করুন</li>
                   <li>DNS প্রপাগেশনের জন্য ২৪-৭২ ঘণ্টা অপেক্ষা করুন</li>
-                  <li>SSL সার্টিফিকেট Hostinger থেকে ইস্যু করুন</li>
+                  <li>Hostinger hPanel → SSL → Force HTTPS চালু করুন</li>
+                  <li>ব্রাউজারে ডোমেইন দিয়ে সাইট লোড হচ্ছে কি না পরীক্ষা করুন</li>
                 </ol>
               </div>
             </div>
