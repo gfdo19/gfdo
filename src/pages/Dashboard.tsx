@@ -371,20 +371,8 @@ const Dashboard = () => {
     const totalMonthlyPaid = monthlyDues
       .filter(d => d.status === "paid")
       .reduce((s, d) => s + toSafeNumber(d.amount), 0);
-    const totalAnnualPaid = annualDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) {
-        return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-      }
-      return sum + toSafeNumber(d.amount);
-    }, 0);
-    const totalSpecialPaid = specialDues.reduce((sum, d) => {
-      const payments = Array.isArray(d.payments) ? d.payments : (() => { try { return JSON.parse(d.payments as any); } catch { return []; } })();
-      if (payments.length > 0) {
-        return sum + payments.reduce((s: number, p: any) => s + toSafeNumber(p.amount), 0);
-      }
-      return sum + toSafeNumber(d.amount);
-    }, 0);
+    const totalAnnualPaid = getTotalDuePaidAmount(annualDues);
+    const totalSpecialPaid = getTotalDuePaidAmount(specialDues);
     
     // Apply withdrawal deduction: মাসিক → এককালীন → বিশেষ
     const totalWithdrawn = memberWithdrawals.reduce((sum, w) => sum + toSafeNumber(w.amount), 0);
