@@ -62,6 +62,10 @@ function triggerAutoSync($pdo, $changedTable = '') {
                 $r = $pdo->query("SELECT * FROM payment_records")->fetchAll();
                 $syncData = ['action' => 'syncPaymentRecords', 'records' => $r];
                 break;
+            case 'payment_requests':
+                $r = $pdo->query("SELECT * FROM payment_requests")->fetchAll();
+                $syncData = ['action' => 'syncPaymentRequests', 'requests' => $r];
+                break;
             case 'notifications':
                 $r = $pdo->query("SELECT * FROM notifications")->fetchAll();
                 $syncData = ['action' => 'syncNotifications', 'notifications' => $r];
