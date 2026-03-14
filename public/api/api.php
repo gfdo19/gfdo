@@ -161,7 +161,7 @@ try {
 
         // ===== MEMBERS =====
         case 'getMembers':
-            $stmt = $pdo->query("SELECT * FROM members ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM members ORDER BY serial DESC");
             $members = $stmt->fetchAll();
             $result = array_map('formatMember', $members);
             jsonResponse(['result' => $result]);
