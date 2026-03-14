@@ -396,7 +396,7 @@ try {
 
         // ===== SPECIAL DUE DEFINITIONS =====
         case 'getSpecialDueDefinitions':
-            $stmt = $pdo->query("SELECT * FROM special_due_definitions");
+            $stmt = $pdo->query("SELECT * FROM special_due_definitions ORDER BY serial DESC");
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
 
