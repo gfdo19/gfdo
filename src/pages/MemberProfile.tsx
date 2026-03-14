@@ -197,11 +197,11 @@ const MemberProfile = () => {
     return due ? { status: due.status, amount: due.amount, dueId: due.id } : { status: "unpaid", amount: 0 };
   };
 
-  const allReceipts = [
+  const allReceipts = sortByReceiptNumber([
     ...monthlyDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "মাসিক" as const })),
     ...annualDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "বাৎসরিক" as const, month: d.year })),
     ...specialDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "বিশেষ" as const, month: d.title })),
-  ].sort((a, b) => (b.paidDate || "").localeCompare(a.paidDate || ""));
+  ]);
 
   if (isLoading && !cachedMember && !memberData) {
     return (
