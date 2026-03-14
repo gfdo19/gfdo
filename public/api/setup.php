@@ -12,7 +12,8 @@ $pdo = getDB();
 $tables = [
     // Members table
     "CREATE TABLE IF NOT EXISTS `members` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) DEFAULT '',
         `name` VARCHAR(200) NOT NULL,
         `phone` VARCHAR(20) DEFAULT '',
@@ -42,6 +43,8 @@ $tables = [
         `addFeeReceipt` VARCHAR(100) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_username` (`username`),
         INDEX `idx_role` (`role`),
         INDEX `idx_group` (`group_name`),
@@ -50,7 +53,8 @@ $tables = [
 
     // Monthly dues
     "CREATE TABLE IF NOT EXISTS `monthly_dues` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `month` VARCHAR(50) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
@@ -59,6 +63,8 @@ $tables = [
         `receiver` VARCHAR(200) DEFAULT '',
         `receiptUrl` TEXT DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`),
         INDEX `idx_month` (`month`),
         FOREIGN KEY (`memberId`) REFERENCES `members`(`id`) ON DELETE CASCADE
@@ -66,7 +72,8 @@ $tables = [
 
     // Annual dues
     "CREATE TABLE IF NOT EXISTS `annual_dues` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `year` VARCHAR(10) NOT NULL,
         `totalAmount` DECIMAL(12,2) DEFAULT 0,
@@ -76,13 +83,16 @@ $tables = [
         `receiver` VARCHAR(200) DEFAULT '',
         `receiptUrl` TEXT DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`),
         FOREIGN KEY (`memberId`) REFERENCES `members`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Annual due payments (installments)
     "CREATE TABLE IF NOT EXISTS `annual_due_payments` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `dueId` VARCHAR(50) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `paidDate` VARCHAR(20) DEFAULT '',
@@ -90,12 +100,15 @@ $tables = [
         `receiptNumber` VARCHAR(100) DEFAULT '',
         `receiptUrl` TEXT DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         FOREIGN KEY (`dueId`) REFERENCES `annual_dues`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Special dues
     "CREATE TABLE IF NOT EXISTS `special_dues` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `title` VARCHAR(200) NOT NULL,
         `totalAmount` DECIMAL(12,2) DEFAULT 0,
@@ -105,13 +118,16 @@ $tables = [
         `receiver` VARCHAR(200) DEFAULT '',
         `receiptUrl` TEXT DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`),
         FOREIGN KEY (`memberId`) REFERENCES `members`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Special due payments
     "CREATE TABLE IF NOT EXISTS `special_due_payments` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `dueId` VARCHAR(50) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `paidDate` VARCHAR(20) DEFAULT '',
@@ -119,33 +135,42 @@ $tables = [
         `receiptNumber` VARCHAR(100) DEFAULT '',
         `receiptUrl` TEXT DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         FOREIGN KEY (`dueId`) REFERENCES `special_dues`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Special due definitions
     "CREATE TABLE IF NOT EXISTS `special_due_definitions` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `title` VARCHAR(200) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `description` TEXT DEFAULT '',
         `createdAt` VARCHAR(30) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Expenses
     "CREATE TABLE IF NOT EXISTS `expenses` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `description` TEXT NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `date` VARCHAR(20) DEFAULT '',
         `category` VARCHAR(100) DEFAULT '',
         `approvedBy` VARCHAR(200) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Investments
     "CREATE TABLE IF NOT EXISTS `investments` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `description` TEXT NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `date` VARCHAR(20) DEFAULT '',
@@ -165,12 +190,15 @@ $tables = [
         `totalPaid` DECIMAL(12,2) DEFAULT 0,
         `approvedBy` VARCHAR(200) DEFAULT '',
         `adminId` VARCHAR(50) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Investment payments
     "CREATE TABLE IF NOT EXISTS `investment_payments` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `investmentId` VARCHAR(50) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `paidDate` VARCHAR(20) DEFAULT '',
@@ -178,24 +206,30 @@ $tables = [
         `note` TEXT DEFAULT '',
         `type` ENUM('installment','return') DEFAULT 'installment',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         FOREIGN KEY (`investmentId`) REFERENCES `investments`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Groups
     "CREATE TABLE IF NOT EXISTS `groups_table` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `name` VARCHAR(200) NOT NULL,
         `startDate` VARCHAR(20) DEFAULT '',
         `description` TEXT DEFAULT '',
         `annualDueAmount` DECIMAL(12,2) DEFAULT 0,
         `monthlyRates` JSON DEFAULT NULL,
         `createdAt` VARCHAR(30) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Notifications
     "CREATE TABLE IF NOT EXISTS `notifications` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `title` VARCHAR(300) NOT NULL,
         `message` TEXT NOT NULL,
         `target` VARCHAR(50) DEFAULT 'all',
@@ -204,12 +238,15 @@ $tables = [
         `createdAt` VARCHAR(30) DEFAULT '',
         `readBy` TEXT DEFAULT '',
         `dismissedBy` TEXT DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Payment records
     "CREATE TABLE IF NOT EXISTS `payment_records` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `memberName` VARCHAR(200) DEFAULT '',
         `monthFrom` VARCHAR(50) DEFAULT '',
@@ -226,12 +263,15 @@ $tables = [
         `paidDate` VARCHAR(20) DEFAULT '',
         `createdAt` VARCHAR(30) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Payment requests
     "CREATE TABLE IF NOT EXISTS `payment_requests` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `memberName` VARCHAR(200) DEFAULT '',
         `assignedAdmin` VARCHAR(200) DEFAULT '',
@@ -250,13 +290,16 @@ $tables = [
         `reviewedAt` VARCHAR(30) DEFAULT '',
         `reviewedBy` VARCHAR(200) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`),
         INDEX `idx_status` (`status`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Bank transactions
     "CREATE TABLE IF NOT EXISTS `bank_transactions` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `type` VARCHAR(20) DEFAULT '',
         `amount` DECIMAL(12,2) DEFAULT 0,
         `date` VARCHAR(20) DEFAULT '',
@@ -268,12 +311,15 @@ $tables = [
         `adminId` VARCHAR(50) DEFAULT '',
         `status` VARCHAR(20) DEFAULT 'pending',
         `createdAt` VARCHAR(30) DEFAULT '',
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Withdrawals
     "CREATE TABLE IF NOT EXISTS `withdrawals` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `memberId` VARCHAR(50) NOT NULL,
         `amount` DECIMAL(12,2) DEFAULT 0,
         `totalDeposited` DECIMAL(12,2) DEFAULT 0,
@@ -284,6 +330,8 @@ $tables = [
         `date` VARCHAR(20) DEFAULT '',
         `createdAt` VARCHAR(30) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_memberId` (`memberId`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
@@ -305,18 +353,22 @@ $tables = [
 
     // Samiti Registry (Mother Sheet)
     "CREATE TABLE IF NOT EXISTS `samiti_registry` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `code` VARCHAR(50) UNIQUE NOT NULL,
         `name` VARCHAR(300) NOT NULL,
         `script_url` TEXT DEFAULT '',
         `auto_id` VARCHAR(20) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_code` (`code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
     // Licenses table
     "CREATE TABLE IF NOT EXISTS `licenses` (
-        `id` VARCHAR(50) PRIMARY KEY,
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
         `license_key` VARCHAR(100) UNIQUE NOT NULL,
         `samiti_code` VARCHAR(50) NOT NULL,
         `samiti_name` VARCHAR(200) DEFAULT '',
@@ -325,6 +377,8 @@ $tables = [
         `activated_at` VARCHAR(30) DEFAULT '',
         `expires_at` VARCHAR(30) DEFAULT '',
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_license_key` (`license_key`),
         INDEX `idx_samiti_code` (`samiti_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
