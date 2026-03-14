@@ -304,7 +304,8 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
           sheetsCall(mirrorAction, mirrorParams).then(() => {
             console.info(`[DualSync] ✅ Sheets মিরর সফল: ${mirrorAction}`);
           }).catch((err) => {
-            console.warn(`[DualSync] ❌ Sheets মিরর ব্যর্থ (${mirrorAction}):`, err);
+            console.warn(`[DualSync] ❌ Sheets মিরর ব্যর্থ, কিউতে যোগ হচ্ছে (${mirrorAction}):`, err);
+            enqueueMirror({ target: "sheets", action: mirrorAction, params: mirrorParams });
           });
         } else {
           console.warn(`[DualSync] ⚠ Sheets URL নেই, মিরর স্কিপ`);
