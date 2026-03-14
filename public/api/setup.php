@@ -409,6 +409,29 @@ try {
     $results[] = "⚠️ সেটিংস: " . $e->getMessage();
 }
 
+// === মাইগ্রেশন: বিদ্যমান টেবিলে serial কলাম যোগ ===
+$serialTables = [
+    'members', 'monthly_dues', 'annual_dues', 'annual_due_payments',
+    'special_dues', 'special_due_payments', 'special_due_definitions',
+    'expenses', 'investments', 'investment_payments', 'groups_table',
+    'notifications', 'payment_records', 'payment_requests',
+    'bank_transactions', 'withdrawals', 'samiti_registry', 'licenses'
+];
+
+foreach ($serialTables as $tbl) {
+    try {
+        // serial কলাম আছে কিনা চেক
+        $cols = $pdo->query("SHOW COLUMNS FROM `$tbl` LIKE 'serial'")->fetchAll();
+        if (empty($cols)) {
+            $pdo->exec("ALTER TABLE `$tbl` ADD COLUMN `serial` INT AUTO_INCREMENT UNIQUE FIRST");
+            $results[] = "✅ {$tbl} → serial কলাম যোগ হয়েছে";
+        }
+    } catch (PDOException $e) {
+        // টেবিল না থাকলে বা অন্য এরর হলে স্কিপ
+        $results[] = "⚠️ {$tbl} serial: " . $e->getMessage();
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="bn">
