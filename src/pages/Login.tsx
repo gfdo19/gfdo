@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { detectSubdomainCode } from "@/lib/subdomainDetect";
 
 import gfdoLogo from "@/assets/gfdo-logo.jpg";
+import { getDriveImageUrl } from "@/lib/driveImage";
 
 const SAMITI_CODE_KEY = "samiti_code";
 const SAMITI_REGISTRY_KEY = "samiti_registry_local";
