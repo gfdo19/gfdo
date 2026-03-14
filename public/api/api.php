@@ -428,7 +428,7 @@ try {
 
         // ===== INVESTMENTS =====
         case 'getInvestments':
-            $stmt = $pdo->query("SELECT * FROM investments ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM investments ORDER BY serial DESC");
             $invs = $stmt->fetchAll();
             foreach ($invs as &$inv) {
                 $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?");
