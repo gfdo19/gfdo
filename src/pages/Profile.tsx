@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff, FileText, Image, Download } from "lucide-react";
+import { LogOut, CheckCircle2, Clock, XCircle, Loader2, Users, TrendingUp, Edit3, Building2, Save, Eye, EyeOff, FileText, Image, Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +20,7 @@ import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
 import PaymentRequestForm from "@/components/PaymentRequestForm";
 import InvoiceDownload from "@/components/InvoiceDownload";
+import FileUpload from "@/components/FileUpload";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -52,6 +53,7 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
   const [samitiName, setSamitiName] = useState("");
   const [samitiCode, setSamitiCode] = useState(currentCode);
   const [scriptUrl, setScriptUrlVal] = useState(getScriptUrl());
+  const [samitiLogo, setSamitiLogo] = useState(localStorage.getItem("samiti_logo") || "");
   const [savingSamiti, setSavingSamiti] = useState(false);
   const [samitiLoaded, setSamitiLoaded] = useState(false);
 
@@ -61,6 +63,7 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
       setSamitiName(localStorage.getItem("samiti_name_local") || "আমার সমিতি");
       setSamitiCode(currentCode);
       setScriptUrlVal(getScriptUrl());
+      setSamitiLogo(localStorage.getItem("samiti_logo") || "");
       setSamitiLoaded(true);
     }
   }, [currentCode, samitiLoaded]);
@@ -102,6 +105,11 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
       localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
       localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
       localStorage.setItem("samiti_name_local", samitiName.trim());
+      if (samitiLogo.trim()) {
+        localStorage.setItem("samiti_logo", samitiLogo.trim());
+      } else {
+        localStorage.removeItem("samiti_logo");
+      }
       // Update local
       setScriptUrl(scriptUrl.trim());
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase().trim());
@@ -234,6 +242,28 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
               <div className="space-y-1.5">
                 <Label className="text-xs">Google Apps Script URL</Label>
                 <Input value={scriptUrl} onChange={(e) => setScriptUrlVal(e.target.value)} className="h-10 text-xs" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs flex items-center gap-1"><Upload className="h-3 w-3" /> সমিতির লোগো</Label>
+                {samitiLogo && (
+                  <div className="flex items-center gap-3 mb-2">
+                    <img
+                      src={getDriveImageUrl(samitiLogo)}
+                      alt="লোগো"
+                      className="h-14 w-14 rounded-full object-cover border border-border shadow-sm"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                    />
+                    <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setSamitiLogo("")}>সরান</Button>
+                  </div>
+                )}
+                <FileUpload
+                  label=""
+                  currentUrl={samitiLogo}
+                  onUploadComplete={(url) => setSamitiLogo(url)}
+                  memberId="samiti"
+                  fileType="photo"
+                />
+                <p className="text-[10px] text-muted-foreground">লগইন, হেডার ও রিপোর্টে এই লোগো দেখাবে</p>
               </div>
               <Button onClick={handleSaveSamiti} className="w-full h-10" disabled={savingSamiti}>
                 {savingSamiti ? "সেভ হচ্ছে..." : <><Save className="h-4 w-4 mr-2" /> সেভ করুন</>}
