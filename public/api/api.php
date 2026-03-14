@@ -639,10 +639,7 @@ try {
                         }
                     }
 
-                    // 4) সর্বশেষ পেমেন্ট ফলব্যাক - কোনো ম্যাচ না পেলে সর্বশেষটি ডিলিট
-                    if (!$targetPaymentId && count($payments) > 0) {
-                        $targetPaymentId = $payments[0]['id'];
-                    }
+                    // ফলব্যাক ৪ বাদ — রিসিভে যা আছে শুধু তাই ডিলিট হবে, অন্য কিছু না
 
                     if ($targetPaymentId) {
                         $pdo->prepare("DELETE FROM annual_due_payments WHERE id = ?")->execute([$targetPaymentId]);
