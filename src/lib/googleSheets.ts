@@ -391,12 +391,19 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
         const sheetsUrl = getScriptUrl();
         if (sheetsUrl) {
           const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+          const fallback = getMirrorFallback(action, params, mirrorAction);
+          const mirrorPayload: MirrorWritePayload = {
+            target: "sheets",
+            action: mirrorAction,
+            params: mirrorParams,
+            ...fallback,
+          };
           console.info(`[DualSync] ▶ Sheets মিরর: ${mirrorAction}`, mirrorParams);
-          sheetsCall(mirrorAction, mirrorParams).then(() => {
+          runMirrorWrite(mirrorPayload).then(() => {
             console.info(`[DualSync] ✅ Sheets মিরর সফল: ${mirrorAction}`);
           }).catch((err) => {
             console.warn(`[DualSync] ❌ Sheets মিরর ব্যর্থ, কিউতে যোগ হচ্ছে (${mirrorAction}):`, err);
-            enqueueMirror({ target: "sheets", action: mirrorAction, params: mirrorParams });
+            enqueueMirror(mirrorPayload);
           });
         } else {
           console.warn(`[DualSync] ⚠ Sheets URL নেই, মিরর স্কিপ`);
