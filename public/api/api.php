@@ -1053,7 +1053,7 @@ try {
             break;
 
         case 'getAllRegistry':
-            $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY serial DESC");
             $rows = $stmt->fetchAll();
             jsonResponse(['result' => $rows]);
             break;
