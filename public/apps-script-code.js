@@ -820,6 +820,7 @@ function doPost(e) {
       case "syncExpenses": result = handleSyncExpenses(body.expenses); break;
       case "syncInvestments": result = handleSyncInvestments(body.investments); break;
       case "syncPaymentRecords": result = handleSyncPaymentRecords(body.records); break;
+      case "syncPaymentRequests": result = handleSyncPaymentRequests(body.requests); break;
       case "syncNotifications": result = handleSyncNotifications(body.notifications); break;
       case "syncWithdrawals": result = handleSyncWithdrawals(body.withdrawals); break;
       case "syncSpecialDueDefinitions": result = handleSyncSpecialDueDefinitions(body.definitions); break;
@@ -2643,6 +2644,12 @@ function handleSyncPaymentRecords(records) {
     }
     return r;
   });
+}
+
+// 8.1 Payment Requests সিঙ্ক
+function handleSyncPaymentRequests(requests) {
+  if (!requests || requests.length === 0) return { synced: 0 };
+  return syncReplaceSheet("payment_requests", requests);
 }
 
 // 9. Notifications সিঙ্ক

@@ -62,6 +62,10 @@ function triggerAutoSync($pdo, $changedTable = '') {
                 $r = $pdo->query("SELECT * FROM payment_records")->fetchAll();
                 $syncData = ['action' => 'syncPaymentRecords', 'records' => $r];
                 break;
+            case 'payment_requests':
+                $r = $pdo->query("SELECT * FROM payment_requests")->fetchAll();
+                $syncData = ['action' => 'syncPaymentRequests', 'requests' => $r];
+                break;
             case 'notifications':
                 $r = $pdo->query("SELECT * FROM notifications")->fetchAll();
                 $syncData = ['action' => 'syncNotifications', 'notifications' => $r];
@@ -113,7 +117,7 @@ $ACTION_TABLE_MAP = [
     'addPaymentRecord' => 'payment_records', 'deletePaymentRecord' => 'payment_records',
     'reverseMonthlyDues' => 'monthly_dues', 'reverseAnnualDuePayment' => 'annual_dues', 'reverseSpecialDuePayment' => 'special_dues',
     'addBankTransaction' => 'bank_transactions', 'deleteBankTransaction' => 'bank_transactions', 'approveBankTransaction' => 'bank_transactions',
-    'addPaymentRequest' => 'payment_records', 'approvePaymentRequest' => 'payment_records', 'rejectPaymentRequest' => 'payment_records',
+    'addPaymentRequest' => 'payment_requests', 'approvePaymentRequest' => 'payment_requests', 'rejectPaymentRequest' => 'payment_requests',
     'addWithdrawal' => 'withdrawals',
 ];
 
@@ -1161,6 +1165,13 @@ try {
                 $postToSheets('syncPaymentRecords', ['records' => $rows]);
                 $syncResults[] = "payment_records: " . count($rows);
             } catch (Exception $e) { $syncErrors[] = "payment_records: " . $e->getMessage(); }
+
+            // 8.1 Payment Requests
+            try {
+                $rows = $pdo->query("SELECT * FROM payment_requests")->fetchAll();
+                $postToSheets('syncPaymentRequests', ['requests' => $rows]);
+                $syncResults[] = "payment_requests: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "payment_requests: " . $e->getMessage(); }
             
             // 9. Notifications
             try {

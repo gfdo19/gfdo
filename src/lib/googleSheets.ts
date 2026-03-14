@@ -17,14 +17,35 @@ interface MirrorQueueItem {
   target: "sheets" | "mysql";
   action: string;
   params: Record<string, unknown>;
+  fallbackAction?: string;
+  fallbackParams?: Record<string, unknown>;
   attempts: number;
   addedAt: number;
 }
+
+type MirrorWritePayload = Pick<MirrorQueueItem, "target" | "action" | "params" | "fallbackAction" | "fallbackParams">;
 
 const MIRROR_QUEUE_KEY = "samiti_mirror_retry_queue";
 const MAX_RETRY_ATTEMPTS = 5;
 const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 let retryTimerId: ReturnType<typeof setTimeout> | null = null;
+
+const UPDATE_TO_ADD_MAP: Record<string, string> = {
+  updateMember: "addMember",
+  updateMonthlyDue: "addMonthlyDue",
+  updateAnnualDue: "addAnnualDue",
+  updateSpecialDue: "addSpecialDue",
+  updateInvestment: "addInvestment",
+  updateGroup: "addGroup",
+  updateBankTransaction: "addBankTransaction",
+  updatePaymentRequest: "addPaymentRequest",
+};
+
+function isMirrorNotFoundError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const msg = error.message.toLowerCase();
+  return msg.includes("ডাটা পাওয়া যায়নি") || msg.includes("not found");
+}
 
 function getMirrorQueue(): MirrorQueueItem[] {
   try {
@@ -42,6 +63,54 @@ function saveMirrorQueue(queue: MirrorQueueItem[]) {
     localStorage.removeItem(MIRROR_QUEUE_KEY);
   } else {
     localStorage.setItem(MIRROR_QUEUE_KEY, JSON.stringify(queue));
+  }
+}
+
+function extractBulkDues(params: Record<string, unknown>): Record<string, unknown>[] {
+  const dues = params.dues;
+  if (Array.isArray(dues)) {
+    return dues.filter((item): item is Record<string, unknown> => !!item && typeof item === "object");
+  }
+  return [];
+}
+
+async function runMirrorWrite(item: MirrorWritePayload): Promise<void> {
+  const runPrimary = async () => {
+    if (item.target === "sheets") {
+      if (item.action === "bulkAddMonthlyDues") {
+        const dues = extractBulkDues(item.params);
+        for (const due of dues) {
+          await sheetsCall("addMonthlyDue", { due });
+        }
+        return;
+      }
+      await sheetsCall(item.action, item.params);
+      return;
+    }
+
+    if (item.action === "bulkAddMonthlyDues") {
+      const dues = extractBulkDues(item.params);
+      for (const due of dues) {
+        await mysqlCall("addMonthlyDue", { due });
+      }
+      return;
+    }
+
+    await mysqlCall(item.action, item.params);
+  };
+
+  try {
+    await runPrimary();
+  } catch (error) {
+    if (item.fallbackAction && isMirrorNotFoundError(error)) {
+      if (item.target === "sheets") {
+        await sheetsCall(item.fallbackAction, item.fallbackParams || item.params);
+      } else {
+        await mysqlCall(item.fallbackAction, item.fallbackParams || item.params);
+      }
+      return;
+    }
+    throw error;
   }
 }
 
@@ -79,11 +148,7 @@ async function processRetryQueue() {
 
   for (const item of queue) {
     try {
-      if (item.target === "sheets") {
-        await sheetsCall(item.action, item.params);
-      } else {
-        await mysqlCall(item.action, item.params);
-      }
+      await runMirrorWrite(item);
       console.info(`[MirrorQueue] ✅ রিট্রাই সফল: ${item.action} → ${item.target}`);
     } catch (err) {
       item.attempts++;
@@ -133,7 +198,7 @@ const WRITE_ACTIONS = [
   "reverseMonthlyDues", "reverseAnnualDuePayment", "reverseSpecialDuePayment",
   "addBankTransaction", "updateBankTransaction",
   "addWithdrawal",
-  "addPaymentRequest", "updatePaymentRequest",
+  "addPaymentRequest", "updatePaymentRequest", "approvePaymentRequest", "rejectPaymentRequest",
 ];
 
 // "add" → "update" ম্যাপিং: মিরর রাইটে ডিডুপ্লিকেশনের জন্য
@@ -148,6 +213,18 @@ const ADD_TO_UPDATE_MAP: Record<string, string> = {
   addPaymentRequest: "updatePaymentRequest",
 };
 
+function getMirrorFallback(
+  originalAction: string,
+  originalParams: Record<string, unknown>,
+  mirrorAction: string
+): Pick<MirrorWritePayload, "fallbackAction" | "fallbackParams"> {
+  const addAction = UPDATE_TO_ADD_MAP[mirrorAction];
+  if (addAction && addAction === originalAction) {
+    return { fallbackAction: originalAction, fallbackParams: originalParams };
+  }
+  return {};
+}
+
 /**
  * প্রাইমারি রেজাল্ট থেকে ID বের করে মিরর রাইটের জন্য ডিডুপ্লিকেটেড প্যারামস তৈরি করে।
  * - "add" অ্যাকশনকে "update"-এ রূপান্তর করে (যদি ম্যাপিং থাকে)
@@ -158,8 +235,22 @@ function buildMirrorCall(
   params: Record<string, unknown>,
   primaryResult: unknown
 ): { mirrorAction: string; mirrorParams: Record<string, unknown> } {
-  // প্রাইমারি রেজাল্ট থেকে ID এক্সট্র্যাক্ট
   const res = primaryResult as Record<string, unknown> | null;
+
+  // bulk মাসিক চাঁদা: Sheets-এ per-row add হিসেবে মিরর হবে
+  if (action === "bulkAddMonthlyDues") {
+    const primaryRows = Array.isArray(res?.records)
+      ? (res.records as unknown[]).filter((row): row is Record<string, unknown> => !!row && typeof row === "object")
+      : [];
+    const requestRows = extractBulkDues(params);
+
+    return {
+      mirrorAction: action,
+      mirrorParams: { dues: primaryRows.length > 0 ? primaryRows : requestRows },
+    };
+  }
+
+  // প্রাইমারি রেজাল্ট থেকে ID এক্সট্র্যাক্ট
   const id = res?.id || res?.memberId || res?.dueId || res?.groupId || res?.expenseId || res?.investmentId || res?.requestId || "";
 
   const mirrorParams = { ...params };
@@ -300,12 +391,19 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
         const sheetsUrl = getScriptUrl();
         if (sheetsUrl) {
           const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+          const fallback = getMirrorFallback(action, params, mirrorAction);
+          const mirrorPayload: MirrorWritePayload = {
+            target: "sheets",
+            action: mirrorAction,
+            params: mirrorParams,
+            ...fallback,
+          };
           console.info(`[DualSync] ▶ Sheets মিরর: ${mirrorAction}`, mirrorParams);
-          sheetsCall(mirrorAction, mirrorParams).then(() => {
+          runMirrorWrite(mirrorPayload).then(() => {
             console.info(`[DualSync] ✅ Sheets মিরর সফল: ${mirrorAction}`);
           }).catch((err) => {
             console.warn(`[DualSync] ❌ Sheets মিরর ব্যর্থ, কিউতে যোগ হচ্ছে (${mirrorAction}):`, err);
-            enqueueMirror({ target: "sheets", action: mirrorAction, params: mirrorParams });
+            enqueueMirror(mirrorPayload);
           });
         } else {
           console.warn(`[DualSync] ⚠ Sheets URL নেই, মিরর স্কিপ`);
@@ -344,12 +442,19 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
       const mysqlToken = getMysqlApiToken();
       if (mysqlEndpoint && mysqlToken) {
         const { mirrorAction, mirrorParams } = buildMirrorCall(action, params, result);
+        const fallback = getMirrorFallback(action, params, mirrorAction);
+        const mirrorPayload: MirrorWritePayload = {
+          target: "mysql",
+          action: mirrorAction,
+          params: mirrorParams,
+          ...fallback,
+        };
         console.info(`[DualSync] ▶ MySQL মিরর: ${mirrorAction}`, mirrorParams);
-        mysqlCall(mirrorAction, mirrorParams).then(() => {
+        runMirrorWrite(mirrorPayload).then(() => {
           console.info(`[DualSync] ✅ MySQL মিরর সফল: ${mirrorAction}`);
         }).catch((err) => {
           console.warn(`[DualSync] ❌ MySQL মিরর ব্যর্থ, কিউতে যোগ হচ্ছে (${mirrorAction}):`, err);
-          enqueueMirror({ target: "mysql", action: mirrorAction, params: mirrorParams });
+          enqueueMirror(mirrorPayload);
         });
       } else {
         console.warn(`[DualSync] ⚠ MySQL কনফিগ নেই, মিরর স্কিপ`);
