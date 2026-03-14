@@ -62,6 +62,7 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
       setSamitiName(localStorage.getItem("samiti_name_local") || "আমার সমিতি");
       setSamitiCode(currentCode);
       setScriptUrlVal(getScriptUrl());
+      setSamitiLogo(localStorage.getItem("samiti_logo") || "");
       setSamitiLoaded(true);
     }
   }, [currentCode, samitiLoaded]);
