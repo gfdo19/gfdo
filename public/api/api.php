@@ -668,11 +668,10 @@ try {
                         break;
                     }
 
-                    // 5) annual_due_payments-এ কোনো রেকর্ড নেই — সরাসরি annual_dues.amount কমাও
-                    if (count($payments) === 0 && floatval($due['paidAmount'] ?? 0) > 0) {
+                    // 5) annual_due_payments-এ কোনো রেকর্ড নেই — রিসিভের exact amount অনুযায়ী কমাও
+                    if (count($payments) === 0 && $amount > 0 && floatval($due['paidAmount'] ?? 0) >= $amount) {
                         $currentPaid = floatval($due['paidAmount'] ?? 0);
-                        $deductAmount = $amount > 0 ? min($amount, $currentPaid) : $currentPaid;
-                        $newTotal = max(0, $currentPaid - $deductAmount);
+                        $newTotal = max(0, $currentPaid - $amount);
                         $ta = floatval($due['totalAmount'] ?? 0);
                         $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
 
