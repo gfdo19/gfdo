@@ -295,10 +295,10 @@ try {
         case 'getAnnualDues':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE memberId = ?");
+                $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM annual_dues");
+                $stmt = $pdo->query("SELECT * FROM annual_dues ORDER BY serial DESC");
             }
             $dues = $stmt->fetchAll();
             foreach ($dues as &$due) {
