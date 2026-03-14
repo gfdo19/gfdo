@@ -1165,6 +1165,13 @@ try {
                 $postToSheets('syncPaymentRecords', ['records' => $rows]);
                 $syncResults[] = "payment_records: " . count($rows);
             } catch (Exception $e) { $syncErrors[] = "payment_records: " . $e->getMessage(); }
+
+            // 8.1 Payment Requests
+            try {
+                $rows = $pdo->query("SELECT * FROM payment_requests")->fetchAll();
+                $postToSheets('syncPaymentRequests', ['requests' => $rows]);
+                $syncResults[] = "payment_requests: " . count($rows);
+            } catch (Exception $e) { $syncErrors[] = "payment_requests: " . $e->getMessage(); }
             
             // 9. Notifications
             try {
