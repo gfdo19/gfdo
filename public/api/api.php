@@ -751,7 +751,7 @@ try {
 
         // ===== BANK TRANSACTIONS =====
         case 'getBankTransactions':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM bank_transactions ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM bank_transactions ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'addBankTransaction':
