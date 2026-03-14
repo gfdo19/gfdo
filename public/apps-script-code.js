@@ -2378,13 +2378,49 @@ function handleAddWithdrawal(withdrawal) {
 
 // ===== সার্ভার → Sheets সিঙ্ক ফাংশনসমূহ =====
 
+// শিট হেডার ম্যাপ — syncReplaceSheet এ শিট না থাকলে অটো-তৈরি করতে ব্যবহৃত
+var SHEET_HEADERS_MAP = {
+  "members": ["id", "memberId", "name", "phone", "email", "photo", "nidCard", "dateOfBirth", "group", "assignedAdmin", "designation", "status", "joinDate", "address", "profession", "nomineeName", "nomineePhone", "nomineeRelation", "nomineeNid"],
+  "groups_table": ["id", "name", "adminName", "adminPhone", "adminPassword", "monthlyRates", "role"],
+  "monthly_dues": [],
+  "annual_dues": ["id", "memberId", "year", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"],
+  "special_dues": ["id", "memberId", "title", "totalAmount", "amount", "status", "paidDate", "receiver", "receiptUrl", "payments"],
+  "special_due_definitions": ["id", "title", "amount", "description", "createdAt"],
+  "expenses": ["id", "description", "amount", "date", "category", "approvedBy"],
+  "investments": ["id", "description", "amount", "date", "type", "status", "recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "returnAmount", "returnDate", "profitAmount", "lossAmount", "totalPaid", "payments", "approvedBy", "adminId"],
+  "notifications": ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"],
+  "payment_records": ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"],
+  "payment_requests": ["id", "memberId", "memberName", "memberPhone", "amount", "months", "paymentMethod", "transactionId", "screenshotUrl", "status", "adminNote", "receiptNumber", "receiptUrl", "approvedBy", "createdAt", "updatedAt"],
+  "bank_transactions": ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"],
+  "withdrawals": ["id", "memberId", "amount", "totalDeposited", "adminId", "adminName", "applicationUrl", "note", "date", "createdAt"]
+};
+
 // হেল্পার: শিট ক্লিয়ার করে নতুন ডাটা লেখে (হেডার রেখে)
+// শিট না থাকলে অটো-তৈরি করে
 function syncReplaceSheet(sheetName, rows, fieldMap) {
   if (!rows || !Array.isArray(rows) || rows.length === 0) return { synced: 0 };
-  var sheet = getSpreadsheet().getSheetByName(sheetName);
+  
+  // শিট না থাকলে অটো-তৈরি (getOrCreateSheet ব্যবহার)
+  var defaultHeaders = SHEET_HEADERS_MAP[sheetName] || [];
+  var sheet;
+  if (defaultHeaders.length > 0) {
+    sheet = getOrCreateSheet(sheetName, defaultHeaders);
+  } else {
+    sheet = getSpreadsheet().getSheetByName(sheetName);
+  }
   if (!sheet) return { synced: 0, error: sheetName + " শিট পাওয়া যায়নি" };
   
-  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) lastCol = 1;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  
+  // হেডার খালি হলে ডাটার key থেকে হেডার তৈরি
+  if (!headers || headers.length === 0 || (headers.length === 1 && !headers[0])) {
+    var sampleRow = fieldMap ? fieldMap(rows[0]) : rows[0];
+    headers = Object.keys(sampleRow);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
+  }
   
   // পুরনো ডাটা মুছে ফেলো (হেডার রেখে)
   if (sheet.getLastRow() > 1) {
@@ -2398,7 +2434,8 @@ function syncReplaceSheet(sheetName, rows, fieldMap) {
     var rowArr = [];
     for (var h = 0; h < headers.length; h++) {
       var key = headers[h];
-      rowArr.push(r[key] !== undefined && r[key] !== null ? r[key] : "");
+      var val = r[key];
+      rowArr.push(val !== undefined && val !== null ? val : "");
     }
     writeData.push(rowArr);
   }
