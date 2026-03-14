@@ -772,11 +772,10 @@ try {
                         break;
                     }
 
-                    // 5) sub-payments নেই — সরাসরি special_dues.amount কমাও
-                    if (count($payments) === 0 && floatval($due['paidAmount'] ?? 0) > 0) {
+                    // 5) sub-payments নেই — রিসিভের exact amount অনুযায়ী কমাও
+                    if (count($payments) === 0 && $amount > 0 && floatval($due['paidAmount'] ?? 0) >= $amount) {
                         $currentPaid = floatval($due['paidAmount'] ?? 0);
-                        $deductAmount = $amount > 0 ? min($amount, $currentPaid) : $currentPaid;
-                        $newTotal = max(0, $currentPaid - $deductAmount);
+                        $newTotal = max(0, $currentPaid - $amount);
                         $ta = floatval($due['totalAmount'] ?? 0);
                         $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
 
