@@ -348,7 +348,8 @@ async function apiCall<T>(action: string, params: Record<string, unknown> = {}, 
         mysqlCall(mirrorAction, mirrorParams).then(() => {
           console.info(`[DualSync] ✅ MySQL মিরর সফল: ${mirrorAction}`);
         }).catch((err) => {
-          console.warn(`[DualSync] ❌ MySQL মিরর ব্যর্থ (${mirrorAction}):`, err);
+          console.warn(`[DualSync] ❌ MySQL মিরর ব্যর্থ, কিউতে যোগ হচ্ছে (${mirrorAction}):`, err);
+          enqueueMirror({ target: "mysql", action: mirrorAction, params: mirrorParams });
         });
       } else {
         console.warn(`[DualSync] ⚠ MySQL কনফিগ নেই, মিরর স্কিপ`);
