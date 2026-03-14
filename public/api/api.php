@@ -117,7 +117,7 @@ $ACTION_TABLE_MAP = [
     'addPaymentRecord' => 'payment_records', 'deletePaymentRecord' => 'payment_records',
     'reverseMonthlyDues' => 'monthly_dues', 'reverseAnnualDuePayment' => 'annual_dues', 'reverseSpecialDuePayment' => 'special_dues',
     'addBankTransaction' => 'bank_transactions', 'deleteBankTransaction' => 'bank_transactions', 'approveBankTransaction' => 'bank_transactions',
-    'addPaymentRequest' => 'payment_records', 'approvePaymentRequest' => 'payment_records', 'rejectPaymentRequest' => 'payment_records',
+    'addPaymentRequest' => 'payment_requests', 'approvePaymentRequest' => 'payment_requests', 'rejectPaymentRequest' => 'payment_requests',
     'addWithdrawal' => 'withdrawals',
 ];
 
