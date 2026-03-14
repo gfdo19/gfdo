@@ -12,9 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getPaymentRequests, approvePaymentRequest, rejectPaymentRequest,
-  getMembers, isConfigured, addMonthlyDue, addAnnualDue, addAnnualDuePayment,
+  getMembers, isConfigured, addMonthlyDue, bulkAddMonthlyDues, addAnnualDue, addAnnualDuePayment,
   getAnnualDues, addPaymentRecord, getGroups, sendNotification,
 } from "@/lib/googleSheets";
+import { getBackendType } from "@/lib/backendService";
 import FileUpload from "@/components/FileUpload";
 import type { PaymentRequest } from "@/lib/types";
 import { getMonthlyRateForMonth } from "@/lib/duesCalculation";
