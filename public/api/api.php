@@ -594,13 +594,14 @@ try {
             $memberId = $input['memberId'] ?? '';
             $amount = floatval($input['amount'] ?? 0);
             $receiptNumber = trim((string)($input['receiptNumber'] ?? ''));
+            $reversed = false;
             if ($memberId) {
-                $dues = $pdo->prepare("SELECT id, totalAmount FROM annual_dues WHERE memberId = ? ORDER BY created_at DESC, id DESC");
+                $dues = $pdo->prepare("SELECT id, totalAmount, amount as paidAmount FROM annual_dues WHERE memberId = ? ORDER BY serial DESC, id DESC");
                 $dues->execute([$memberId]);
                 $allDues = $dues->fetchAll();
 
                 foreach ($allDues as $due) {
-                    $paymentStmt = $pdo->prepare("SELECT id, amount, receiptNumber FROM annual_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC");
+                    $paymentStmt = $pdo->prepare("SELECT id, amount, receiptNumber FROM annual_due_payments WHERE dueId = ? ORDER BY serial DESC, id DESC");
                     $paymentStmt->execute([$due['id']]);
                     $payments = $paymentStmt->fetchAll();
 
@@ -638,35 +639,62 @@ try {
                         }
                     }
 
-                    if (!$targetPaymentId) continue;
+                    // 4) সর্বশেষ পেমেন্ট ফলব্যাক - কোনো ম্যাচ না পেলে সর্বশেষটি ডিলিট
+                    if (!$targetPaymentId && count($payments) > 0) {
+                        $targetPaymentId = $payments[0]['id'];
+                    }
 
-                    $pdo->prepare("DELETE FROM annual_due_payments WHERE id = ?")->execute([$targetPaymentId]);
+                    if ($targetPaymentId) {
+                        $pdo->prepare("DELETE FROM annual_due_payments WHERE id = ?")->execute([$targetPaymentId]);
 
-                    $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM annual_due_payments WHERE dueId = ?");
-                    $sumStmt->execute([$due['id']]);
-                    $newTotal = floatval($sumStmt->fetch()['total'] ?? 0);
+                        $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM annual_due_payments WHERE dueId = ?");
+                        $sumStmt->execute([$due['id']]);
+                        $newTotal = floatval($sumStmt->fetch()['total'] ?? 0);
 
-                    $ta = floatval($due['totalAmount'] ?? 0);
-                    $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+                        $ta = floatval($due['totalAmount'] ?? 0);
+                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
 
-                    $latestStmt = $pdo->prepare("SELECT paidDate, receiver, receiptUrl FROM annual_due_payments WHERE dueId = ? ORDER BY created_at DESC, id DESC LIMIT 1");
-                    $latestStmt->execute([$due['id']]);
-                    $latest = $latestStmt->fetch();
+                        $latestStmt = $pdo->prepare("SELECT paidDate, receiver, receiptUrl FROM annual_due_payments WHERE dueId = ? ORDER BY serial DESC, id DESC LIMIT 1");
+                        $latestStmt->execute([$due['id']]);
+                        $latest = $latestStmt->fetch();
 
-                    $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ?, paidDate = ?, receiver = ?, receiptUrl = ? WHERE id = ?")
-                        ->execute([
-                            $newTotal,
-                            $status,
-                            $latest['paidDate'] ?? '',
-                            $latest['receiver'] ?? '',
-                            $latest['receiptUrl'] ?? '',
-                            $due['id']
-                        ]);
-                    break;
+                        $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ?, paidDate = ?, receiver = ?, receiptUrl = ? WHERE id = ?")
+                            ->execute([
+                                $newTotal,
+                                $status,
+                                $latest['paidDate'] ?? '',
+                                $latest['receiver'] ?? '',
+                                $latest['receiptUrl'] ?? '',
+                                $due['id']
+                            ]);
+                        $reversed = true;
+                        break;
+                    }
+
+                    // 5) annual_due_payments-এ কোনো রেকর্ড নেই — সরাসরি annual_dues.amount কমাও
+                    if (count($payments) === 0 && floatval($due['paidAmount'] ?? 0) > 0) {
+                        $currentPaid = floatval($due['paidAmount'] ?? 0);
+                        $deductAmount = $amount > 0 ? min($amount, $currentPaid) : $currentPaid;
+                        $newTotal = max(0, $currentPaid - $deductAmount);
+                        $ta = floatval($due['totalAmount'] ?? 0);
+                        $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
+
+                        $pdo->prepare("UPDATE annual_dues SET amount = ?, status = ?, paidDate = ?, receiver = ?, receiptUrl = ? WHERE id = ?")
+                            ->execute([
+                                $newTotal,
+                                $status,
+                                $newTotal > 0 ? ($due['paidDate'] ?? '') : '',
+                                $newTotal > 0 ? ($due['receiver'] ?? '') : '',
+                                $newTotal > 0 ? ($due['receiptUrl'] ?? '') : '',
+                                $due['id']
+                            ]);
+                        $reversed = true;
+                        break;
+                    }
                 }
             }
             queueAutoSync('annual_dues');
-            jsonResponse(['result' => ['success' => true]]);
+            jsonResponse(['result' => ['success' => true, 'reversed' => $reversed]]);
             break;
 
         case 'reverseSpecialDuePayment':
