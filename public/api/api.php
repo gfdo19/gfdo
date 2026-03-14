@@ -161,7 +161,7 @@ try {
 
         // ===== MEMBERS =====
         case 'getMembers':
-            $stmt = $pdo->query("SELECT * FROM members ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM members ORDER BY serial DESC");
             $members = $stmt->fetchAll();
             $result = array_map('formatMember', $members);
             jsonResponse(['result' => $result]);
@@ -236,10 +236,10 @@ try {
         case 'getMonthlyDues':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE memberId = ?");
+                $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM monthly_dues");
+                $stmt = $pdo->query("SELECT * FROM monthly_dues ORDER BY serial DESC");
             }
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
@@ -295,10 +295,10 @@ try {
         case 'getAnnualDues':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE memberId = ?");
+                $stmt = $pdo->prepare("SELECT * FROM annual_dues WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM annual_dues");
+                $stmt = $pdo->query("SELECT * FROM annual_dues ORDER BY serial DESC");
             }
             $dues = $stmt->fetchAll();
             foreach ($dues as &$due) {
@@ -349,10 +349,10 @@ try {
         case 'getSpecialDues':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM special_dues WHERE memberId = ?");
+                $stmt = $pdo->prepare("SELECT * FROM special_dues WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM special_dues");
+                $stmt = $pdo->query("SELECT * FROM special_dues ORDER BY serial DESC");
             }
             $dues = $stmt->fetchAll();
             foreach ($dues as &$due) {
@@ -396,7 +396,7 @@ try {
 
         // ===== SPECIAL DUE DEFINITIONS =====
         case 'getSpecialDueDefinitions':
-            $stmt = $pdo->query("SELECT * FROM special_due_definitions");
+            $stmt = $pdo->query("SELECT * FROM special_due_definitions ORDER BY serial DESC");
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
 
@@ -415,7 +415,7 @@ try {
 
         // ===== EXPENSES =====
         case 'getExpenses':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM expenses ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM expenses ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'addExpense':
@@ -428,7 +428,7 @@ try {
 
         // ===== INVESTMENTS =====
         case 'getInvestments':
-            $stmt = $pdo->query("SELECT * FROM investments ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM investments ORDER BY serial DESC");
             $invs = $stmt->fetchAll();
             foreach ($invs as &$inv) {
                 $ps = $pdo->prepare("SELECT * FROM investment_payments WHERE investmentId = ?");
@@ -474,7 +474,7 @@ try {
 
         // ===== GROUPS =====
         case 'getGroups':
-            $stmt = $pdo->query("SELECT * FROM groups_table ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM groups_table ORDER BY serial DESC");
             $groups = $stmt->fetchAll();
             foreach ($groups as &$g) {
                 if ($g['monthlyRates']) $g['monthlyRates'] = json_decode($g['monthlyRates'], true);
@@ -510,7 +510,7 @@ try {
 
         // ===== NOTIFICATIONS =====
         case 'getNotifications':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM notifications ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM notifications ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'sendNotification':
@@ -548,10 +548,10 @@ try {
         case 'getPaymentRecords':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM payment_records WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt = $pdo->prepare("SELECT * FROM payment_records WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM payment_records ORDER BY created_at DESC");
+                $stmt = $pdo->query("SELECT * FROM payment_records ORDER BY serial DESC");
             }
             $records = $stmt->fetchAll();
             foreach ($records as &$r) {
@@ -751,7 +751,7 @@ try {
 
         // ===== BANK TRANSACTIONS =====
         case 'getBankTransactions':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM bank_transactions ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM bank_transactions ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'addBankTransaction':
@@ -776,10 +776,10 @@ try {
         case 'getPaymentRequests':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM payment_requests WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt = $pdo->prepare("SELECT * FROM payment_requests WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM payment_requests ORDER BY created_at DESC");
+                $stmt = $pdo->query("SELECT * FROM payment_requests ORDER BY serial DESC");
             }
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
@@ -832,10 +832,10 @@ try {
         case 'getWithdrawals':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM withdrawals WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt = $pdo->prepare("SELECT * FROM withdrawals WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM withdrawals ORDER BY created_at DESC");
+                $stmt = $pdo->query("SELECT * FROM withdrawals ORDER BY serial DESC");
             }
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
@@ -1053,7 +1053,7 @@ try {
             break;
 
         case 'getAllRegistry':
-            $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY serial DESC");
             $rows = $stmt->fetchAll();
             jsonResponse(['result' => $rows]);
             break;
