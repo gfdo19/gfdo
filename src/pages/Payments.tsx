@@ -130,11 +130,13 @@ const Payments = () => {
     [isAdminOnly, members, user]
   );
   
-  const paymentRecords = useMemo(() => isAdminOnly
-    ? allPaymentRecords.filter(r => myMemberIds?.includes(r.memberId))
-    : allPaymentRecords,
-    [isAdminOnly, allPaymentRecords, myMemberIds]
-  );
+  // Admin sees: (1) own members' records + (2) records where this admin is the receiver (cross-admin via administrator)
+  const paymentRecords = useMemo(() => {
+    if (!isAdminOnly) return allPaymentRecords;
+    return allPaymentRecords.filter(r => 
+      myMemberIds?.includes(r.memberId) || r.receiver === user?.name
+    );
+  }, [isAdminOnly, allPaymentRecords, myMemberIds, user]);
   
   // Members available for payment form — sorted by standard order
   const payableMembers = useMemo(() => {
