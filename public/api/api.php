@@ -236,10 +236,10 @@ try {
         case 'getMonthlyDues':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE memberId = ?");
+                $stmt = $pdo->prepare("SELECT * FROM monthly_dues WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM monthly_dues");
+                $stmt = $pdo->query("SELECT * FROM monthly_dues ORDER BY serial DESC");
             }
             jsonResponse(['result' => $stmt->fetchAll()]);
             break;
