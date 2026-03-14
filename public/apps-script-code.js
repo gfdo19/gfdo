@@ -2646,6 +2646,12 @@ function handleSyncPaymentRecords(records) {
   });
 }
 
+// 8.1 Payment Requests সিঙ্ক
+function handleSyncPaymentRequests(requests) {
+  if (!requests || requests.length === 0) return { synced: 0 };
+  return syncReplaceSheet("payment_requests", requests);
+}
+
 // 9. Notifications সিঙ্ক
 function handleSyncNotifications(notifications) {
   return syncReplaceSheet("notifications", notifications);
