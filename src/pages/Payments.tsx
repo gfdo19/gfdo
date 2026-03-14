@@ -1054,18 +1054,9 @@ const Payments = () => {
                 );
               })
               .sort((a, b) => {
-                const parseReceiptNumber = (value: unknown): number => {
-                  const normalized = String(value ?? "")
-                    .replace(/[০-৯]/g, (d) => "0123456789"["০১২৩৪৫৬৭৮৯".indexOf(d)])
-                    .trim();
-                  const match = normalized.match(/\d+/);
-                  return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
-                };
-
-                const receiptA = parseReceiptNumber(a.receiptNumber);
-                const receiptB = parseReceiptNumber(b.receiptNumber);
-                if (receiptA !== receiptB) return receiptB - receiptA;
-
+                const rA = parseReceiptNumber(a.receiptNumber);
+                const rB = parseReceiptNumber(b.receiptNumber);
+                if (rA !== rB) return rB - rA;
                 return String(b.paidDate || "").localeCompare(String(a.paidDate || ""));
               })
               .map((record) => (
