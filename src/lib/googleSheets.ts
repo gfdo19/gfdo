@@ -12,6 +12,112 @@ export function setDualSync(enabled: boolean) {
   localStorage.setItem(DUAL_SYNC_KEY, enabled ? "true" : "false");
 }
 
+// ===== Mirror Retry Queue =====
+interface MirrorQueueItem {
+  target: "sheets" | "mysql";
+  action: string;
+  params: Record<string, unknown>;
+  attempts: number;
+  addedAt: number;
+}
+
+const MIRROR_QUEUE_KEY = "samiti_mirror_retry_queue";
+const MAX_RETRY_ATTEMPTS = 5;
+const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
+let retryTimerId: ReturnType<typeof setTimeout> | null = null;
+
+function getMirrorQueue(): MirrorQueueItem[] {
+  try {
+    const raw = localStorage.getItem(MIRROR_QUEUE_KEY);
+    if (!raw) return [];
+    const items = JSON.parse(raw) as MirrorQueueItem[];
+    // Purge stale items (>24h)
+    const now = Date.now();
+    return items.filter(i => now - i.addedAt < MAX_QUEUE_AGE_MS && i.attempts < MAX_RETRY_ATTEMPTS);
+  } catch { return []; }
+}
+
+function saveMirrorQueue(queue: MirrorQueueItem[]) {
+  if (queue.length === 0) {
+    localStorage.removeItem(MIRROR_QUEUE_KEY);
+  } else {
+    localStorage.setItem(MIRROR_QUEUE_KEY, JSON.stringify(queue));
+  }
+}
+
+function enqueueMirror(item: Omit<MirrorQueueItem, "attempts" | "addedAt">) {
+  const queue = getMirrorQueue();
+  // Dedup: same target+action+params already in queue? skip
+  const key = `${item.target}:${item.action}:${JSON.stringify(item.params)}`;
+  const exists = queue.some(q => `${q.target}:${q.action}:${JSON.stringify(q.params)}` === key);
+  if (exists) {
+    console.info("[MirrorQueue] ডুপ্লিকেট, স্কিপ:", item.action);
+    return;
+  }
+  queue.push({ ...item, attempts: 0, addedAt: Date.now() });
+  saveMirrorQueue(queue);
+  console.info(`[MirrorQueue] কিউতে যোগ হয়েছে: ${item.action} → ${item.target} (কিউ সাইজ: ${queue.length})`);
+  scheduleRetry();
+}
+
+function scheduleRetry(delayMs = 30_000) {
+  if (retryTimerId) return; // already scheduled
+  const queue = getMirrorQueue();
+  if (queue.length === 0) return;
+  retryTimerId = setTimeout(() => {
+    retryTimerId = null;
+    processRetryQueue();
+  }, delayMs);
+}
+
+async function processRetryQueue() {
+  const queue = getMirrorQueue();
+  if (queue.length === 0) return;
+
+  console.info(`[MirrorQueue] রিট্রাই শুরু (${queue.length} আইটেম)...`);
+  const remaining: MirrorQueueItem[] = [];
+
+  for (const item of queue) {
+    try {
+      if (item.target === "sheets") {
+        await sheetsCall(item.action, item.params);
+      } else {
+        await mysqlCall(item.action, item.params);
+      }
+      console.info(`[MirrorQueue] ✅ রিট্রাই সফল: ${item.action} → ${item.target}`);
+    } catch (err) {
+      item.attempts++;
+      if (item.attempts < MAX_RETRY_ATTEMPTS) {
+        remaining.push(item);
+        console.warn(`[MirrorQueue] ❌ রিট্রাই ব্যর্থ (${item.attempts}/${MAX_RETRY_ATTEMPTS}): ${item.action}`, err);
+      } else {
+        console.error(`[MirrorQueue] 🚫 সর্বোচ্চ রিট্রাই শেষ, বাদ দেওয়া হচ্ছে: ${item.action}`);
+      }
+    }
+  }
+
+  saveMirrorQueue(remaining);
+  if (remaining.length > 0) {
+    // Exponential backoff: 30s → 60s → 120s...
+    const nextDelay = Math.min(30_000 * Math.pow(2, remaining[0].attempts - 1), 5 * 60_000);
+    scheduleRetry(nextDelay);
+  }
+}
+
+// Export for status check in Settings
+export function getMirrorQueueStatus(): { pending: number; items: MirrorQueueItem[] } {
+  const items = getMirrorQueue();
+  return { pending: items.length, items };
+}
+
+export function clearMirrorQueue() {
+  localStorage.removeItem(MIRROR_QUEUE_KEY);
+  console.info("[MirrorQueue] কিউ ক্লিয়ার করা হয়েছে");
+}
+
+// Boot: process any pending items from previous session
+setTimeout(() => processRetryQueue(), 5000);
+
 // Write actions that should be mirrored to the other backend
 const WRITE_ACTIONS = [
   "addMember", "updateMember",
