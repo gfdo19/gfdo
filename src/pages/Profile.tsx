@@ -104,6 +104,11 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
       localRegistry[samitiCode.toUpperCase().trim()] = scriptUrl.trim();
       localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(localRegistry));
       localStorage.setItem("samiti_name_local", samitiName.trim());
+      if (samitiLogo.trim()) {
+        localStorage.setItem("samiti_logo", samitiLogo.trim());
+      } else {
+        localStorage.removeItem("samiti_logo");
+      }
       // Update local
       setScriptUrl(scriptUrl.trim());
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase().trim());
