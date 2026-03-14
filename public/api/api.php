@@ -744,10 +744,7 @@ try {
                         }
                     }
 
-                    // 4) সর্বশেষ পেমেন্ট ফলব্যাক
-                    if (!$targetPaymentId && count($payments) > 0) {
-                        $targetPaymentId = $payments[0]['id'];
-                    }
+                    // ফলব্যাক ৪ বাদ — রিসিভে যা আছে শুধু তাই ডিলিট হবে, অন্য কিছু না
 
                     if ($targetPaymentId) {
                         $pdo->prepare("DELETE FROM special_due_payments WHERE id = ?")->execute([$targetPaymentId]);
