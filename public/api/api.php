@@ -510,7 +510,7 @@ try {
 
         // ===== NOTIFICATIONS =====
         case 'getNotifications':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM notifications ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM notifications ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'sendNotification':
