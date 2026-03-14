@@ -12,9 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getPaymentRequests, approvePaymentRequest, rejectPaymentRequest,
-  getMembers, isConfigured, addMonthlyDue, addAnnualDue, addAnnualDuePayment,
+  getMembers, isConfigured, addMonthlyDue, bulkAddMonthlyDues, addAnnualDue, addAnnualDuePayment,
   getAnnualDues, addPaymentRecord, getGroups, sendNotification,
 } from "@/lib/googleSheets";
+import { getBackendType } from "@/lib/backendService";
 import FileUpload from "@/components/FileUpload";
 import type { PaymentRequest } from "@/lib/types";
 import { getMonthlyRateForMonth } from "@/lib/duesCalculation";
@@ -130,45 +131,66 @@ const PaymentRequests = () => {
     try {
       const finalMonthly = Number(editMonthly) || 0;
       const finalAnnual = Number(editAnnual) || 0;
-      const finalGrandTotal = (Number(editMonthly) || 0) + (Number(editAnnual) || 0);
+      const finalGrandTotal = finalMonthly + finalAnnual;
+      const isMysql = getBackendType() === "mysql";
 
-      // 1. Record monthly dues - use per-month rate from group settings, NOT split
-      if (finalMonthly > 0 && reviewRequest.monthFrom && reviewRequest.monthTo) {
+      // === Step 1: Monthly dues (bulk for MySQL, sequential for Sheets) ===
+      const monthlyPromise = (async () => {
+        if (!(finalMonthly > 0 && reviewRequest.monthFrom && reviewRequest.monthTo)) return;
         const memberGroupName = member?.role === "admin" ? (member?.memberGroup || member?.group?.split(",")[0]?.trim()) : member?.group;
         const group = groups.find(g => g.name === memberGroupName) || groups.find(g => g.name === member?.group);
-        if (group) {
-          const startDate = new Date(group.startDate);
-          const now = new Date();
-          const futureLimit = new Date(now.getFullYear() + 2, now.getMonth(), 1);
-          const allMonths: string[] = [];
-          let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-          while (current <= futureLimit) {
-            allMonths.push(`${BANGLA_MONTHS_FULL[current.getMonth()]} ${current.getFullYear()}`);
-            current.setMonth(current.getMonth() + 1);
+        if (!group) return;
+
+        const startDate = new Date(group.startDate);
+        const now = new Date();
+        const futureLimit = new Date(now.getFullYear() + 2, now.getMonth(), 1);
+        const allMonths: string[] = [];
+        let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+        while (current <= futureLimit) {
+          allMonths.push(`${BANGLA_MONTHS_FULL[current.getMonth()]} ${current.getFullYear()}`);
+          current.setMonth(current.getMonth() + 1);
+        }
+        const fromIdx = allMonths.indexOf(reviewRequest.monthFrom);
+        const toIdx = allMonths.indexOf(reviewRequest.monthTo);
+        const memberShares = member?.shares || 1;
+        if (fromIdx < 0 || toIdx < 0) return;
+
+        if (isMysql) {
+          // Bulk insert — single API call for all months
+          const bulkDues = [];
+          for (let i = fromIdx; i <= toIdx; i++) {
+            const rateForMonth = getMonthlyRateForMonth(allMonths[i], group.monthlyRates) * memberShares;
+            bulkDues.push({
+              memberId: reviewRequest.memberId,
+              month: allMonths[i],
+              amount: rateForMonth,
+              status: "paid" as const,
+              paidDate: today,
+              receiver: receiverName,
+              receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
+            });
           }
-          const fromIdx = allMonths.indexOf(reviewRequest.monthFrom);
-          const toIdx = allMonths.indexOf(reviewRequest.monthTo);
-          const memberShares = member?.shares || 1;
-          if (fromIdx >= 0 && toIdx >= 0) {
-            for (let i = fromIdx; i <= toIdx; i++) {
-              const rateForMonth = getMonthlyRateForMonth(allMonths[i], group.monthlyRates) * memberShares;
-              await addMonthlyDue({
-                memberId: reviewRequest.memberId,
-                month: allMonths[i],
-                amount: rateForMonth,
-                status: "paid",
-                paidDate: today,
-                receiver: receiverName,
-                receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
-              });
-            }
+          await bulkAddMonthlyDues(bulkDues);
+        } else {
+          // Sequential for Google Sheets
+          for (let i = fromIdx; i <= toIdx; i++) {
+            const rateForMonth = getMonthlyRateForMonth(allMonths[i], group.monthlyRates) * memberShares;
+            await addMonthlyDue({
+              memberId: reviewRequest.memberId,
+              month: allMonths[i],
+              amount: rateForMonth,
+              status: "paid",
+              paidDate: today,
+              receiver: receiverName,
+              receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
+            });
           }
         }
-      }
-      const finalPerMonth = 0; // Not used for split anymore
+      })();
 
-      // 2. Record annual due
-      if (finalAnnual > 0) {
+      // === Step 2: Annual due ===
+      const annualPromise = (async () => {
+        if (!(finalAnnual > 0)) return;
         const memberGroupName = member?.memberGroup || member?.group?.split(",")[0]?.trim() || member?.group;
         const group = groups.find(g => g.name === memberGroupName);
         const memberAnnualDues = annualDues.filter(d => d.memberId === reviewRequest.memberId);
@@ -200,48 +222,45 @@ const PaymentRequests = () => {
             receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
           });
         }
-      }
+      })();
 
-      // 3. Save payment record
-      await addPaymentRecord({
-        memberId: reviewRequest.memberId,
-        memberName: reviewRequest.memberName,
-        monthFrom: reviewRequest.monthFrom || "",
-        monthTo: reviewRequest.monthTo || "",
-        monthCount: reviewRequest.monthCount,
-        monthlyAmount: finalMonthly,
-        perMonthAmount: finalPerMonth,
-        annualAmount: finalAnnual,
-        specialAmounts: {},
-        grandTotal: finalGrandTotal,
-        receiptNumber: receiptNumber,
-        receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
-        receiver: receiverName,
-        paidDate: today,
-      });
+      // Run monthly & annual in parallel
+      await Promise.all([monthlyPromise, annualPromise]);
 
-       // 4. Update request status
-       await approvePaymentRequest(reviewRequest.id, {
-         monthlyAmount: finalMonthly,
-         perMonthAmount: finalPerMonth,
-         annualAmount: finalAnnual,
-         grandTotal: finalGrandTotal,
-         adminNote,
-         reviewedBy: user?.name || "",
-       });
-
-       // 5. নোটিফিকেশন পাঠান সদস্যকে
-       try {
-         await sendNotification({
-           title: "পেমেন্ট রিকোয়েস্ট অনুমোদিত",
-           message: `আপনার পেমেন্ট রিকোয়েস্ট অনুমোদন করা হয়েছে। মোট: ৳${finalGrandTotal.toLocaleString("bn-BD")}`,
-           target: reviewRequest.memberId,
-           createdBy: user?.id || "",
-           createdByName: user?.name || "অ্যাডমিন",
-         });
-       } catch (notifErr) {
-         console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
-       }
+      // === Step 3, 4, 5: Payment record, approve, notification — parallel ===
+      await Promise.all([
+        addPaymentRecord({
+          memberId: reviewRequest.memberId,
+          memberName: reviewRequest.memberName,
+          monthFrom: reviewRequest.monthFrom || "",
+          monthTo: reviewRequest.monthTo || "",
+          monthCount: reviewRequest.monthCount,
+          monthlyAmount: finalMonthly,
+          perMonthAmount: 0,
+          annualAmount: finalAnnual,
+          specialAmounts: {},
+          grandTotal: finalGrandTotal,
+          receiptNumber: receiptNumber,
+          receiptUrl: receiptUrl || reviewRequest.paymentProofUrl,
+          receiver: receiverName,
+          paidDate: today,
+        }),
+        approvePaymentRequest(reviewRequest.id, {
+          monthlyAmount: finalMonthly,
+          perMonthAmount: 0,
+          annualAmount: finalAnnual,
+          grandTotal: finalGrandTotal,
+          adminNote,
+          reviewedBy: user?.name || "",
+        }),
+        sendNotification({
+          title: "পেমেন্ট রিকোয়েস্ট অনুমোদিত",
+          message: `আপনার পেমেন্ট রিকোয়েস্ট অনুমোদন করা হয়েছে। মোট: ৳${finalGrandTotal.toLocaleString("bn-BD")}`,
+          target: reviewRequest.memberId,
+          createdBy: user?.id || "",
+          createdByName: user?.name || "অ্যাডমিন",
+        }).catch(err => console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", err)),
+      ]);
 
        queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
        queryClient.invalidateQueries({ queryKey: ["paymentRecords"] });
