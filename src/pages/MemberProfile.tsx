@@ -686,7 +686,7 @@ const MemberProfile = () => {
                 <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>
               ) : (
                 <div className="divide-y divide-border/30">
-                  {[...paymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
+                  {sortByReceiptNumber(paymentRecords).map((pr) => {
                     const specialAmounts = typeof pr.specialAmounts === "string" ? (() => { try { return JSON.parse(pr.specialAmounts); } catch { return {}; } })() : (pr.specialAmounts || {});
                     return (
                       <div key={pr.id} className="px-4 py-3">
