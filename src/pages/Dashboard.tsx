@@ -204,7 +204,8 @@ const Dashboard = () => {
     for (const member of targetMembers) {
       if (member.role === 'administrator') continue;
       const memberStatus = member.memberStatus || "active";
-      const isInactiveOrLeave = memberStatus === "inactive" || memberStatus === "leave";
+      // চার্ট ও সামারিতে কেবল একটিভ সদস্যদের ডাটা দেখানো হবে
+      if (memberStatus === "inactive" || memberStatus === "leave") continue;
       const memberShares = toSafeNumber(member.shares, 1) || 1;
       let memberDue = 0;
       let memberPaid = 0;
@@ -249,12 +250,11 @@ const Dashboard = () => {
       memberPaid += totalSpecialPaid;
       memberExpected += totalSpecialExpected;
 
-      if (!isInactiveOrLeave) {
-        totalDue += memberDue;
-        totalPaid += memberPaid;
-        totalExpected += memberExpected;
-      }
-      if (memberDue === 0 || isInactiveOrLeave) fullyPaid++;
+      totalDue += memberDue;
+      totalPaid += memberPaid;
+      totalExpected += memberExpected;
+
+      if (memberDue === 0) fullyPaid++;
       else if (
         memberDue > 0 &&
         (
