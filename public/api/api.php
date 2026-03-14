@@ -639,10 +639,7 @@ try {
                         }
                     }
 
-                    // 4) সর্বশেষ পেমেন্ট ফলব্যাক - কোনো ম্যাচ না পেলে সর্বশেষটি ডিলিট
-                    if (!$targetPaymentId && count($payments) > 0) {
-                        $targetPaymentId = $payments[0]['id'];
-                    }
+                    // ফলব্যাক ৪ বাদ — রিসিভে যা আছে শুধু তাই ডিলিট হবে, অন্য কিছু না
 
                     if ($targetPaymentId) {
                         $pdo->prepare("DELETE FROM annual_due_payments WHERE id = ?")->execute([$targetPaymentId]);
@@ -671,11 +668,10 @@ try {
                         break;
                     }
 
-                    // 5) annual_due_payments-এ কোনো রেকর্ড নেই — সরাসরি annual_dues.amount কমাও
-                    if (count($payments) === 0 && floatval($due['paidAmount'] ?? 0) > 0) {
+                    // 5) annual_due_payments-এ কোনো রেকর্ড নেই — রিসিভের exact amount অনুযায়ী কমাও
+                    if (count($payments) === 0 && $amount > 0 && floatval($due['paidAmount'] ?? 0) >= $amount) {
                         $currentPaid = floatval($due['paidAmount'] ?? 0);
-                        $deductAmount = $amount > 0 ? min($amount, $currentPaid) : $currentPaid;
-                        $newTotal = max(0, $currentPaid - $deductAmount);
+                        $newTotal = max(0, $currentPaid - $amount);
                         $ta = floatval($due['totalAmount'] ?? 0);
                         $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
 
@@ -747,10 +743,7 @@ try {
                         }
                     }
 
-                    // 4) সর্বশেষ পেমেন্ট ফলব্যাক
-                    if (!$targetPaymentId && count($payments) > 0) {
-                        $targetPaymentId = $payments[0]['id'];
-                    }
+                    // ফলব্যাক ৪ বাদ — রিসিভে যা আছে শুধু তাই ডিলিট হবে, অন্য কিছু না
 
                     if ($targetPaymentId) {
                         $pdo->prepare("DELETE FROM special_due_payments WHERE id = ?")->execute([$targetPaymentId]);
@@ -779,11 +772,10 @@ try {
                         break;
                     }
 
-                    // 5) sub-payments নেই — সরাসরি special_dues.amount কমাও
-                    if (count($payments) === 0 && floatval($due['paidAmount'] ?? 0) > 0) {
+                    // 5) sub-payments নেই — রিসিভের exact amount অনুযায়ী কমাও
+                    if (count($payments) === 0 && $amount > 0 && floatval($due['paidAmount'] ?? 0) >= $amount) {
                         $currentPaid = floatval($due['paidAmount'] ?? 0);
-                        $deductAmount = $amount > 0 ? min($amount, $currentPaid) : $currentPaid;
-                        $newTotal = max(0, $currentPaid - $deductAmount);
+                        $newTotal = max(0, $currentPaid - $amount);
                         $ta = floatval($due['totalAmount'] ?? 0);
                         $status = $newTotal <= 0 ? 'unpaid' : ($newTotal >= $ta ? 'paid' : 'partial');
 
