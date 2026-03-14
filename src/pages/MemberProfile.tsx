@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatBDShortDate } from "@/lib/dateUtils";
+import { sortByReceiptNumber } from "@/lib/receiptSort";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Phone, Mail, Calendar, Shield, ShieldCheck, User, Edit2, Save, X,
@@ -197,11 +198,11 @@ const MemberProfile = () => {
     return due ? { status: due.status, amount: due.amount, dueId: due.id } : { status: "unpaid", amount: 0 };
   };
 
-  const allReceipts = [
+  const allReceipts = sortByReceiptNumber([
     ...monthlyDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "মাসিক" as const })),
     ...annualDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "বাৎসরিক" as const, month: d.year })),
     ...specialDues.filter(d => d.status === "paid").map(d => ({ ...d, type: "বিশেষ" as const, month: d.title })),
-  ].sort((a, b) => (b.paidDate || "").localeCompare(a.paidDate || ""));
+  ]);
 
   if (isLoading && !cachedMember && !memberData) {
     return (
@@ -686,7 +687,7 @@ const MemberProfile = () => {
                 <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>
               ) : (
                 <div className="divide-y divide-border/30">
-                  {[...paymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
+                  {sortByReceiptNumber(paymentRecords).map((pr) => {
                     const specialAmounts = typeof pr.specialAmounts === "string" ? (() => { try { return JSON.parse(pr.specialAmounts); } catch { return {}; } })() : (pr.specialAmounts || {});
                     return (
                       <div key={pr.id} className="px-4 py-3">
