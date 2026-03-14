@@ -548,10 +548,10 @@ try {
         case 'getPaymentRecords':
             $memberId = $input['memberId'] ?? null;
             if ($memberId) {
-                $stmt = $pdo->prepare("SELECT * FROM payment_records WHERE memberId = ? ORDER BY created_at DESC");
+                $stmt = $pdo->prepare("SELECT * FROM payment_records WHERE memberId = ? ORDER BY serial DESC");
                 $stmt->execute([$memberId]);
             } else {
-                $stmt = $pdo->query("SELECT * FROM payment_records ORDER BY created_at DESC");
+                $stmt = $pdo->query("SELECT * FROM payment_records ORDER BY serial DESC");
             }
             $records = $stmt->fetchAll();
             foreach ($records as &$r) {
