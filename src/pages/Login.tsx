@@ -199,7 +199,7 @@ const Login = () => {
     <div className="flex min-h-screen flex-col gradient-hero">
       <div className="flex flex-1 flex-col items-center justify-center px-6">
          <div className="mb-8 flex flex-col items-center animate-fade-in">
-           <img src={gfdoLogo} alt="GFDO Logo" className="mb-4 h-24 w-24 rounded-full shadow-lg" />
+           <img src={localStorage.getItem("samiti_logo") ? getDriveImageUrl(localStorage.getItem("samiti_logo")!) : gfdoLogo} alt="সমিতি লোগো" className="mb-4 h-24 w-24 rounded-full shadow-lg object-cover" />
            <h1 className="text-2xl font-bold text-primary-foreground">সমিতি ম্যানেজার</h1>
            <p className="mt-0.5 text-sm text-primary-foreground/90">আপনার সমিতি, আপনার নিয়ন্ত্রণে</p>
          </div>
