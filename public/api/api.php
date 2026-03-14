@@ -474,7 +474,7 @@ try {
 
         // ===== GROUPS =====
         case 'getGroups':
-            $stmt = $pdo->query("SELECT * FROM groups_table ORDER BY created_at DESC");
+            $stmt = $pdo->query("SELECT * FROM groups_table ORDER BY serial DESC");
             $groups = $stmt->fetchAll();
             foreach ($groups as &$g) {
                 if ($g['monthlyRates']) $g['monthlyRates'] = json_decode($g['monthlyRates'], true);
