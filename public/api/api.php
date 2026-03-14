@@ -415,7 +415,7 @@ try {
 
         // ===== EXPENSES =====
         case 'getExpenses':
-            jsonResponse(['result' => $pdo->query("SELECT * FROM expenses ORDER BY created_at DESC")->fetchAll()]);
+            jsonResponse(['result' => $pdo->query("SELECT * FROM expenses ORDER BY serial DESC")->fetchAll()]);
             break;
 
         case 'addExpense':
