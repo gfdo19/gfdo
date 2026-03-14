@@ -52,6 +52,7 @@ const AdministratorProfile = ({ user, onLogout }: { user: any; onLogout: () => v
   const [samitiName, setSamitiName] = useState("");
   const [samitiCode, setSamitiCode] = useState(currentCode);
   const [scriptUrl, setScriptUrlVal] = useState(getScriptUrl());
+  const [samitiLogo, setSamitiLogo] = useState(localStorage.getItem("samiti_logo") || "");
   const [savingSamiti, setSavingSamiti] = useState(false);
   const [samitiLoaded, setSamitiLoaded] = useState(false);
 
