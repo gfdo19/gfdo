@@ -643,7 +643,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
               <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50">
                 <h4 className="mb-3 text-sm font-semibold text-foreground">পেমেন্ট রেকর্ড</h4>
                 <div className="space-y-2.5 max-h-64 overflow-y-auto">
-                  {adminPaymentRecords.map((record) => (
+                  {sortByReceiptNumber(adminPaymentRecords).map((record) => (
                     <div key={record.id} className="rounded-lg bg-secondary/50 px-3 py-2.5 text-sm">
                       <div className="flex items-center justify-between mb-1">
                         <p className="font-medium text-foreground">{record.memberName}</p>
