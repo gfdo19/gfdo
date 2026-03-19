@@ -920,11 +920,14 @@ const Dashboard = () => {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={[
-                        { name: "সম্পূর্ণ পরিশোধিত", value: adminDuesCalc.fullyPaid },
-                        { name: "আংশিক পরিশোধিত", value: adminDuesCalc.partialPaid },
-                        { name: "বকেয়া আছে", value: adminDuesCalc.unpaidCount },
-                      ].filter(d => d.value > 0)}
+                      data={(() => {
+                        const items = [
+                          { name: "সম্পূর্ণ পরিশোধিত", value: adminDuesCalc.fullyPaid, color: "hsl(var(--success))" },
+                          { name: "আংশিক পরিশোধিত", value: adminDuesCalc.partialPaid, color: "hsl(var(--accent))" },
+                          { name: "বকেয়া আছে", value: adminDuesCalc.unpaidCount, color: "hsl(var(--destructive))" },
+                        ];
+                        return items.filter(d => d.value > 0);
+                      })()}
                       cx="50%"
                       cy="50%"
                       innerRadius={30}
@@ -932,9 +935,14 @@ const Dashboard = () => {
                       paddingAngle={3}
                       dataKey="value"
                     >
-                      <Cell fill="hsl(var(--success))" />
-                      <Cell fill="hsl(var(--accent))" />
-                      <Cell fill="hsl(var(--destructive))" />
+                      {(() => {
+                        const items = [
+                          { value: adminDuesCalc.fullyPaid, color: "hsl(var(--success))" },
+                          { value: adminDuesCalc.partialPaid, color: "hsl(var(--accent))" },
+                          { value: adminDuesCalc.unpaidCount, color: "hsl(var(--destructive))" },
+                        ].filter(d => d.value > 0);
+                        return items.map((item, i) => <Cell key={i} fill={item.color} />);
+                      })()}
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
