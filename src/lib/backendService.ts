@@ -4,7 +4,7 @@
  * Google Sheets ↔ MySQL (Hostinger) দুই ব্যাকএন্ডের মধ্যে সুইচ করার জন্য
  */
 
-import { supabase } from "@/integrations/supabase/client";
+// Registry config now loaded via MySQL/Sheets API, no Supabase dependency
 
 export type BackendType = "google_sheets" | "mysql";
 export type FileStorageType = "google_drive" | "server";
