@@ -21,6 +21,7 @@ import AnnualDuesCard from "@/components/AnnualDuesCard";
 import SpecialDuesCard from "@/components/SpecialDuesCard";
 import PaymentRequestForm from "@/components/PaymentRequestForm";
 import InvoiceDownload from "@/components/InvoiceDownload";
+import AllInvoicesDownload from "@/components/AllInvoicesDownload";
 import FileUpload from "@/components/FileUpload";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
