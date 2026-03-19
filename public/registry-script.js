@@ -5,9 +5,26 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheets()[0];
     
-    // Create headers if empty
+    // Create headers if empty or migrate old headers
+    var headers = sheet.getLastRow() > 0 ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0] : [];
+    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage"];
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Code", "Name", "Script URL", "Created At", "Auto ID"]);
+      sheet.appendRow(expectedHeaders);
+      headers = expectedHeaders;
+    } else {
+      // Add missing columns to existing sheet
+      for (var h = 0; h < expectedHeaders.length; h++) {
+        if (headers.indexOf(expectedHeaders[h]) === -1) {
+          var nextCol = headers.length + 1;
+          sheet.getRange(1, nextCol).setValue(expectedHeaders[h]);
+          headers.push(expectedHeaders[h]);
+        }
+      }
+    }
+    
+    // Helper: get column index by header name (0-based)
+    function colIdx(name) {
+      return headers.indexOf(name);
     }
     
     if (action === "register") {
@@ -72,11 +89,44 @@ function doPost(e) {
       var rows = sheet.getDataRange().getValues();
       
       for (var i = 1; i < rows.length; i++) {
-        if (rows[i][0] === code) {
-          return createResponse({ script_url: rows[i][2], name: rows[i][1] });
+        if (rows[i][colIdx("Code")] === code) {
+          return createResponse({
+            script_url: rows[i][colIdx("Script URL")] || '',
+            name: rows[i][colIdx("Name")] || '',
+            backend_type: rows[i][colIdx("Backend Type")] || '',
+            mysql_api_url: rows[i][colIdx("MySQL API URL")] || '',
+            mysql_api_token: rows[i][colIdx("MySQL API Token")] || '',
+            dual_sync: rows[i][colIdx("Dual Sync")] === true || rows[i][colIdx("Dual Sync")] === 'true',
+            file_storage: rows[i][colIdx("File Storage")] || 'google_drive'
+          });
         }
       }
       return createResponse({ error: "সমিতি কোডটি পাওয়া যায়নি" }, true);
+    }
+    
+    // update_config: কনফিগ আপডেট করে (backend_type, mysql_api_url, etc.)
+    if (action === "update_config") {
+      var code = data.code.toUpperCase().trim();
+      var config = data.config || {};
+      var rows = sheet.getDataRange().getValues();
+      
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i][colIdx("Code")] === code) {
+          var rowNum = i + 1; // 1-indexed for sheet
+          if (config.backend_type !== undefined && colIdx("Backend Type") >= 0)
+            sheet.getRange(rowNum, colIdx("Backend Type") + 1).setValue(config.backend_type);
+          if (config.mysql_api_url !== undefined && colIdx("MySQL API URL") >= 0)
+            sheet.getRange(rowNum, colIdx("MySQL API URL") + 1).setValue(config.mysql_api_url);
+          if (config.mysql_api_token !== undefined && colIdx("MySQL API Token") >= 0)
+            sheet.getRange(rowNum, colIdx("MySQL API Token") + 1).setValue(config.mysql_api_token);
+          if (config.dual_sync !== undefined && colIdx("Dual Sync") >= 0)
+            sheet.getRange(rowNum, colIdx("Dual Sync") + 1).setValue(config.dual_sync ? 'true' : 'false');
+          if (config.file_storage !== undefined && colIdx("File Storage") >= 0)
+            sheet.getRange(rowNum, colIdx("File Storage") + 1).setValue(config.file_storage);
+          return createResponse({ success: true });
+        }
+      }
+      return createResponse({ error: "সমিতি কোড পাওয়া যায়নি" }, true);
     }
     
     if (action === "get_all") {
@@ -84,11 +134,16 @@ function doPost(e) {
       var result = [];
       for (var i = 1; i < rows.length; i++) {
         result.push({
-          code: rows[i][0],
-          name: rows[i][1],
-          script_url: rows[i][2],
-          createdAt: rows[i][3] ? rows[i][3].toString() : '',
-          auto_id: rows[i][4] || ''
+          code: rows[i][colIdx("Code")] || rows[i][0],
+          name: rows[i][colIdx("Name")] || rows[i][1],
+          script_url: rows[i][colIdx("Script URL")] || rows[i][2],
+          createdAt: rows[i][colIdx("Created At")] ? rows[i][colIdx("Created At")].toString() : '',
+          auto_id: rows[i][colIdx("Auto ID")] || '',
+          backend_type: rows[i][colIdx("Backend Type")] || '',
+          mysql_api_url: rows[i][colIdx("MySQL API URL")] || '',
+          mysql_api_token: rows[i][colIdx("MySQL API Token")] || '',
+          dual_sync: rows[i][colIdx("Dual Sync")] === true || rows[i][colIdx("Dual Sync")] === 'true',
+          file_storage: rows[i][colIdx("File Storage")] || 'google_drive'
         });
       }
       return createResponse(result);

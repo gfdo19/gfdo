@@ -4,7 +4,7 @@
  * Google Sheets ↔ MySQL (Hostinger) দুই ব্যাকএন্ডের মধ্যে সুইচ করার জন্য
  */
 
-// Registry config now loaded via MySQL/Sheets API, no Supabase dependency
+import { getRegistryUrl } from "@/lib/googleSheets";
 
 export type BackendType = "google_sheets" | "mysql";
 export type FileStorageType = "google_drive" | "server";
@@ -198,6 +198,27 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
       }
     }
 
+    // Fallback: try Mother Sheet (Registry Apps Script)
+    if (!row) {
+      try {
+        const registryUrl = getRegistryUrl();
+        if (registryUrl) {
+          const res = await fetch(registryUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "lookup", code }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            const result = json.result;
+            if (result && !json.error) {
+              row = result as Record<string, unknown>;
+            }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
     if (!row) return false;
 
     const bt = String(row.backend_type || "");
@@ -239,6 +260,8 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       file_storage: localStorage.getItem("samiti_file_storage") || "google_drive",
     };
 
+    let savedToMysql = false;
+
     // Try MySQL API
     const mysqlEndpoint = getMysqlApiEndpoint();
     const mysqlToken = getMysqlApiToken();
@@ -253,31 +276,45 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
         if (res.ok) {
           const json = await res.json();
           const result = json.data ?? json.result;
-          if (result?.success) return true;
+          if (result?.success) savedToMysql = true;
         }
       } catch { /* fallback below */ }
     }
 
     // Fallback: mother MySQL API
-    const motherMysqlUrl = localStorage.getItem("mother_mysql_api_url");
-    const motherMysqlToken = localStorage.getItem("mother_mysql_api_token");
-    if (motherMysqlUrl && motherMysqlToken) {
-      try {
-        const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
-          body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          const result = json.data ?? json.result;
-          if (result?.success) return true;
-        }
-      } catch { /* ignore */ }
+    if (!savedToMysql) {
+      const motherMysqlUrl = localStorage.getItem("mother_mysql_api_url");
+      const motherMysqlToken = localStorage.getItem("mother_mysql_api_token");
+      if (motherMysqlUrl && motherMysqlToken) {
+        try {
+          const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+            body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            const result = json.data ?? json.result;
+            if (result?.success) savedToMysql = true;
+          }
+        } catch { /* ignore */ }
+      }
     }
 
-    return false;
+    // ===== মাদার শীট (Registry Apps Script)-এও সিঙ্ক =====
+    try {
+      const registryUrl = getRegistryUrl();
+      if (registryUrl) {
+        await fetch(registryUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "update_config", code, config }),
+        });
+      }
+    } catch { /* Mother Sheet sync failed — not critical */ }
+
+    return savedToMysql;
   } catch {
     return false;
   }
