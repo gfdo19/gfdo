@@ -682,16 +682,16 @@ const Dashboard = () => {
           }
           const gridCols = adminTools.length <= 4 ? "grid-cols-2" : "grid-cols-3";
           return (
-            <div className={`mb-5 grid ${gridCols} gap-3 animate-fade-in`}>
+            <div className={`mb-5 grid ${gridCols} gap-2.5 animate-fade-in`}>
               {adminTools.map((tool) => {
                 const Icon = tool.icon;
                 return (
-                  <button key={tool.path} onClick={() => navigate(tool.path)} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                    <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tool.bgColor} mb-2`}>
+                  <button key={tool.path} onClick={() => navigate(tool.path)} className="flex flex-col items-center text-center rounded-xl bg-card p-3.5 shadow-sm border border-border/50 hover:border-primary/50 hover:shadow-md transition-all active:scale-[0.97]">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-full ${tool.bgColor} mb-2`}>
                       <Icon className={`h-5 w-5 ${tool.iconColor}`} />
                     </div>
-                    <p className="text-xs font-semibold text-foreground">{tool.label}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{tool.desc}</p>
+                    <p className="text-[11px] font-semibold text-foreground leading-tight">{tool.label}</p>
+                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">{tool.desc}</p>
                   </button>
                 );
               })}
