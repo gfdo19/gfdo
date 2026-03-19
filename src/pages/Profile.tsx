@@ -375,10 +375,10 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
-      totalCollected: acc.totalCollected + record.grandTotal,
-      monthlyCount: acc.monthlyCount + (record.monthCount || 0),
-      annualCount: acc.annualCount + (record.annualAmount > 0 ? 1 : 0),
-      specialCount: acc.specialCount + (Object.keys(record.specialAmounts || {}).length),
+      totalCollected: acc.totalCollected + Number(record.grandTotal || 0),
+      monthlyCount: acc.monthlyCount + Number(record.monthCount || 0),
+      annualCount: acc.annualCount + (Number(record.annualAmount || 0) > 0 ? 1 : 0),
+      specialCount: acc.specialCount + (Object.keys(typeof record.specialAmounts === "string" ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })() : (record.specialAmounts || {})).length),
     }),
     { totalCollected: 0, monthlyCount: 0, annualCount: 0, specialCount: 0 }
   );
