@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Upload, X, Loader2, Image as ImageIcon } from "lucide-react";
+import { Upload, X, Loader2, Image as ImageIcon, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { uploadFile, sheetsCall } from "@/lib/googleSheets";
@@ -25,6 +25,8 @@ const FileUpload = ({
 }: FileUploadProps) => {
   const [isUploading, setIsUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState<"reading" | "uploading" | "done" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -53,25 +55,45 @@ const FileUpload = ({
 
     // Show preview
     if (file.type.startsWith("image/")) {
-      const reader = new FileReader();
-      reader.onload = (ev) => setPreview(ev.target?.result as string);
-      reader.readAsDataURL(file);
+      const previewReader = new FileReader();
+      previewReader.onload = (ev) => setPreview(ev.target?.result as string);
+      previewReader.readAsDataURL(file);
     }
 
-    // Upload
+    // Upload with progress
     setIsUploading(true);
+    setProgress(0);
+    setUploadPhase("reading");
+
     try {
       const reader = new FileReader();
+      
+      reader.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          // Reading phase: 0-30%
+          setProgress(Math.round((ev.loaded / ev.total) * 30));
+        }
+      };
+
       reader.onload = async (ev) => {
         try {
+          setProgress(30);
+          setUploadPhase("uploading");
+          
           const base64 = (ev.target?.result as string).split(",")[1];
           const storageType = getFileStorage();
-          const backendType = getBackendType();
+
+          // Simulate smooth progress during upload (30% → 90%)
+          let simulatedProgress = 30;
+          const progressInterval = setInterval(() => {
+            simulatedProgress += Math.random() * 8 + 2;
+            if (simulatedProgress > 90) simulatedProgress = 90;
+            setProgress(Math.round(simulatedProgress));
+          }, 300);
           
           let result: { url: string };
           
           if (storageType === "google_drive") {
-            // Always use Google Sheets/Drive for file upload regardless of backend
             result = await sheetsCall<{ url: string }>("uploadFile", {
               base64Data: base64,
               fileName: file.name,
@@ -80,7 +102,6 @@ const FileUpload = ({
               fileType,
             });
           } else {
-            // Use current backend (MySQL server)
             result = await uploadFile(
               base64,
               file.name,
@@ -90,11 +111,21 @@ const FileUpload = ({
             );
           }
           
+          clearInterval(progressInterval);
+          setProgress(100);
+          setUploadPhase("done");
+          
           onUploadComplete(result.url);
           toast({
             title: "সফল",
             description: `ফাইল ${storageType === "google_drive" ? "Google Drive" : "সার্ভারে"} আপলোড হয়েছে।`,
           });
+          
+          // Reset progress after a brief celebration
+          setTimeout(() => {
+            setUploadPhase(null);
+            setProgress(0);
+          }, 1500);
         } catch (error) {
           toast({
             title: "ত্রুটি",
@@ -105,6 +136,8 @@ const FileUpload = ({
             variant: "destructive",
           });
           setPreview(null);
+          setUploadPhase(null);
+          setProgress(0);
         } finally {
           setIsUploading(false);
         }
@@ -112,14 +145,24 @@ const FileUpload = ({
       reader.readAsDataURL(file);
     } catch {
       setIsUploading(false);
+      setUploadPhase(null);
+      setProgress(0);
     }
   };
 
   const displayUrl = preview || currentUrl;
 
+  const phaseLabel = uploadPhase === "reading"
+    ? "ফাইল পড়া হচ্ছে..."
+    : uploadPhase === "uploading"
+    ? "আপলোড হচ্ছে..."
+    : uploadPhase === "done"
+    ? "আপলোড সম্পন্ন!"
+    : "";
+
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-medium">{label}</Label>
+      {label && <Label className="text-sm font-medium">{label}</Label>}
 
       {/* Preview */}
       {displayUrl && (
@@ -144,6 +187,41 @@ const FileUpload = ({
               <X className="h-3 w-3" />
             </button>
           )}
+        </div>
+      )}
+
+      {/* Upload Progress Bar */}
+      {uploadPhase && (
+        <div className="space-y-1.5 animate-in fade-in duration-300">
+          <div className="flex items-center justify-between text-xs">
+            <span className={`font-medium flex items-center gap-1 ${uploadPhase === "done" ? "text-emerald-600" : "text-primary"}`}>
+              {uploadPhase === "done" && <CheckCircle2 className="h-3 w-3" />}
+              {phaseLabel}
+            </span>
+            <span className="text-muted-foreground font-mono tabular-nums">{progress}%</span>
+          </div>
+          <div className="relative w-full h-2 rounded-full bg-muted overflow-hidden">
+            {/* Animated shimmer background */}
+            {uploadPhase !== "done" && (
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/10 to-transparent animate-pulse" />
+            )}
+            {/* Progress fill */}
+            <div
+              className={`absolute inset-y-0 left-0 rounded-full transition-all duration-500 ease-out ${
+                uploadPhase === "done"
+                  ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
+                  : "bg-gradient-to-r from-primary to-primary/70"
+              }`}
+              style={{ width: `${progress}%` }}
+            >
+              {/* Shine effect on the bar */}
+              {uploadPhase !== "done" && (
+                <div className="absolute inset-0 overflow-hidden rounded-full">
+                  <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
