@@ -255,14 +255,8 @@ const Dashboard = () => {
       totalPaid += memberPaid;
       totalExpected += memberExpected;
 
-      if (memberDue === 0) fullyPaid++;
-      else if (
-        memberDue > 0 &&
-        (
-          allMonthlyDues.some(d => d.memberId === member.id && d.status === "paid") ||
-          allAnnualDues.some(d => d.memberId === member.id && getDuePaidAmount(d) > 0)
-        )
-      ) partialPaid++;
+      if (memberDue === 0 && memberPaid > 0) fullyPaid++;
+      else if (memberPaid > 0 && memberDue > 0) partialPaid++;
       else unpaidCount++;
     }
 
