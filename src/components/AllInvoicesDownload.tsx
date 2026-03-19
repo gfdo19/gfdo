@@ -9,78 +9,50 @@ interface AllInvoicesDownloadProps {
   memberName?: string;
 }
 
+const toBanglaNum = (n: number) => n.toLocaleString("bn-BD");
+
 const AllInvoicesDownload = ({ records, orgName, samitiCode, memberName }: AllInvoicesDownloadProps) => {
   if (!records || records.length === 0) return null;
 
   const handleDownloadAll = () => {
-    const invoicePages = records.map((record) => {
+    // Sort by receipt number descending (numeric)
+    const sorted = [...records].sort((a, b) => {
+      const na = parseInt(String(a.receiptNumber || "0").replace(/[^\d]/g, "")) || 0;
+      const nb = parseInt(String(b.receiptNumber || "0").replace(/[^\d]/g, "")) || 0;
+      return nb - na;
+    });
+
+    const grandTotal = sorted.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+
+    const tableRows = sorted.map((record, idx) => {
       const specialAmounts: Record<string, number> =
         typeof record.specialAmounts === "string"
           ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })()
           : (record.specialAmounts || {});
 
-      const breakdownRows = [
-        Number(record.monthlyAmount || 0) > 0
-          ? `<tr>
-              <td>মাসিক চাঁদা (${record.monthFrom || ""} → ${record.monthTo || ""}, ${record.monthCount || 0} মাস × ৳${Number(record.perMonthAmount || 0).toLocaleString("bn-BD")})</td>
-              <td style="text-align:right">৳${Number(record.monthlyAmount).toLocaleString("bn-BD")}</td>
-            </tr>`
-          : "",
-        Number(record.annualAmount || 0) > 0
-          ? `<tr>
-              <td>বাৎসরিক এককালীন চাঁদা</td>
-              <td style="text-align:right">৳${Number(record.annualAmount).toLocaleString("bn-BD")}</td>
-            </tr>`
-          : "",
-        ...Object.entries(specialAmounts).map(([title, amt]) =>
-          `<tr>
-            <td>${title}</td>
-            <td style="text-align:right">৳${Number(amt || 0).toLocaleString("bn-BD")}</td>
-          </tr>`
-        ),
-      ].filter(Boolean).join("");
+      const details: string[] = [];
+      if (Number(record.monthlyAmount || 0) > 0) {
+        details.push(`মাসিক: ${record.monthFrom || ""} → ${record.monthTo || ""} (${record.monthCount || 0} মাস)`);
+      }
+      if (Number(record.annualAmount || 0) > 0) {
+        details.push(`বাৎসরিক: ৳${toBanglaNum(Number(record.annualAmount))}`);
+      }
+      Object.entries(specialAmounts).forEach(([title, amt]) => {
+        details.push(`${title}: ৳${toBanglaNum(Number(amt || 0))}`);
+      });
 
       return `
-        <div class="invoice-page">
-          <div class="header">
-            <h1>${orgName || "সমিতি"}</h1>
-            <p>পেমেন্ট ইনভয়েস</p>
-          </div>
-          <div class="meta">
-            <div class="meta-box">
-              <label>রিসিপ্ট নং</label>
-              <span>#${record.receiptNumber || "—"}</span>
-            </div>
-            <div class="meta-box">
-              <label>তারিখ</label>
-              <span>${record.paidDate || "—"}</span>
-            </div>
-            <div class="meta-box">
-              <label>সদস্য</label>
-              <span>${memberName || record.memberName || "—"}</span>
-            </div>
-          </div>
-          <table>
-            <thead>
-              <tr><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th></tr>
-            </thead>
-            <tbody>
-              ${breakdownRows}
-              <tr class="total-row">
-                <td>সর্বমোট জমা</td>
-                <td style="text-align:right">৳${Number(record.grandTotal || 0).toLocaleString("bn-BD")}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p style="font-size:11px;color:#64748b;margin-top:6px;">গ্রহীতা: ${record.receiver || "—"}</p>
-          <div class="footer">
-            সমিতি কোড: ${samitiCode || "—"} | এটি একটি কম্পিউটার জেনারেটেড ইনভয়েস
-          </div>
-        </div>
+        <tr class="${idx % 2 === 0 ? 'even' : 'odd'}">
+          <td class="center">${record.receiptNumber || "—"}</td>
+          <td>${record.paidDate || "—"}</td>
+          <td class="details">${details.join('<br/>') || "—"}</td>
+          <td class="right">৳${toBanglaNum(Number(record.grandTotal || 0))}</td>
+          <td>${record.receiver || "—"}</td>
+        </tr>
       `;
     }).join("");
 
-    const printWindow = window.open("", "_blank", "width=420,height=600");
+    const printWindow = window.open("", "_blank", "width=800,height=600");
     if (!printWindow) return;
 
     printWindow.document.write(`
@@ -91,26 +63,56 @@ const AllInvoicesDownload = ({ records, orgName, samitiCode, memberName }: AllIn
         <title>সকল ইনভয়েস — ${orgName || "সমিতি"}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #1a1a1a; font-size: 13px; }
-          .invoice-page { padding: 24px; page-break-after: always; }
-          .invoice-page:last-child { page-break-after: auto; }
-          .header { text-align: center; border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 16px; }
-          .header h1 { font-size: 18px; color: #2563eb; margin-bottom: 2px; }
+          body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #1a1a1a; font-size: 12px; padding: 20px; }
+          .header { text-align: center; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 6px; }
+          .header h1 { font-size: 17px; color: #2563eb; margin-bottom: 2px; }
           .header p { font-size: 11px; color: #666; }
-          .meta { display: flex; justify-content: space-between; margin-bottom: 14px; font-size: 12px; }
-          .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; }
-          .meta-box label { font-size: 10px; color: #94a3b8; display: block; }
-          .meta-box span { font-weight: 600; }
-          table { width: 100%; border-collapse: collapse; margin: 12px 0; }
-          th { background: #2563eb; color: white; text-align: left; padding: 6px 10px; font-size: 11px; }
-          td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-size: 12px; }
-          .total-row td { font-weight: 700; border-top: 2px solid #2563eb; font-size: 14px; }
-          .footer { text-align: center; margin-top: 20px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 10px; color: #94a3b8; }
-          @media print { .invoice-page { padding: 16px; } }
+          .meta-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 11px; color: #64748b; }
+          table { width: 100%; border-collapse: collapse; }
+          th { background: #2563eb; color: white; padding: 7px 8px; font-size: 11px; text-align: left; white-space: nowrap; }
+          th.center, td.center { text-align: center; }
+          th.right, td.right { text-align: right; }
+          td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; vertical-align: top; }
+          tr.even { background: #ffffff; }
+          tr.odd { background: #f8fafc; }
+          td.details { font-size: 10px; color: #475569; line-height: 1.5; }
+          .total-row td { font-weight: 700; border-top: 2px solid #2563eb; font-size: 13px; background: #eff6ff; }
+          .footer { text-align: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 10px; color: #94a3b8; }
+          @media print { body { padding: 12px; } }
         </style>
       </head>
       <body>
-        ${invoicePages}
+        <div class="header">
+          <h1>${orgName || "সমিতি"}</h1>
+          <p>সকল পেমেন্ট ইনভয়েস</p>
+        </div>
+        <div class="meta-row">
+          <span>সদস্য: <strong>${memberName || "—"}</strong></span>
+          <span>মোট রিসিট: <strong>${sorted.length}</strong></span>
+          <span>সমিতি কোড: <strong>${samitiCode || "—"}</strong></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="center">রিসিট নং</th>
+              <th>তারিখ</th>
+              <th>বিবরণ</th>
+              <th class="right">পরিমাণ</th>
+              <th>গ্রহীতা</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRows}
+            <tr class="total-row">
+              <td colspan="3" class="right">সর্বমোট জমা</td>
+              <td class="right">৳${toBanglaNum(grandTotal)}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="footer">
+          এটি একটি কম্পিউটার জেনারেটেড ইনভয়েস
+        </div>
       </body>
       </html>
     `);
@@ -126,7 +128,7 @@ const AllInvoicesDownload = ({ records, orgName, samitiCode, memberName }: AllIn
       className="gap-1.5"
     >
       <Download className="h-3.5 w-3.5" />
-      সকল ইনভয়েস ডাউনলোড ({records.length})
+      সকল ইনভয়েস ({records.length})
     </Button>
   );
 };
