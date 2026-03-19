@@ -655,7 +655,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                     <div key={record.id} className="rounded-lg bg-secondary/50 px-3 py-2.5 text-sm">
                       <div className="flex items-center justify-between mb-1">
                         <p className="font-medium text-foreground">{record.memberName}</p>
-                        <p className="font-semibold text-primary">৳{record.grandTotal.toLocaleString("bn-BD")}</p>
+                        <p className="font-semibold text-primary">৳{Number(record.grandTotal || 0).toLocaleString("bn-BD")}</p>
                       </div>
                       <p className="text-[11px] text-muted-foreground">{formatBDShortDate(record.paidDate)} • রিসিট #{record.receiptNumber}</p>
                       {(record.monthCount > 0 || record.annualAmount > 0 || Object.keys(record.specialAmounts || {}).length > 0) && (
