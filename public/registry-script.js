@@ -5,9 +5,26 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheets()[0];
     
-    // Create headers if empty
+    // Create headers if empty or migrate old headers
+    var headers = sheet.getLastRow() > 0 ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0] : [];
+    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage"];
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Code", "Name", "Script URL", "Created At", "Auto ID"]);
+      sheet.appendRow(expectedHeaders);
+      headers = expectedHeaders;
+    } else {
+      // Add missing columns to existing sheet
+      for (var h = 0; h < expectedHeaders.length; h++) {
+        if (headers.indexOf(expectedHeaders[h]) === -1) {
+          var nextCol = headers.length + 1;
+          sheet.getRange(1, nextCol).setValue(expectedHeaders[h]);
+          headers.push(expectedHeaders[h]);
+        }
+      }
+    }
+    
+    // Helper: get column index by header name (0-based)
+    function colIdx(name) {
+      return headers.indexOf(name);
     }
     
     if (action === "register") {
