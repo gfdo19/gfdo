@@ -664,76 +664,41 @@ const Dashboard = () => {
         )}
 
         {/* Admin Tools */}
-        <div className="mb-5 grid grid-cols-3 gap-3 animate-fade-in">
-          <button onClick={() => navigate("/members")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-2">
-              <Users className="h-5 w-5 text-primary" />
+        {(() => {
+          const adminTools = [
+            { path: "/members", icon: Users, iconColor: "text-primary", bgColor: "bg-primary/10", label: "সদস্য ব্যবস্থাপনা", desc: configured ? `${displayMembers.length} জন সদস্য` : "সদস্য যোগ করুন" },
+            { path: "/payment-requests", icon: Send, iconColor: "text-accent", bgColor: "bg-accent/10", label: "পেমেন্ট রিকোয়েস্ট", desc: "সদস্যদের অনুরোধ" },
+            { path: "/finances", icon: Wallet, iconColor: "text-success", bgColor: "bg-success/10", label: "আর্থিক হিসাব", desc: isAdminOnly ? "আমার হিসাব" : "সমিতির অর্থ দেখুন" },
+            { path: "/reports", icon: Download, iconColor: "text-primary", bgColor: "bg-primary/10", label: "রিপোর্ট ডাউনলোড", desc: "PDF রিপোর্ট" },
+          ];
+          if (isAdministratorUser) {
+            adminTools.push(
+              { path: "/admin-management", icon: Shield, iconColor: "text-warning", bgColor: "bg-warning/10", label: "অ্যাডমিন ব্যবস্থাপনা", desc: "অ্যাডমিন নিয়ন্ত্রণ" },
+              { path: "/group-management", icon: FolderOpen, iconColor: "text-info", bgColor: "bg-info/10", label: "দল ব্যবস্থাপনা", desc: "দল/সেকশন পরিচালনা" },
+              { path: "/special-dues-management", icon: Banknote, iconColor: "text-accent", bgColor: "bg-accent/10", label: "বিশেষ চাঁদা", desc: "বিশেষ এককালীন চাঁদা" },
+              { path: "/settings", icon: Settings, iconColor: "text-accent", bgColor: "bg-accent/10", label: "সেটিংস", desc: "সিস্টেম কনফিগারেশন" },
+              { path: "/sms-settings", icon: Mail, iconColor: "text-info", bgColor: "bg-info/10", label: "এসএমএস সেটিংস", desc: "SMS API ও রুলস" },
+            );
+          }
+          const gridCols = adminTools.length <= 4 ? "grid-cols-2" : "grid-cols-3";
+          return (
+            <div className={`mb-5 grid ${gridCols} gap-3 animate-fade-in`}>
+              {adminTools.map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <button key={tool.path} onClick={() => navigate(tool.path)} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
+                    <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tool.bgColor} mb-2`}>
+                      <Icon className={`h-5 w-5 ${tool.iconColor}`} />
+                    </div>
+                    <p className="text-xs font-semibold text-foreground">{tool.label}</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{tool.desc}</p>
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-xs font-semibold text-foreground">সদস্য ব্যবস্থাপনা</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">{configured ? `${displayMembers.length} জন সদস্য` : "সদস্য যোগ করুন"}</p>
-          </button>
-          <button onClick={() => navigate("/payment-requests")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-              <Send className="h-5 w-5 text-accent" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">পেমেন্ট রিকোয়েস্ট</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">সদস্যদের অনুরোধ</p>
-          </button>
-          <button onClick={() => navigate("/finances")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10 mb-2">
-              <Wallet className="h-5 w-5 text-success" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">আর্থিক হিসাব</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">{isAdminOnly ? "আমার হিসাব" : "সমিতির অর্থ দেখুন"}</p>
-          </button>
-          <button onClick={() => navigate("/reports")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-2">
-              <Download className="h-5 w-5 text-primary" />
-            </div>
-            <p className="text-xs font-semibold text-foreground">রিপোর্ট ডাউনলোড</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">PDF রিপোর্ট</p>
-          </button>
-          {/* Administrator-only tools */}
-          {isAdministratorUser && (
-            <>
-              <button onClick={() => navigate("/admin-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10 mb-2">
-                  <Shield className="h-5 w-5 text-warning" />
-                </div>
-                <p className="text-xs font-semibold text-foreground">অ্যাডমিন ব্যবস্থাপনা</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">অ্যাডমিন নিয়ন্ত্রণ</p>
-              </button>
-              <button onClick={() => navigate("/group-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
-                  <FolderOpen className="h-5 w-5 text-info" />
-                </div>
-                <p className="text-xs font-semibold text-foreground">দল ব্যবস্থাপনা</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">দল/সেকশন পরিচালনা</p>
-              </button>
-              <button onClick={() => navigate("/special-dues-management")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-                  <Banknote className="h-5 w-5 text-accent" />
-                </div>
-                <p className="text-xs font-semibold text-foreground">বিশেষ চাঁদা</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">বিশেষ এককালীন চাঁদা</p>
-              </button>
-              <button onClick={() => navigate("/settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 mb-2">
-                  <Settings className="h-5 w-5 text-accent" />
-                </div>
-                <p className="text-xs font-semibold text-foreground">সেটিংস</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">সিস্টেম কনফিগারেশন</p>
-              </button>
-              <button onClick={() => navigate("/sms-settings")} className="rounded-xl bg-card p-4 shadow-sm border border-border/50 hover:border-primary/50 transition-all">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10 mb-2">
-                  <Mail className="h-5 w-5 text-info" />
-                </div>
-                <p className="text-xs font-semibold text-foreground">এসএমএস সেটিংস</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">SMS API ও রুলস</p>
-              </button>
-            </>
-          )}
-        </div>
+          );
+        })()}
+
 
         {/* Invoice-style Financial Summary - Administrator */}
         {isAdministratorUser && (
