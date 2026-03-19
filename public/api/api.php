@@ -1100,6 +1100,56 @@ try {
             }
             break;
 
+        case 'getRegistryConfig':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $stmt = $pdo->prepare("SELECT backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage FROM samiti_registry WHERE code = ?");
+            $stmt->execute([$code]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $row['dual_sync'] = (bool)$row['dual_sync'];
+                jsonResponse(['result' => $row]);
+            } else {
+                jsonResponse(['result' => null]);
+            }
+            break;
+
+        case 'saveRegistryConfig':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $config = $input['config'] ?? [];
+            $stmt = $pdo->prepare("UPDATE samiti_registry SET backend_type=?, mysql_api_url=?, mysql_api_token=?, dual_sync=?, file_storage=? WHERE code=?");
+            $stmt->execute([
+                $config['backend_type'] ?? 'google_sheets',
+                $config['mysql_api_url'] ?? '',
+                $config['mysql_api_token'] ?? '',
+                !empty($config['dual_sync']) ? 1 : 0,
+                $config['file_storage'] ?? 'google_drive',
+                $code
+            ]);
+            jsonResponse(['result' => ['success' => $stmt->rowCount() > 0]]);
+            break;
+
+        case 'loadLicenseFromRegistry':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $stmt = $pdo->prepare("SELECT code, name, license_key, license_type, license_expires_at FROM samiti_registry WHERE code = ?");
+            $stmt->execute([$code]);
+            $row = $stmt->fetch();
+            if ($row && $row['license_key']) {
+                jsonResponse(['result' => $row]);
+            } else {
+                jsonResponse(['result' => null]);
+            }
+            break;
+
+        case 'saveLicenseToRegistry':
+            $code = strtoupper(trim($input['code'] ?? ''));
+            $licKey = $input['license_key'] ?? '';
+            $licType = $input['license_type'] ?? '';
+            $licExpires = $input['license_expires_at'] ?? '';
+            $stmt = $pdo->prepare("UPDATE samiti_registry SET license_key=?, license_type=?, license_expires_at=? WHERE code=?");
+            $stmt->execute([$licKey, $licType, $licExpires, $code]);
+            jsonResponse(['result' => ['success' => $stmt->rowCount() > 0]]);
+            break;
+
         case 'getAllRegistry':
             $stmt = $pdo->query("SELECT * FROM samiti_registry ORDER BY serial DESC");
             $rows = $stmt->fetchAll();
