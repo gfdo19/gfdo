@@ -28,6 +28,7 @@ import SpecialDuesCard from "@/components/SpecialDuesCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import InvoiceDownload from "@/components/InvoiceDownload";
+import AllInvoicesDownload from "@/components/AllInvoicesDownload";
 import FileUpload from "@/components/FileUpload";
 import { getSettings } from "@/lib/googleSheets";
 
@@ -677,11 +678,17 @@ const MemberProfile = () => {
           <div className="animate-fade-in space-y-3">
             {/* Payment Records - consolidated receipts */}
             <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-              <div className="p-3 border-b border-border/50">
+              <div className="p-3 border-b border-border/50 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
                   পেমেন্ট রেকর্ড ({paymentRecords.length})
                 </h3>
+                <AllInvoicesDownload
+                  records={paymentRecords}
+                  orgName={settings?.orgName || ""}
+                  samitiCode={samitiCode}
+                  memberName={member?.name}
+                />
               </div>
               {paymentRecords.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>

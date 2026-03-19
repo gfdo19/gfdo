@@ -8,6 +8,7 @@ import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } fr
 import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals, getExpenses, getInvestments, getBankTransactions } from "@/lib/googleSheets";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
+import AllInvoicesDownload from "@/components/AllInvoicesDownload";
 import { calculateTotalMonthlyDue } from "@/lib/duesCalculation";
 import { applyWithdrawalDeduction } from "@/lib/withdrawalDeduction";
 import { getTotalDuePaidAmount, getDuePaidAmount } from "@/lib/duePayments";
@@ -498,11 +499,17 @@ const Dashboard = () => {
           {memberPaymentRecords.length > 0 && (
             <div className="animate-fade-in mb-3">
               <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-                <div className="p-3 border-b border-border/50">
+                <div className="p-3 border-b border-border/50 flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
                     পেমেন্ট রেকর্ড ({memberPaymentRecords.length})
                   </h3>
+                  <AllInvoicesDownload
+                    records={memberPaymentRecords}
+                    orgName={memberSettings?.orgName || ""}
+                    samitiCode={samitiCode}
+                    memberName={user?.name}
+                  />
                 </div>
                 <div className="divide-y divide-border/30">
                   {[...memberPaymentRecords].sort((a, b) => (b.paidDate || b.createdAt || "").localeCompare(a.paidDate || a.createdAt || "")).map((pr) => {
