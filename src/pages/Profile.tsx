@@ -631,7 +631,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
               <div className="space-y-2">
                 {adminMembers.map((member) => {
                   const memberPayments = adminPaymentRecords.filter(p => p.memberId === member.id);
-                  const totalPaid = memberPayments.reduce((sum, p) => sum + p.grandTotal, 0);
+                  const totalPaid = memberPayments.reduce((sum, p) => sum + Number(p.grandTotal || 0), 0);
                   return (
                     <div key={member.id} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2.5 text-sm">
                       <div>
