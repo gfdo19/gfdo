@@ -375,10 +375,10 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
 
   const adminSummary = adminPaymentRecords.reduce(
     (acc, record) => ({
-      totalCollected: acc.totalCollected + record.grandTotal,
-      monthlyCount: acc.monthlyCount + (record.monthCount || 0),
-      annualCount: acc.annualCount + (record.annualAmount > 0 ? 1 : 0),
-      specialCount: acc.specialCount + (Object.keys(record.specialAmounts || {}).length),
+      totalCollected: acc.totalCollected + Number(record.grandTotal || 0),
+      monthlyCount: acc.monthlyCount + Number(record.monthCount || 0),
+      annualCount: acc.annualCount + (Number(record.annualAmount || 0) > 0 ? 1 : 0),
+      specialCount: acc.specialCount + (Object.keys(typeof record.specialAmounts === "string" ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })() : (record.specialAmounts || {})).length),
     }),
     { totalCollected: 0, monthlyCount: 0, annualCount: 0, specialCount: 0 }
   );
@@ -631,7 +631,7 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
               <div className="space-y-2">
                 {adminMembers.map((member) => {
                   const memberPayments = adminPaymentRecords.filter(p => p.memberId === member.id);
-                  const totalPaid = memberPayments.reduce((sum, p) => sum + p.grandTotal, 0);
+                  const totalPaid = memberPayments.reduce((sum, p) => sum + Number(p.grandTotal || 0), 0);
                   return (
                     <div key={member.id} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2.5 text-sm">
                       <div>
@@ -655,14 +655,14 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
                     <div key={record.id} className="rounded-lg bg-secondary/50 px-3 py-2.5 text-sm">
                       <div className="flex items-center justify-between mb-1">
                         <p className="font-medium text-foreground">{record.memberName}</p>
-                        <p className="font-semibold text-primary">৳{record.grandTotal.toLocaleString("bn-BD")}</p>
+                        <p className="font-semibold text-primary">৳{Number(record.grandTotal || 0).toLocaleString("bn-BD")}</p>
                       </div>
                       <p className="text-[11px] text-muted-foreground">{formatBDShortDate(record.paidDate)} • রিসিট #{record.receiptNumber}</p>
-                      {(record.monthCount > 0 || record.annualAmount > 0 || Object.keys(record.specialAmounts || {}).length > 0) && (
+                      {(Number(record.monthCount || 0) > 0 || Number(record.annualAmount || 0) > 0 || Object.keys(typeof record.specialAmounts === "string" ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })() : (record.specialAmounts || {})).length > 0) && (
                         <div className="mt-1 text-[10px] text-muted-foreground">
-                          {record.monthCount > 0 && <span>মাসিক: {record.monthCount}টি • </span>}
-                          {record.annualAmount > 0 && <span>বাৎসরিক: ৳{record.annualAmount} • </span>}
-                          {Object.keys(record.specialAmounts || {}).length > 0 && <span>বিশেষ: {Object.keys(record.specialAmounts).length}টি</span>}
+                          {Number(record.monthCount || 0) > 0 && <span>মাসিক: {record.monthCount}টি • </span>}
+                          {Number(record.annualAmount || 0) > 0 && <span>বাৎসরিক: ৳{Number(record.annualAmount || 0).toLocaleString("bn-BD")} • </span>}
+                          {Object.keys(typeof record.specialAmounts === "string" ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })() : (record.specialAmounts || {})).length > 0 && <span>বিশেষ: {Object.keys(typeof record.specialAmounts === "string" ? (() => { try { return JSON.parse(record.specialAmounts); } catch { return {}; } })() : (record.specialAmounts || {})).length}টি</span>}
                         </div>
                       )}
                     </div>
