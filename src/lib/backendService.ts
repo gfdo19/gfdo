@@ -198,6 +198,27 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
       }
     }
 
+    // Fallback: try Mother Sheet (Registry Apps Script)
+    if (!row) {
+      try {
+        const registryUrl = getRegistryUrl();
+        if (registryUrl) {
+          const res = await fetch(registryUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "lookup", code }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            const result = json.result;
+            if (result && !json.error) {
+              row = result as Record<string, unknown>;
+            }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
     if (!row) return false;
 
     const bt = String(row.backend_type || "");
