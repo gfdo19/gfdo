@@ -4,7 +4,7 @@
  * Google Sheets ↔ MySQL (Hostinger) দুই ব্যাকএন্ডের মধ্যে সুইচ করার জন্য
  */
 
-import { supabase } from "@/integrations/supabase/client";
+// Registry config now loaded via MySQL/Sheets API, no Supabase dependency
 
 export type BackendType = "google_sheets" | "mysql";
 export type FileStorageType = "google_drive" | "server";
@@ -151,37 +151,59 @@ export async function getAutoSync(): Promise<{ enabled: boolean; sheetsUrl: stri
   return mysqlApiCall<{ enabled: boolean; sheetsUrl: string }>("getAutoSync");
 }
 
-// ===== রেজিস্ট্রি সিঙ্ক: MySQL কনফিগ সেন্ট্রাল রেজিস্ট্রিতে সেভ/লোড =====
+// ===== রেজিস্ট্রি সিঙ্ক: MySQL/Sheets API থেকে কনফিগ লোড/সেভ =====
 
 /** সমিতি কোড দিয়ে রেজিস্ট্রি থেকে MySQL কনফিগ লোড করে localStorage-এ সেট করে */
 export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<boolean> {
   try {
     const code = normalizeSamitiCode(samitiCode);
-
-    let { data, error } = await supabase
-      .from("samiti_registry")
-      .select("backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage")
-      .eq("code", code)
-      .maybeSingle();
-
-    // Fallback: case-insensitive
-    if (!data && !error) {
-      const fallback = await supabase
-        .from("samiti_registry")
-        .select("backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage")
-        .ilike("code", code)
-        .maybeSingle();
-      data = fallback.data;
-      error = fallback.error;
+    
+    // Try MySQL API first if configured, otherwise try Sheets registry
+    let row: Record<string, unknown> | null = null;
+    
+    const mysqlEndpoint = getMysqlApiEndpoint();
+    const mysqlToken = getMysqlApiToken();
+    
+    if (mysqlEndpoint && mysqlToken) {
+      try {
+        const res = await fetch(mysqlEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          body: JSON.stringify({ action: "getRegistryConfig", code }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          row = json.data ?? json.result ?? null;
+        }
+      } catch { /* fallback below */ }
+    }
+    
+    // Fallback: try mother MySQL API (from registry URL localStorage)
+    if (!row) {
+      const motherMysqlUrl = localStorage.getItem("mother_mysql_api_url");
+      const motherMysqlToken = localStorage.getItem("mother_mysql_api_token");
+      if (motherMysqlUrl && motherMysqlToken) {
+        try {
+          const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+            body: JSON.stringify({ action: "getRegistryConfig", code }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            row = json.data ?? json.result ?? null;
+          }
+        } catch { /* ignore */ }
+      }
     }
 
-    if (error || !data) return false;
+    if (!row) return false;
 
-    const row = data as Record<string, unknown>;
     const bt = String(row.backend_type || "");
     const url = String(row.mysql_api_url || "");
     const token = String(row.mysql_api_token || "");
-    const dualSync = row.dual_sync === true;
+    const dualSync = row.dual_sync === true || row.dual_sync === 1;
     const fileStorage = String(row.file_storage || "google_drive");
 
     if (url) setMysqlApiUrl(url);
@@ -209,40 +231,53 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
 export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boolean> {
   try {
     const code = normalizeSamitiCode(samitiCode);
-    const bt = getBackendType();
-    const url = getMysqlApiUrl();
-    const token = getMysqlApiToken();
-    const dualSync = localStorage.getItem("samiti_dual_sync") === "true";
-    const fileStorage = localStorage.getItem("samiti_file_storage") || "google_drive";
+    const config = {
+      backend_type: getBackendType(),
+      mysql_api_url: getMysqlApiUrl(),
+      mysql_api_token: getMysqlApiToken(),
+      dual_sync: localStorage.getItem("samiti_dual_sync") === "true",
+      file_storage: localStorage.getItem("samiti_file_storage") || "google_drive",
+    };
 
-    const payload = {
-      backend_type: bt,
-      mysql_api_url: url,
-      mysql_api_token: token,
-      dual_sync: dualSync,
-      file_storage: fileStorage,
-    } as Record<string, unknown>;
+    // Try MySQL API
+    const mysqlEndpoint = getMysqlApiEndpoint();
+    const mysqlToken = getMysqlApiToken();
 
-    let { data, error } = await supabase
-      .from("samiti_registry")
-      .update(payload)
-      .eq("code", code)
-      .select("id")
-      .maybeSingle();
-
-    // Fallback: case-insensitive update
-    if (!data && !error) {
-      const fallback = await supabase
-        .from("samiti_registry")
-        .update(payload)
-        .ilike("code", code)
-        .select("id")
-        .maybeSingle();
-      data = fallback.data;
-      error = fallback.error;
+    if (mysqlEndpoint && mysqlToken) {
+      try {
+        const res = await fetch(mysqlEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const result = json.data ?? json.result;
+          if (result?.success) return true;
+        }
+      } catch { /* fallback below */ }
     }
 
-    return !error && !!data;
+    // Fallback: mother MySQL API
+    const motherMysqlUrl = localStorage.getItem("mother_mysql_api_url");
+    const motherMysqlToken = localStorage.getItem("mother_mysql_api_token");
+    if (motherMysqlUrl && motherMysqlToken) {
+      try {
+        const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+          body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const result = json.data ?? json.result;
+          if (result?.success) return true;
+        }
+      } catch { /* ignore */ }
+    }
+
+    return false;
   } catch {
     return false;
   }

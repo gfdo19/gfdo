@@ -1,6 +1,7 @@
 // License Key Generation & Validation System
+// No Supabase dependency — uses MySQL/Sheets API for registry
 
-import { supabase } from "@/integrations/supabase/client";
+import { getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
 
 export type LicenseType = "30days" | "1year" | "lifetime";
 
@@ -39,7 +40,47 @@ function getExpiryDate(type: LicenseType): string {
   return now.toISOString().split("T")[0];
 }
 
-// Create a new license (saves to localStorage + Supabase registry)
+// Helper: call registry API (MySQL)
+async function registryApiCall(action: string, params: Record<string, unknown>): Promise<unknown> {
+  const mysqlEndpoint = getMysqlApiEndpoint();
+  const mysqlToken = getMysqlApiToken();
+
+  if (mysqlEndpoint && mysqlToken) {
+    try {
+      const res = await fetch(mysqlEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+        body: JSON.stringify({ action, ...params }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data ?? json.result ?? null;
+      }
+    } catch { /* fallback below */ }
+  }
+
+  // Fallback: mother MySQL API
+  const motherUrl = localStorage.getItem("mother_mysql_api_url");
+  const motherToken = localStorage.getItem("mother_mysql_api_token");
+  if (motherUrl && motherToken) {
+    try {
+      const endpoint = /\/api\.php$/i.test(motherUrl) ? motherUrl : `${motherUrl}/api.php`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherToken}` },
+        body: JSON.stringify({ action, ...params }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data ?? json.result ?? null;
+      }
+    } catch { /* ignore */ }
+  }
+
+  return null;
+}
+
+// Create a new license (saves to localStorage + registry)
 export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
   const license: License = {
     id: crypto.randomUUID?.() || Math.random().toString(36).slice(2),
@@ -58,8 +99,13 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to Supabase central registry
-  await saveLicenseToRegistry(license).catch(() => {});
+  // Save to central registry via API
+  await registryApiCall("saveLicenseToRegistry", {
+    code: license.samitiCode,
+    license_key: license.licenseKey,
+    license_type: license.type,
+    license_expires_at: license.expiresAt,
+  }).catch(() => {});
 
   return license;
 }
@@ -73,52 +119,47 @@ export function getAllLicenses(): License[] {
   }
 }
 
-// Validate a license key — checks localStorage first, then Supabase registry
+// Validate a license key — checks localStorage first, then registry API
 export async function validateLicenseKey(key: string): Promise<{ valid: boolean; license?: License; reason?: string }> {
   // 1. Check localStorage
   const localResult = validateLicenseKeyLocal(key);
   if (localResult.valid) return localResult;
 
-  // 2. Check Supabase registry
+  // 2. Check via MySQL API (validateLicense action)
   try {
-    const { data } = await supabase
-      .from("samiti_registry")
-      .select("code, name, license_key, license_type, license_expires_at")
-      .eq("license_key", key)
-      .maybeSingle();
+    const result = await registryApiCall("validateLicense", { license_key: key }) as Record<string, unknown> | null;
 
-    if (!data) return { valid: false, reason: "লাইসেন্স পাওয়া যায়নি বা নিষ্ক্রিয়" };
+    if (!result) return { valid: false, reason: "লাইসেন্স পাওয়া যায়নি বা নিষ্ক্রিয়" };
 
-    const row = data as Record<string, unknown>;
-    const licenseType = String(row.license_type || "") as LicenseType;
-    const expiresAt = String(row.license_expires_at || "");
+    if (result.valid === false) {
+      return { valid: false, reason: String(result.reason || "লাইসেন্স অবৈধ") };
+    }
 
-    if (licenseType !== "lifetime" && expiresAt && expiresAt !== "9999-12-31") {
-      if (new Date(expiresAt) < new Date()) {
-        return { valid: false, reason: "লাইসেন্সের মেয়াদ শেষ হয়ে গেছে" };
+    if (result.valid === true && result.license) {
+      const lic = result.license as Record<string, unknown>;
+      const license: License = {
+        id: String(lic.id || lic.samiti_code || ""),
+        licenseKey: key,
+        samitiCode: String(lic.samiti_code || ""),
+        samitiName: String(lic.samiti_name || ""),
+        type: (String(lic.type || "1year")) as LicenseType,
+        status: "active",
+        activatedAt: String(lic.activated_at || ""),
+        expiresAt: String(lic.expires_at || ""),
+        createdAt: String(lic.created_at || ""),
+      };
+
+      // Cache locally
+      const licenses = getAllLicenses();
+      if (!licenses.find(l => l.licenseKey === key)) {
+        licenses.push(license);
+        localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
       }
+
+      return { valid: true, license };
     }
 
-    const license: License = {
-      id: String(row.code),
-      licenseKey: key,
-      samitiCode: String(row.code),
-      samitiName: String(row.name),
-      type: licenseType,
-      status: "active",
-      activatedAt: "",
-      expiresAt,
-      createdAt: "",
-    };
-
-    // Cache locally
-    const licenses = getAllLicenses();
-    if (!licenses.find(l => l.licenseKey === key)) {
-      licenses.push(license);
-      localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
-    }
-
-    return { valid: true, license };
+    return { valid: false, reason: "লাইসেন্স যাচাই করতে সমস্যা হয়েছে" };
   } catch {
     return { valid: false, reason: "লাইসেন্স যাচাই করতে সমস্যা হয়েছে" };
   }
@@ -152,61 +193,27 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
     license.status = "revoked";
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-    // Clear from Supabase registry
-    try {
-      await supabase
-        .from("samiti_registry")
-        .update({ license_key: "", license_type: "", license_expires_at: "" } as Record<string, unknown>)
-        .ilike("code", license.samitiCode)
-        .select("id")
-        .maybeSingle();
-    } catch {
-      // ignore
-    }
+    // Clear from registry
+    await registryApiCall("saveLicenseToRegistry", {
+      code: license.samitiCode,
+      license_key: "",
+      license_type: "",
+      license_expires_at: "",
+    }).catch(() => {});
 
     return true;
   }
   return false;
 }
 
-// Save license to Supabase registry for the samiti
-async function saveLicenseToRegistry(license: License): Promise<void> {
-  const payload = {
-    license_key: license.licenseKey,
-    license_type: license.type,
-    license_expires_at: license.expiresAt,
-  } as Record<string, unknown>;
-
-  await supabase
-    .from("samiti_registry")
-    .update(payload)
-    .ilike("code", license.samitiCode)
-    .select("id")
-    .maybeSingle();
-}
-
-// Load license from Supabase registry on login
+// Load license from registry on login
 export async function loadLicenseFromRegistry(samitiCode: string): Promise<string | null> {
   try {
     const code = samitiCode.trim().toUpperCase();
-    const { data } = await supabase
-      .from("samiti_registry")
-      .select("code, name, license_key, license_type, license_expires_at")
-      .eq("code", code)
-      .maybeSingle();
+    const row = await registryApiCall("loadLicenseFromRegistry", { code }) as Record<string, unknown> | null;
 
-    if (!data) {
-      // Fallback case-insensitive
-      const fallback = await supabase
-        .from("samiti_registry")
-        .select("code, name, license_key, license_type, license_expires_at")
-        .ilike("code", code)
-        .maybeSingle();
-      if (!fallback.data) return null;
-      return processRegistryLicense(fallback.data as Record<string, unknown>);
-    }
-
-    return processRegistryLicense(data as Record<string, unknown>);
+    if (!row) return null;
+    return processRegistryLicense(row);
   } catch {
     return null;
   }
