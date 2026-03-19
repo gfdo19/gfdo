@@ -365,7 +365,19 @@ const SmsSettings = () => {
               </div>
             </div>
           </div>
+          {/* Auto SMS Info */}
+          <div className="rounded-lg bg-success/10 border border-success/30 p-3 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-success" />
+              <span className="text-xs font-semibold text-success">অটো এসএমএস সক্রিয়</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">
+              সময়সূচী অনুযায়ী রুলগুলো স্বয়ংক্রিয়ভাবে চলবে — Apps Script এর প্রয়োজন নেই। 
+              প্রতি ৩০ মিনিটে সিস্টেম চেক করে এবং নির্ধারিত সময়ে বকেয়া সদস্যদের SMS পাঠায়।
+            </p>
+          </div>
         </div>
+
 
         {/* Shortcodes Reference */}
         <div className="rounded-xl bg-card p-4 shadow-sm border border-border/50 animate-fade-in">
