@@ -529,11 +529,17 @@ const MemberAdminProfile = ({ user }: { user: any }) => {
         {activeTab === "receipts" && (
           <div className="animate-fade-in">
             <div className="rounded-xl bg-card shadow-sm border border-border/50 overflow-hidden">
-              <div className="p-3 border-b border-border/50">
+              <div className="p-3 border-b border-border/50 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
                   পেমেন্ট রেকর্ড ({myPaymentRecords.length})
                 </h3>
+                <AllInvoicesDownload
+                  records={myPaymentRecords}
+                  orgName={settings?.orgName || ""}
+                  samitiCode={samitiCode}
+                  memberName={user?.name}
+                />
               </div>
               {myPaymentRecords.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-8">কোনো পেমেন্ট রেকর্ড নেই</p>
