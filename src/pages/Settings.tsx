@@ -41,6 +41,34 @@ const Settings = () => {
 
   const [copiedRegistry, setCopiedRegistry] = useState(false);
 
+  const resolveActiveSamitiCode = async (): Promise<string> => {
+    const currentCode = (localStorage.getItem("samiti_code") || "").trim().toUpperCase();
+    const currentScriptUrl = (url.trim() || getScriptUrl() || "").trim();
+    const activeRegistryUrl = registryUrl.trim() || getRegistryUrl() || "";
+
+    if (!activeRegistryUrl || !currentScriptUrl) return currentCode;
+
+    try {
+      const allRows = await sheetsCall<any[]>("get_all", {}, activeRegistryUrl);
+      const matchedRow = (allRows || []).find((row: any) => {
+        const rowScriptUrl = String(row.script_url || row.scriptUrl || row["Script URL"] || "").trim();
+        return rowScriptUrl && rowScriptUrl === currentScriptUrl;
+      });
+
+      const resolvedCode = String(matchedRow?.code || matchedRow?.Code || "").trim().toUpperCase();
+      if (resolvedCode) {
+        if (resolvedCode !== currentCode) {
+          localStorage.setItem("samiti_code", resolvedCode);
+        }
+        return resolvedCode;
+      }
+    } catch (error) {
+      console.warn("[Settings] Active samiti code resolve failed:", error);
+    }
+
+    return currentCode;
+  };
+
   const handleCopyCode = async () => {
     try {
       const res = await fetch("/apps-script-code.js?v=" + Date.now());
@@ -75,7 +103,7 @@ const Settings = () => {
     setScriptUrl(url.trim());
     setRegistryUrl(registryUrl.trim());
     
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode && registryUrl.trim()) {
       try {
         await registerSamiti({ code: samitiCode, name: "GFDO Samiti", script_url: url.trim() });
@@ -93,8 +121,7 @@ const Settings = () => {
     setMysqlApiUrl(mysqlUrl.trim());
     setMysqlApiToken(mysqlToken.trim());
     toast.success("MySQL সেটিংস সেভ হয়েছে!");
-    // সেন্ট্রাল রেজিস্ট্রিতে সেভ করো যাতে অন্য ডিভাইসেও কাজ করে
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode) {
       const result = await saveMysqlConfigToRegistry(samitiCode);
       if (result.mysql && result.sheet) {
