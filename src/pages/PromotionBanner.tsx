@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Image as ImageIcon, GripVertical, Loader2, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Image as ImageIcon, GripVertical, Loader2, Link as LinkIcon, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
