@@ -50,7 +50,7 @@ async function registryApiCall(action: string, params: Record<string, unknown>):
     try {
       const res = await fetch(mysqlEndpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+        headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
         body: JSON.stringify({ action, ...params }),
       });
       if (res.ok) {
@@ -68,7 +68,7 @@ async function registryApiCall(action: string, params: Record<string, unknown>):
       const endpoint = /\/api\.php$/i.test(motherUrl) ? motherUrl : `${motherUrl}/api.php`;
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherToken}` },
+        headers: { "Content-Type": "application/json", "X-Api-Token": motherToken },
         body: JSON.stringify({ action, ...params }),
       });
       if (res.ok) {
