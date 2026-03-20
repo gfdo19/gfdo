@@ -222,6 +222,33 @@ function validateLicenseKeyLocal(key: string, samitiCode?: string): { valid: boo
   return { valid: true, license };
 }
 
+// Update a license (change type / renew)
+export async function updateLicense(licenseId: string, newType: LicenseType): Promise<License | null> {
+  const licenses = getAllLicenses();
+  const idx = licenses.findIndex((l) => l.id === licenseId);
+  if (idx < 0) return null;
+
+  const license = licenses[idx];
+  license.type = newType;
+  license.expiresAt = getExpiryDate(newType);
+  license.status = "active";
+  license.activatedAt = new Date().toISOString();
+  localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
+
+  // Sync to registry (MySQL)
+  await registryApiCall("saveLicenseToRegistry", {
+    code: license.samitiCode,
+    license_key: license.licenseKey,
+    license_type: license.type,
+    license_expires_at: license.expiresAt,
+  }).catch(() => {});
+
+  // Mother Sheet sync
+  await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
+
+  return license;
+}
+
 // Revoke a license
 export async function revokeLicense(licenseId: string): Promise<boolean> {
   const licenses = getAllLicenses();
