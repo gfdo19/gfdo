@@ -126,6 +126,12 @@ function doPost(e) {
             sheet.getRange(rowNum, colIdx("Dual Sync") + 1).setValue(config.dual_sync ? 'true' : 'false');
           if (config.file_storage !== undefined && colIdx("File Storage") >= 0)
             sheet.getRange(rowNum, colIdx("File Storage") + 1).setValue(config.file_storage);
+          if (config.license_key !== undefined && colIdx("License Key") >= 0)
+            sheet.getRange(rowNum, colIdx("License Key") + 1).setValue(config.license_key);
+          if (config.license_type !== undefined && colIdx("License Type") >= 0)
+            sheet.getRange(rowNum, colIdx("License Type") + 1).setValue(config.license_type);
+          if (config.license_expires_at !== undefined && colIdx("License Expires At") >= 0)
+            sheet.getRange(rowNum, colIdx("License Expires At") + 1).setValue(config.license_expires_at);
           return createResponse({ success: true });
         }
       }
