@@ -1207,6 +1207,7 @@ try {
 
         case 'getRegistryConfig':
             $code = strtoupper(trim($input['code'] ?? ''));
+            ensureSamitiRegistrySchema($pdo);
             $stmt = $pdo->prepare("SELECT backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage FROM samiti_registry WHERE code = ?");
             $stmt->execute([$code]);
             $row = $stmt->fetch();
@@ -1225,31 +1226,23 @@ try {
                 jsonResponse(['result' => ['success' => false, 'error' => 'Code missing']], 400);
                 break;
             }
+
+            ensureSamitiRegistryRow($pdo, $code, $config['samiti_name'] ?? $code);
+
             $bt = $config['backend_type'] ?? 'google_sheets';
             $mUrl = $config['mysql_api_url'] ?? '';
             $mToken = $config['mysql_api_token'] ?? '';
             $ds = !empty($config['dual_sync']) ? 1 : 0;
             $fs = $config['file_storage'] ?? 'google_drive';
 
-            // Try UPDATE first
             $stmt = $pdo->prepare("UPDATE samiti_registry SET backend_type=?, mysql_api_url=?, mysql_api_token=?, dual_sync=?, file_storage=? WHERE code=?");
             $stmt->execute([$bt, $mUrl, $mToken, $ds, $fs, $code]);
-
-            if ($stmt->rowCount() === 0) {
-                // Row doesn't exist or values unchanged — check existence
-                $chk = $pdo->prepare("SELECT code FROM samiti_registry WHERE code=?");
-                $chk->execute([$code]);
-                if (!$chk->fetch()) {
-                    // INSERT new row
-                    $ins = $pdo->prepare("INSERT INTO samiti_registry (id, code, name, script_url, backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage, created_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, NOW())");
-                    $ins->execute([bin2hex(random_bytes(16)), $code, $code, $bt, $mUrl, $mToken, $ds, $fs]);
-                }
-            }
             jsonResponse(['result' => ['success' => true]]);
             break;
 
         case 'loadLicenseFromRegistry':
             $code = strtoupper(trim($input['code'] ?? ''));
+            ensureSamitiRegistrySchema($pdo);
             $stmt = $pdo->prepare("SELECT code, name, license_key, license_type, license_expires_at FROM samiti_registry WHERE code = ?");
             $stmt->execute([$code]);
             $row = $stmt->fetch();
@@ -1269,14 +1262,14 @@ try {
             $activatedAt = $input['activated_at'] ?? date('Y-m-d H:i:s');
             $status = $input['status'] ?? 'active';
 
-            // 1. Update samiti_registry
+            ensureSamitiRegistryRow($pdo, $code, $samitiName ?: $code);
+            ensureLicensesSchema($pdo);
+
             $stmt = $pdo->prepare("UPDATE samiti_registry SET license_key=?, license_type=?, license_expires_at=? WHERE code=?");
             $stmt->execute([$licKey, $licType, $licExpires, $code]);
 
-            // 2. Also upsert into licenses table
             if ($licKey) {
-                // Check if license already exists for this code
-                $chk = $pdo->prepare("SELECT id FROM licenses WHERE samiti_code = ?");
+                $chk = $pdo->prepare("SELECT id FROM licenses WHERE samiti_code = ? LIMIT 1");
                 $chk->execute([$code]);
                 $existing = $chk->fetch();
                 if ($existing) {
@@ -1287,7 +1280,6 @@ try {
                     $ins->execute([bin2hex(random_bytes(16)), $licKey, $code, $samitiName, $licType, $status, $activatedAt, $licExpires]);
                 }
             } else {
-                // Revoke: clear license from licenses table
                 $pdo->prepare("UPDATE licenses SET status='revoked', license_key='' WHERE samiti_code=?")->execute([$code]);
             }
 
