@@ -1472,6 +1472,99 @@ try {
             }
             break;
 
+        // ===== BANNERS =====
+        case 'getBanners':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `banners` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `imageUrl` TEXT NOT NULL,
+                `title` VARCHAR(300) DEFAULT '',
+                `link` TEXT DEFAULT '',
+                `order_num` INT DEFAULT 0,
+                `active` TINYINT(1) DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $stmt = $pdo->query("SELECT * FROM banners ORDER BY order_num ASC, created_at DESC");
+            $banners = $stmt->fetchAll();
+            foreach ($banners as &$b) {
+                $b['order'] = (int)$b['order_num'];
+                $b['active'] = (bool)$b['active'];
+                unset($b['order_num']);
+            }
+            jsonResponse(['result' => $banners]);
+            break;
+
+        case 'addBanner':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `banners` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `imageUrl` TEXT NOT NULL,
+                `title` VARCHAR(300) DEFAULT '',
+                `link` TEXT DEFAULT '',
+                `order_num` INT DEFAULT 0,
+                `active` TINYINT(1) DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $b = $input['banner'];
+            $id = generateId();
+            $stmt = $pdo->prepare("INSERT INTO banners (id, imageUrl, title, link, order_num, active) VALUES (?,?,?,?,?,?)");
+            $stmt->execute([$id, $b['imageUrl'], $b['title'] ?? '', $b['link'] ?? '', $b['order'] ?? 0, $b['active'] ?? 1]);
+            $b['id'] = $id;
+            jsonResponse(['result' => $b]);
+            break;
+
+        case 'updateBanner':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `banners` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `imageUrl` TEXT NOT NULL,
+                `title` VARCHAR(300) DEFAULT '',
+                `link` TEXT DEFAULT '',
+                `order_num` INT DEFAULT 0,
+                `active` TINYINT(1) DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $id = $input['id'];
+            $updates = $input['updates'] ?? [];
+            $sets = [];
+            $vals = [];
+            $fieldMap = ['imageUrl' => 'imageUrl', 'title' => 'title', 'link' => 'link', 'order' => 'order_num', 'active' => 'active'];
+            foreach ($updates as $key => $val) {
+                if (isset($fieldMap[$key])) {
+                    $sets[] = "{$fieldMap[$key]} = ?";
+                    $vals[] = $val;
+                }
+            }
+            if (!empty($sets)) {
+                $vals[] = $id;
+                $pdo->prepare("UPDATE banners SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals);
+            }
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'deleteBanner':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `banners` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `imageUrl` TEXT NOT NULL,
+                `title` VARCHAR(300) DEFAULT '',
+                `link` TEXT DEFAULT '',
+                `order_num` INT DEFAULT 0,
+                `active` TINYINT(1) DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $pdo->prepare("DELETE FROM banners WHERE id = ?")->execute([$input['id']]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
         default:
             jsonResponse(['error' => "অজানা action: $action"], 400);
     }

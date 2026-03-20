@@ -812,6 +812,11 @@ function doPost(e) {
       case "sendTestSms": result = handleSendTestSms(body.phone); break;
       case "getWithdrawals": result = handleGetWithdrawals(body.memberId); break;
       case "addWithdrawal": result = handleAddWithdrawal(body.withdrawal); break;
+      // ===== ব্যানার =====
+      case "getBanners": result = handleGetBanners(); break;
+      case "addBanner": result = handleAddBanner(body.banner); break;
+      case "updateBanner": result = handleUpdateBanner(body.id, body.updates); break;
+      case "deleteBanner": result = handleDeleteRow("banners", body.id); break;
       // ===== সার্ভার → Sheets সিঙ্ক হ্যান্ডলার =====
       case "syncMembers": result = handleSyncMembers(body.members); break;
       case "syncGroups": result = handleSyncGroups(body.groups); break;
@@ -826,6 +831,7 @@ function doPost(e) {
       case "syncWithdrawals": result = handleSyncWithdrawals(body.withdrawals); break;
       case "syncSpecialDueDefinitions": result = handleSyncSpecialDueDefinitions(body.definitions); break;
       case "syncBankTransactions": result = handleSyncBankTransactions(body.transactions); break;
+      case "syncBanners": result = handleSyncBanners(body.banners); break;
       default: throw new Error("Unknown action: " + action);
     }
 
