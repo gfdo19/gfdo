@@ -12,6 +12,111 @@ validateRequest();
 $input = getInput();
 $action = $input['action'] ?? '';
 
+function mysqlTableExists($pdo, $tableName) {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?");
+    $stmt->execute([$tableName]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+function mysqlColumnExists($pdo, $tableName, $columnName) {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?");
+    $stmt->execute([$tableName, $columnName]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+function ensureSamitiRegistrySchema($pdo) {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `samiti_registry` (
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
+        `code` VARCHAR(50) UNIQUE NOT NULL,
+        `name` VARCHAR(300) NOT NULL,
+        `script_url` TEXT DEFAULT '',
+        `auto_id` VARCHAR(20) DEFAULT '',
+        `backend_type` VARCHAR(30) DEFAULT 'google_sheets',
+        `mysql_api_url` TEXT DEFAULT '',
+        `mysql_api_token` TEXT DEFAULT '',
+        `dual_sync` TINYINT(1) DEFAULT 0,
+        `file_storage` VARCHAR(30) DEFAULT 'google_drive',
+        `license_key` VARCHAR(100) DEFAULT '',
+        `license_type` VARCHAR(20) DEFAULT '',
+        `license_expires_at` VARCHAR(30) DEFAULT '',
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
+        INDEX `idx_code` (`code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $requiredColumns = [
+        'script_url' => "ALTER TABLE `samiti_registry` ADD COLUMN `script_url` TEXT DEFAULT '' AFTER `name`",
+        'auto_id' => "ALTER TABLE `samiti_registry` ADD COLUMN `auto_id` VARCHAR(20) DEFAULT '' AFTER `script_url`",
+        'backend_type' => "ALTER TABLE `samiti_registry` ADD COLUMN `backend_type` VARCHAR(30) DEFAULT 'google_sheets' AFTER `auto_id`",
+        'mysql_api_url' => "ALTER TABLE `samiti_registry` ADD COLUMN `mysql_api_url` TEXT DEFAULT '' AFTER `backend_type`",
+        'mysql_api_token' => "ALTER TABLE `samiti_registry` ADD COLUMN `mysql_api_token` TEXT DEFAULT '' AFTER `mysql_api_url`",
+        'dual_sync' => "ALTER TABLE `samiti_registry` ADD COLUMN `dual_sync` TINYINT(1) DEFAULT 0 AFTER `mysql_api_token`",
+        'file_storage' => "ALTER TABLE `samiti_registry` ADD COLUMN `file_storage` VARCHAR(30) DEFAULT 'google_drive' AFTER `dual_sync`",
+        'license_key' => "ALTER TABLE `samiti_registry` ADD COLUMN `license_key` VARCHAR(100) DEFAULT '' AFTER `file_storage`",
+        'license_type' => "ALTER TABLE `samiti_registry` ADD COLUMN `license_type` VARCHAR(20) DEFAULT '' AFTER `license_key`",
+        'license_expires_at' => "ALTER TABLE `samiti_registry` ADD COLUMN `license_expires_at` VARCHAR(30) DEFAULT '' AFTER `license_type`",
+        'created_at' => "ALTER TABLE `samiti_registry` ADD COLUMN `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER `license_expires_at`"
+    ];
+
+    foreach ($requiredColumns as $column => $sql) {
+        if (!mysqlColumnExists($pdo, 'samiti_registry', $column)) {
+            $pdo->exec($sql);
+        }
+    }
+}
+
+function ensureLicensesSchema($pdo) {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `licenses` (
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
+        `license_key` VARCHAR(100) UNIQUE NOT NULL,
+        `samiti_code` VARCHAR(50) NOT NULL,
+        `samiti_name` VARCHAR(200) DEFAULT '',
+        `type` ENUM('30days','1year','lifetime') DEFAULT '30days',
+        `status` ENUM('active','expired','revoked') DEFAULT 'active',
+        `activated_at` VARCHAR(30) DEFAULT '',
+        `expires_at` VARCHAR(30) DEFAULT '',
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
+        INDEX `idx_license_key` (`license_key`),
+        INDEX `idx_samiti_code` (`samiti_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $requiredColumns = [
+        'samiti_name' => "ALTER TABLE `licenses` ADD COLUMN `samiti_name` VARCHAR(200) DEFAULT '' AFTER `samiti_code`",
+        'type' => "ALTER TABLE `licenses` ADD COLUMN `type` ENUM('30days','1year','lifetime') DEFAULT '30days' AFTER `samiti_name`",
+        'status' => "ALTER TABLE `licenses` ADD COLUMN `status` ENUM('active','expired','revoked') DEFAULT 'active' AFTER `type`",
+        'activated_at' => "ALTER TABLE `licenses` ADD COLUMN `activated_at` VARCHAR(30) DEFAULT '' AFTER `status`",
+        'expires_at' => "ALTER TABLE `licenses` ADD COLUMN `expires_at` VARCHAR(30) DEFAULT '' AFTER `activated_at`",
+        'created_at' => "ALTER TABLE `licenses` ADD COLUMN `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER `expires_at`"
+    ];
+
+    foreach ($requiredColumns as $column => $sql) {
+        if (!mysqlColumnExists($pdo, 'licenses', $column)) {
+            $pdo->exec($sql);
+        }
+    }
+}
+
+function ensureSamitiRegistryRow($pdo, $code, $name = '') {
+    ensureSamitiRegistrySchema($pdo);
+    $stmt = $pdo->prepare("SELECT id FROM samiti_registry WHERE code = ? LIMIT 1");
+    $stmt->execute([$code]);
+    $existingId = $stmt->fetchColumn();
+
+    if ($existingId) {
+        return $existingId;
+    }
+
+    $id = bin2hex(random_bytes(16));
+    $insert = $pdo->prepare("INSERT INTO samiti_registry (id, code, name, script_url, created_at) VALUES (?, ?, ?, '', NOW())");
+    $insert->execute([$id, $code, $name ?: $code]);
+    return $id;
+}
+
 // ===== অটো-সিঙ্ক হেল্পার =====
 function triggerAutoSync($pdo, $changedTable = '') {
     try {
@@ -1102,6 +1207,7 @@ try {
 
         case 'getRegistryConfig':
             $code = strtoupper(trim($input['code'] ?? ''));
+            ensureSamitiRegistrySchema($pdo);
             $stmt = $pdo->prepare("SELECT backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage FROM samiti_registry WHERE code = ?");
             $stmt->execute([$code]);
             $row = $stmt->fetch();
@@ -1120,31 +1226,23 @@ try {
                 jsonResponse(['result' => ['success' => false, 'error' => 'Code missing']], 400);
                 break;
             }
+
+            ensureSamitiRegistryRow($pdo, $code, $config['samiti_name'] ?? $code);
+
             $bt = $config['backend_type'] ?? 'google_sheets';
             $mUrl = $config['mysql_api_url'] ?? '';
             $mToken = $config['mysql_api_token'] ?? '';
             $ds = !empty($config['dual_sync']) ? 1 : 0;
             $fs = $config['file_storage'] ?? 'google_drive';
 
-            // Try UPDATE first
             $stmt = $pdo->prepare("UPDATE samiti_registry SET backend_type=?, mysql_api_url=?, mysql_api_token=?, dual_sync=?, file_storage=? WHERE code=?");
             $stmt->execute([$bt, $mUrl, $mToken, $ds, $fs, $code]);
-
-            if ($stmt->rowCount() === 0) {
-                // Row doesn't exist or values unchanged — check existence
-                $chk = $pdo->prepare("SELECT code FROM samiti_registry WHERE code=?");
-                $chk->execute([$code]);
-                if (!$chk->fetch()) {
-                    // INSERT new row
-                    $ins = $pdo->prepare("INSERT INTO samiti_registry (id, code, name, script_url, backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage, created_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, NOW())");
-                    $ins->execute([bin2hex(random_bytes(16)), $code, $code, $bt, $mUrl, $mToken, $ds, $fs]);
-                }
-            }
             jsonResponse(['result' => ['success' => true]]);
             break;
 
         case 'loadLicenseFromRegistry':
             $code = strtoupper(trim($input['code'] ?? ''));
+            ensureSamitiRegistrySchema($pdo);
             $stmt = $pdo->prepare("SELECT code, name, license_key, license_type, license_expires_at FROM samiti_registry WHERE code = ?");
             $stmt->execute([$code]);
             $row = $stmt->fetch();
@@ -1164,14 +1262,14 @@ try {
             $activatedAt = $input['activated_at'] ?? date('Y-m-d H:i:s');
             $status = $input['status'] ?? 'active';
 
-            // 1. Update samiti_registry
+            ensureSamitiRegistryRow($pdo, $code, $samitiName ?: $code);
+            ensureLicensesSchema($pdo);
+
             $stmt = $pdo->prepare("UPDATE samiti_registry SET license_key=?, license_type=?, license_expires_at=? WHERE code=?");
             $stmt->execute([$licKey, $licType, $licExpires, $code]);
 
-            // 2. Also upsert into licenses table
             if ($licKey) {
-                // Check if license already exists for this code
-                $chk = $pdo->prepare("SELECT id FROM licenses WHERE samiti_code = ?");
+                $chk = $pdo->prepare("SELECT id FROM licenses WHERE samiti_code = ? LIMIT 1");
                 $chk->execute([$code]);
                 $existing = $chk->fetch();
                 if ($existing) {
@@ -1182,7 +1280,6 @@ try {
                     $ins->execute([bin2hex(random_bytes(16)), $licKey, $code, $samitiName, $licType, $status, $activatedAt, $licExpires]);
                 }
             } else {
-                // Revoke: clear license from licenses table
                 $pdo->prepare("UPDATE licenses SET status='revoked', license_key='' WHERE samiti_code=?")->execute([$code]);
             }
 
