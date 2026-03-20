@@ -187,6 +187,11 @@ function triggerAutoSync($pdo, $changedTable = '') {
                 $r = $pdo->query("SELECT * FROM bank_transactions")->fetchAll();
                 $syncData = ['action' => 'syncBankTransactions', 'transactions' => $r];
                 break;
+            case 'banners':
+                $r = $pdo->query("SELECT id, imageUrl, title, link, order_num as `order`, active, created_at as createdAt FROM banners ORDER BY order_num ASC")->fetchAll();
+                foreach ($r as &$b) { $b['active'] = (bool)$b['active']; }
+                $syncData = ['action' => 'syncBanners', 'banners' => $r];
+                break;
             default: return;
         }
         if (empty($syncData)) return;
