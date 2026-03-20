@@ -709,7 +709,7 @@ const Settings = () => {
 
           <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); const sc = localStorage.getItem("samiti_code"); if (sc) saveMysqlConfigToRegistry(sc).catch(() => {}); }}
+              onClick={async () => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); const samitiCode = await resolveActiveSamitiCode(); if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {}); }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "google_drive" ? "border-primary bg-primary/5" : "border-border/50 bg-muted/20"}`}
             >
               <Link className={`h-6 w-6 mx-auto mb-1.5 ${fileStorage === "google_drive" ? "text-primary" : "text-muted-foreground"}`} />
@@ -717,7 +717,7 @@ const Settings = () => {
               <p className="text-[9px] text-muted-foreground mt-0.5">ফ্রি ও আজীবন</p>
             </button>
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (!isMysqlConfigured()) {
                   toast.error("আগে হোস্টিং সার্ভার কনফিগার করুন");
                   return;
@@ -725,8 +725,8 @@ const Settings = () => {
                 setFileStorage("server");
                 setFileStorageState("server");
                 toast.success("✅ ফাইল সার্ভারে সেভ হবে");
-                const sc = localStorage.getItem("samiti_code");
-                if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
+                const samitiCode = await resolveActiveSamitiCode();
+                if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {});
               }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "server" ? "border-blue-500 bg-blue-500/5" : "border-border/50 bg-muted/20"}`}
             >
