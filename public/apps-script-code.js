@@ -106,7 +106,8 @@ function initSheets() {
   migrateAddMissingColumns("groups", ["monthlyRates"]);
   migrateAddMissingColumns("members", ["designation", "nomineeNidUrl", "memberGroup", "shares", "addFee", "addFeeReceipt", "memberStatus"]);
   migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments", "adminId"]);
-  
+  getOrCreateSheet("banners", ["id", "imageUrl", "title", "link", "order", "active", "createdAt"]);
+
   // JSON payments কে কলামে মাইগ্রেট
   migratePaymentsJsonToColumns("annual_dues");
   migratePaymentsJsonToColumns("special_dues");
