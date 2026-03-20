@@ -404,7 +404,7 @@ const Dashboard = () => {
 
         <div className="mx-auto max-w-lg px-4 -mt-3">
           {/* Promotion Banners */}
-          {banners.length > 0 && <BannerCarousel banners={banners} />}
+          {banners.length > 0 && <BannerCarousel banners={banners} slideInterval={(Number(localStorage.getItem("bannerSlideSpeed")) || 5) * 1000} />}
 
           {/* Profile Card */}
           <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in mb-4">
