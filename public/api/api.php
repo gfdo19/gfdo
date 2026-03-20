@@ -1116,16 +1116,31 @@ try {
         case 'saveRegistryConfig':
             $code = strtoupper(trim($input['code'] ?? ''));
             $config = $input['config'] ?? [];
+            if (!$code) {
+                jsonResponse(['result' => ['success' => false, 'error' => 'Code missing']], 400);
+                break;
+            }
+            $bt = $config['backend_type'] ?? 'google_sheets';
+            $mUrl = $config['mysql_api_url'] ?? '';
+            $mToken = $config['mysql_api_token'] ?? '';
+            $ds = !empty($config['dual_sync']) ? 1 : 0;
+            $fs = $config['file_storage'] ?? 'google_drive';
+
+            // Try UPDATE first
             $stmt = $pdo->prepare("UPDATE samiti_registry SET backend_type=?, mysql_api_url=?, mysql_api_token=?, dual_sync=?, file_storage=? WHERE code=?");
-            $stmt->execute([
-                $config['backend_type'] ?? 'google_sheets',
-                $config['mysql_api_url'] ?? '',
-                $config['mysql_api_token'] ?? '',
-                !empty($config['dual_sync']) ? 1 : 0,
-                $config['file_storage'] ?? 'google_drive',
-                $code
-            ]);
-            jsonResponse(['result' => ['success' => $stmt->rowCount() > 0]]);
+            $stmt->execute([$bt, $mUrl, $mToken, $ds, $fs, $code]);
+
+            if ($stmt->rowCount() === 0) {
+                // Row doesn't exist or values unchanged — check existence
+                $chk = $pdo->prepare("SELECT code FROM samiti_registry WHERE code=?");
+                $chk->execute([$code]);
+                if (!$chk->fetch()) {
+                    // INSERT new row
+                    $ins = $pdo->prepare("INSERT INTO samiti_registry (id, code, name, script_url, backend_type, mysql_api_url, mysql_api_token, dual_sync, file_storage, created_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, NOW())");
+                    $ins->execute([bin2hex(random_bytes(16)), $code, $code, $bt, $mUrl, $mToken, $ds, $fs]);
+                }
+            }
+            jsonResponse(['result' => ['success' => true]]);
             break;
 
         case 'loadLicenseFromRegistry':
