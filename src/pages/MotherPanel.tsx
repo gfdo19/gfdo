@@ -131,11 +131,15 @@ const MotherPanel = () => {
   };
 
   const handleUpdateLicense = async (id: string) => {
-    const updated = await updateLicense(id, editLicType);
-    if (updated) {
+    const { license, savedToServer } = await updateLicense(id, editLicType);
+    if (license) {
       setLicenses(getAllLicenses());
       setEditingLicenseId(null);
-      toast.success(`লাইসেন্স আপডেট হয়েছে — ${getLicenseTypeLabel(editLicType)}`);
+      if (savedToServer) {
+        toast.success(`✅ লাইসেন্স আপডেট ও সার্ভারে সেভ হয়েছে — ${getLicenseTypeLabel(editLicType)}`);
+      } else {
+        toast.warning(`লাইসেন্স আপডেট হয়েছে, কিন্তু সার্ভারে সেভ হয়নি। পরে অটো-সিঙ্ক হবে।`);
+      }
     } else {
       toast.error("লাইসেন্স আপডেট করতে সমস্যা হয়েছে");
     }

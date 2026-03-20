@@ -357,3 +357,34 @@ export function getLicenseTypeLabel(type: LicenseType): string {
     case "lifetime": return "আজীবন";
   }
 }
+
+/**
+ * সার্ভারে সেভ না হওয়া লাইসেন্সগুলো অটো-সিঙ্ক করে।
+ * Mother Panel লোড হলে কল হবে।
+ */
+export async function syncAllLicensesToServer(): Promise<{ synced: number; failed: number }> {
+  const licenses = getAllLicenses();
+  let synced = 0;
+  let failed = 0;
+
+  for (const license of licenses) {
+    if (!license.samitiCode || !license.licenseKey) continue;
+    try {
+      const result = await registryApiCall("saveLicenseToRegistry", {
+        code: license.samitiCode,
+        license_key: license.licenseKey,
+        license_type: license.type,
+        license_expires_at: license.expiresAt,
+        samiti_name: license.samitiName,
+        activated_at: license.activatedAt || "",
+        status: license.status,
+      });
+      if (result) synced++;
+      else failed++;
+    } catch {
+      failed++;
+    }
+  }
+
+  return { synced, failed };
+}
