@@ -2,13 +2,12 @@
  * Unified Registry Lookup
  * =======================
  * নতুন ডিভাইসে লগইনের সময় সমিতি কোড দিয়ে সব কনফিগ অটো-লোড করে:
- * 1. Supabase samiti_registry (সবচেয়ে নির্ভরযোগ্য)
- * 2. Mother Sheet (Google Apps Script) ফলব্যাক
+ * 1. Mother Sheet (Google Apps Script) — হার্ডকোড URL থেকে
+ * 2. Hostinger MySQL API (mother) — যদি localStorage-এ থাকে
  * 
- * একবার পাওয়া গেলে সব কিছু localStorage-এ সেভ করে দেয়।
+ * কোনো Supabase নির্ভরতা নেই।
  */
 
-import { supabase } from "@/integrations/supabase/client";
 import { getRegistryUrl } from "@/lib/googleSheets";
 import {
   setBackendType,
@@ -32,38 +31,12 @@ export interface RegistryConfig {
 
 /**
  * সমিতি কোড দিয়ে সব কনফিগ একসাথে লোড করে।
- * Supabase → Mother Sheet → null
+ * Mother Sheet → Mother MySQL → null
  */
 export async function lookupFullConfig(samitiCode: string): Promise<RegistryConfig | null> {
   const code = samitiCode.trim().toUpperCase();
 
-  // ===== 1. Supabase =====
-  try {
-    const { data, error } = await supabase
-      .from("samiti_registry")
-      .select("*")
-      .eq("code", code)
-      .maybeSingle();
-
-    if (!error && data) {
-      return {
-        script_url: data.script_url || "",
-        name: data.name || "",
-        backend_type: data.backend_type || "",
-        mysql_api_url: data.mysql_api_url || "",
-        mysql_api_token: data.mysql_api_token || "",
-        dual_sync: data.dual_sync === true,
-        file_storage: data.file_storage || "google_drive",
-        license_key: data.license_key || "",
-        license_type: data.license_type || "",
-        license_expires_at: data.license_expires_at || "",
-      };
-    }
-  } catch {
-    console.warn("[RegistryLookup] Supabase lookup failed, trying Mother Sheet...");
-  }
-
-  // ===== 2. Mother Sheet (Google Apps Script) =====
+  // ===== 1. Mother Sheet (Google Apps Script) — হার্ডকোড URL আছে =====
   try {
     const registryUrl = getRegistryUrl();
     if (registryUrl) {
@@ -93,6 +66,40 @@ export async function lookupFullConfig(samitiCode: string): Promise<RegistryConf
     }
   } catch {
     console.warn("[RegistryLookup] Mother Sheet lookup failed");
+  }
+
+  // ===== 2. Mother MySQL API (যদি localStorage-এ থাকে) =====
+  try {
+    const motherUrl = localStorage.getItem("mother_mysql_api_url");
+    const motherToken = localStorage.getItem("mother_mysql_api_token");
+    if (motherUrl && motherToken) {
+      const endpoint = /\/api\.php$/i.test(motherUrl) ? motherUrl : `${motherUrl}/api.php`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherToken}` },
+        body: JSON.stringify({ action: "getRegistryConfig", code }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const r = json.data ?? json.result;
+        if (r) {
+          return {
+            script_url: String(r.script_url || ""),
+            name: String(r.name || ""),
+            backend_type: String(r.backend_type || ""),
+            mysql_api_url: String(r.mysql_api_url || ""),
+            mysql_api_token: String(r.mysql_api_token || ""),
+            dual_sync: r.dual_sync === true || r.dual_sync === 1,
+            file_storage: String(r.file_storage || "google_drive"),
+            license_key: String(r.license_key || ""),
+            license_type: String(r.license_type || ""),
+            license_expires_at: String(r.license_expires_at || ""),
+          };
+        }
+      }
+    }
+  } catch {
+    console.warn("[RegistryLookup] Mother MySQL lookup failed");
   }
 
   return null;
