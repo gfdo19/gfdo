@@ -7,7 +7,7 @@ function doPost(e) {
     
     // Create headers if empty or migrate old headers
     var headers = sheet.getLastRow() > 0 ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0] : [];
-    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage"];
+    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage", "License Key", "License Type", "License Expires At"];
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(expectedHeaders);
       headers = expectedHeaders;
