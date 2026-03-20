@@ -249,7 +249,7 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
 }
 
 /** বর্তমান MySQL কনফিগ সেন্ট্রাল রেজিস্ট্রিতে সেভ করে */
-export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boolean> {
+export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<{ mysql: boolean; sheet: boolean }> {
   try {
     const code = normalizeSamitiCode(samitiCode);
     const config = {
@@ -316,8 +316,8 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       }
     } catch { /* Mother Sheet sync failed — not critical */ }
 
-    return savedToMysql || savedToSheet;
+    return { mysql: savedToMysql, sheet: savedToSheet };
   } catch {
-    return false;
+    return { mysql: false, sheet: false };
   }
 }

@@ -96,11 +96,15 @@ const Settings = () => {
     // সেন্ট্রাল রেজিস্ট্রিতে সেভ করো যাতে অন্য ডিভাইসেও কাজ করে
     const samitiCode = localStorage.getItem("samiti_code");
     if (samitiCode) {
-      const ok = await saveMysqlConfigToRegistry(samitiCode);
-      if (ok) {
-        toast.success("✅ সেন্ট্রাল রেজিস্ট্রিতেও সেভ হয়েছে!");
+      const result = await saveMysqlConfigToRegistry(samitiCode);
+      if (result.mysql && result.sheet) {
+        toast.success("✅ MySQL ও Mother Sheet — দুই জায়গাতেই সেভ হয়েছে!");
+      } else if (result.mysql) {
+        toast.warning("⚠️ MySQL-এ সেভ হয়েছে, কিন্তু Mother Sheet-এ হয়নি। Registry URL চেক করুন।");
+      } else if (result.sheet) {
+        toast.warning("⚠️ Mother Sheet-এ সেভ হয়েছে, কিন্তু MySQL-এ হয়নি। API URL/Token চেক করুন।");
       } else {
-        toast.error("⚠️ সেন্ট্রাল রেজিস্ট্রিতে সেভ হয়নি। আগে সমিতি কোড/রেজিস্ট্রি সেটিংস ঠিক আছে কিনা দেখুন।");
+        toast.error("❌ কোথাও সেভ হয়নি। সমিতি কোড, Registry URL ও API সেটিংস চেক করুন।");
       }
     }
   };
