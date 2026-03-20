@@ -682,6 +682,7 @@ const Dashboard = () => {
               { path: "/special-dues-management", icon: Banknote, iconColor: "text-accent", bgColor: "bg-accent/10", label: "বিশেষ চাঁদা", desc: "বিশেষ এককালীন চাঁদা" },
               { path: "/settings", icon: Settings, iconColor: "text-accent", bgColor: "bg-accent/10", label: "সেটিংস", desc: "সিস্টেম কনফিগারেশন" },
               { path: "/sms-settings", icon: Mail, iconColor: "text-info", bgColor: "bg-info/10", label: "এসএমএস সেটিংস", desc: "SMS API ও রুলস" },
+              { path: "/promotion-banner", icon: ImageIcon, iconColor: "text-pink-500", bgColor: "bg-pink-500/10", label: "প্রমোশন ব্যানার", desc: "ড্যাশবোর্ড ব্যানার" },
             );
           }
           const gridCols = adminTools.length <= 4 ? "grid-cols-2" : "grid-cols-3";
