@@ -199,6 +199,7 @@ const WRITE_ACTIONS = [
   "addBankTransaction", "updateBankTransaction",
   "addWithdrawal",
   "addPaymentRequest", "updatePaymentRequest", "approvePaymentRequest", "rejectPaymentRequest",
+  "addBanner", "updateBanner", "deleteBanner",
 ];
 
 // "add" → "update" ম্যাপিং: মিরর রাইটে ডিডুপ্লিকেশনের জন্য
