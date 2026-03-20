@@ -50,7 +50,7 @@ async function registryApiCall(action: string, params: Record<string, unknown>):
     try {
       const res = await fetch(mysqlEndpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+        headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
         body: JSON.stringify({ action, ...params }),
       });
       if (res.ok) {
