@@ -15,7 +15,7 @@ interface BannerCarouselProps {
   slideInterval?: number;
 }
 
-const BannerCarousel = ({ banners }: BannerCarouselProps) => {
+const BannerCarousel = ({ banners, slideInterval = 5000 }: BannerCarouselProps) => {
   const activeBanners = banners.filter(b => b.active !== false);
   const [current, setCurrent] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
