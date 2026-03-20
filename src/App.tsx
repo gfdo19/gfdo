@@ -30,6 +30,7 @@ const SamitiSetup = lazy(() => import("./pages/SamitiSetup"));
 const SmsSettings = lazy(() => import("./pages/SmsSettings"));
 const Reports = lazy(() => import("./pages/Reports"));
 const MotherPanel = lazy(() => import("./pages/MotherPanel"));
+const PromotionBanner = lazy(() => import("./pages/PromotionBanner"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient({
