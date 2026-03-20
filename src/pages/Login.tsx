@@ -132,20 +132,31 @@ const Login = () => {
     // Normal login
     setLoading(true);
     try {
+      // ===== Unified lookup: Supabase → Mother Sheet =====
+      const registryConfig = await lookupFullConfig(samitiCode);
+      
       let scriptUrl = getScriptUrl();
       
+      if (registryConfig) {
+        // সব কনফিগ (MySQL, License, Backend Type) একসাথে localStorage-এ সেভ
+        applyRegistryConfig(registryConfig, samitiCode);
+        if (registryConfig.script_url) {
+          scriptUrl = registryConfig.script_url;
+        }
+      }
+      
+      // Fallback: local cache
       if (!scriptUrl) {
         const localRegistry = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
         scriptUrl = localRegistry[samitiCode.toUpperCase()];
       }
 
-      // Look up from Registry Sheet if not found locally
+      // Fallback: Mother Sheet direct lookup (if unified failed)
       if (!scriptUrl && getRegistryUrl()) {
         try {
           const data = await lookupSamiti(samitiCode.toUpperCase());
           if (data?.script_url) {
             scriptUrl = data.script_url;
-            // Cache locally for future use
             const reg = JSON.parse(localStorage.getItem(SAMITI_REGISTRY_KEY) || "{}");
             reg[samitiCode.toUpperCase()] = scriptUrl;
             localStorage.setItem(SAMITI_REGISTRY_KEY, JSON.stringify(reg));
@@ -154,7 +165,6 @@ const Login = () => {
           console.error("Registry lookup failed:", err);
         }
       }
-
 
       if (!scriptUrl) {
         toast({ 
@@ -169,16 +179,10 @@ const Login = () => {
       setScriptUrl(scriptUrl);
       localStorage.setItem(SAMITI_CODE_KEY, samitiCode.toUpperCase());
 
-      // Auto-load MySQL config from central registry (if configured)
-      const loadedFromRegistry = await loadMysqlConfigFromRegistry(samitiCode).catch(() => false);
-
-      // পুরনো ডিভাইসে লোকাল কনফিগ থাকলে একবারে সেন্ট্রালে ব্যাকফিল করে দাও
-      if (!loadedFromRegistry && isMysqlConfigured()) {
+      // পুরনো ডিভাইসে লোকাল কনফিগ থাকলে সেন্ট্রালে ব্যাকফিল
+      if (!registryConfig && isMysqlConfigured()) {
         await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
       }
-
-      // Auto-load license from central registry
-      await loadLicenseFromRegistry(samitiCode).catch(() => {});
 
       const result = await login(username, password);
       if (result.success && result.member) {
