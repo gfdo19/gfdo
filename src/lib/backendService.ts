@@ -270,7 +270,7 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       try {
         const res = await fetch(mysqlEndpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
           body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
         });
         if (res.ok) {
