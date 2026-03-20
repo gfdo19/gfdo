@@ -64,6 +64,16 @@ const MotherPanel = () => {
       setLicenses(getAllLicenses());
       setSmsCredits(getSmsCredits());
       setDomains(getDomains());
+
+      // অটো-সিঙ্ক: লোকাল লাইসেন্সগুলো সার্ভারে পুশ করো
+      syncAllLicensesToServer().then(({ synced, failed }) => {
+        if (synced > 0) {
+          toast.success(`✅ ${synced}টি লাইসেন্স সার্ভারে সিঙ্ক হয়েছে`);
+        }
+        if (failed > 0) {
+          toast.warning(`⚠️ ${failed}টি লাইসেন্স সার্ভারে সেভ হয়নি`);
+        }
+      });
     }
   }, [authenticated]);
 
