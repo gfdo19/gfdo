@@ -230,10 +230,10 @@ function validateLicenseKeyLocal(key: string, samitiCode?: string): { valid: boo
 }
 
 // Update a license (change type / renew)
-export async function updateLicense(licenseId: string, newType: LicenseType): Promise<License | null> {
+export async function updateLicense(licenseId: string, newType: LicenseType): Promise<{ license: License | null; savedToServer: boolean }> {
   const licenses = getAllLicenses();
   const idx = licenses.findIndex((l) => l.id === licenseId);
-  if (idx < 0) return null;
+  if (idx < 0) return { license: null, savedToServer: false };
 
   const license = licenses[idx];
   license.type = newType;
@@ -242,21 +242,25 @@ export async function updateLicense(licenseId: string, newType: LicenseType): Pr
   license.activatedAt = new Date().toISOString();
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Sync to registry (MySQL) — also updates licenses table
-  await registryApiCall("saveLicenseToRegistry", {
-    code: license.samitiCode,
-    license_key: license.licenseKey,
-    license_type: license.type,
-    license_expires_at: license.expiresAt,
-    samiti_name: license.samitiName,
-    activated_at: license.activatedAt,
-    status: license.status,
-  }).catch(() => {});
+  // Sync to registry (MySQL)
+  let savedToServer = false;
+  try {
+    const result = await registryApiCall("saveLicenseToRegistry", {
+      code: license.samitiCode,
+      license_key: license.licenseKey,
+      license_type: license.type,
+      license_expires_at: license.expiresAt,
+      samiti_name: license.samitiName,
+      activated_at: license.activatedAt,
+      status: license.status,
+    });
+    if (result) savedToServer = true;
+  } catch { /* will auto-sync later */ }
 
   // Mother Sheet sync
   await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
-  return license;
+  return { license, savedToServer };
 }
 
 // Revoke a license
