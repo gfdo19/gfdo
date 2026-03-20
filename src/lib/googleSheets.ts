@@ -828,8 +828,8 @@ export const getBanners = (): Promise<BannerData[]> =>
 export const addBanner = (banner: Omit<BannerData, "id" | "createdAt">): Promise<BannerData> =>
   apiCall<BannerData>("addBanner", { banner });
 
-export const updateBanner = (id: string, banner: Partial<BannerData>): Promise<BannerData> =>
-  apiCall<BannerData>("updateBanner", { id, banner });
+export const updateBanner = (id: string, updates: Partial<BannerData>): Promise<BannerData> =>
+  apiCall<BannerData>("updateBanner", { id, updates });
 
 export const deleteBanner = (id: string): Promise<{ success: boolean }> =>
   apiCall<{ success: boolean }>("deleteBanner", { id });
