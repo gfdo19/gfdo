@@ -264,12 +264,13 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
     license.status = "revoked";
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-    // Clear from registry (MySQL)
+    // Clear from registry (MySQL) — also revokes in licenses table
     await registryApiCall("saveLicenseToRegistry", {
       code: license.samitiCode,
       license_key: "",
       license_type: "",
       license_expires_at: "",
+      status: "revoked",
     }).catch(() => {});
 
     // Mother Sheet থেকেও ক্লিয়ার
