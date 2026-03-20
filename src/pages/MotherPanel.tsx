@@ -114,10 +114,14 @@ const MotherPanel = () => {
       toast.error("সমিতি কোড এবং নাম দিন");
       return;
     }
-    const license = await createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
+    const { license, savedToServer } = await createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
     setGeneratedKey(license.licenseKey);
     setLicenses(getAllLicenses());
-    toast.success("লাইসেন্স তৈরি হয়েছে!");
+    if (savedToServer) {
+      toast.success("✅ লাইসেন্স তৈরি ও সার্ভারে সেভ হয়েছে!");
+    } else {
+      toast.warning("লাইসেন্স তৈরি হয়েছে, কিন্তু সার্ভারে সেভ হয়নি। পরে অটো-সিঙ্ক হবে।");
+    }
   };
 
   const handleRevokeLicense = async (id: string) => {
