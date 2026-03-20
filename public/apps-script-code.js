@@ -106,7 +106,8 @@ function initSheets() {
   migrateAddMissingColumns("groups", ["monthlyRates"]);
   migrateAddMissingColumns("members", ["designation", "nomineeNidUrl", "memberGroup", "shares", "addFee", "addFeeReceipt", "memberStatus"]);
   migrateAddMissingColumns("investments", ["recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "profitAmount", "lossAmount", "totalPaid", "payments", "adminId"]);
-  
+  getOrCreateSheet("banners", ["id", "imageUrl", "title", "link", "order", "active", "createdAt"]);
+
   // JSON payments কে কলামে মাইগ্রেট
   migratePaymentsJsonToColumns("annual_dues");
   migratePaymentsJsonToColumns("special_dues");
@@ -811,6 +812,11 @@ function doPost(e) {
       case "sendTestSms": result = handleSendTestSms(body.phone); break;
       case "getWithdrawals": result = handleGetWithdrawals(body.memberId); break;
       case "addWithdrawal": result = handleAddWithdrawal(body.withdrawal); break;
+      // ===== ব্যানার =====
+      case "getBanners": result = handleGetBanners(); break;
+      case "addBanner": result = handleAddBanner(body.banner); break;
+      case "updateBanner": result = handleUpdateBanner(body.id, body.updates); break;
+      case "deleteBanner": result = handleDeleteRow("banners", body.id); break;
       // ===== সার্ভার → Sheets সিঙ্ক হ্যান্ডলার =====
       case "syncMembers": result = handleSyncMembers(body.members); break;
       case "syncGroups": result = handleSyncGroups(body.groups); break;
@@ -825,6 +831,7 @@ function doPost(e) {
       case "syncWithdrawals": result = handleSyncWithdrawals(body.withdrawals); break;
       case "syncSpecialDueDefinitions": result = handleSyncSpecialDueDefinitions(body.definitions); break;
       case "syncBankTransactions": result = handleSyncBankTransactions(body.transactions); break;
+      case "syncBanners": result = handleSyncBanners(body.banners); break;
       default: throw new Error("Unknown action: " + action);
     }
 
@@ -2707,6 +2714,57 @@ function handleSyncSpecialDueDefinitions(definitions) {
 // 12. Bank Transactions সিঙ্ক
 function handleSyncBankTransactions(transactions) {
   return syncReplaceSheet("bank_transactions", transactions);
+}
+
+// ===== ব্যানার CRUD =====
+function handleGetBanners() {
+  var banners = sheetToArray("banners");
+  banners.forEach(function(b) {
+    b.order = Number(b.order) || 0;
+    b.active = b.active === true || b.active === "true" || b.active === 1 || b.active === "1";
+  });
+  banners.sort(function(a, b) { return a.order - b.order; });
+  return banners;
+}
+
+function handleAddBanner(banner) {
+  var sheet = getSpreadsheet().getSheetByName("banners");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var id = generateId();
+  var row = headers.map(function(h) {
+    if (h === "id") return id;
+    if (h === "createdAt") return new Date().toISOString();
+    if (h === "active") return banner.active !== undefined ? banner.active : true;
+    return banner[h] !== undefined ? banner[h] : "";
+  });
+  sheet.appendRow(row);
+  banner.id = id;
+  return banner;
+}
+
+function handleUpdateBanner(id, updates) {
+  var sheet = getSpreadsheet().getSheetByName("banners");
+  if (!sheet || sheet.getLastRow() <= 1) return { success: false };
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(id)) {
+      for (var key in updates) {
+        var col = headers.indexOf(key);
+        if (col !== -1) {
+          sheet.getRange(i + 2, col + 1).setValue(updates[key]);
+        }
+      }
+      return { success: true };
+    }
+  }
+  return { success: false };
+}
+
+// 13. Banners সিঙ্ক
+function handleSyncBanners(banners) {
+  return syncReplaceSheet("banners", banners);
 }
 
 // ===== মাইগ্রেশন ফাংশন =====
