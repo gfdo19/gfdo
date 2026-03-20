@@ -303,18 +303,20 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
     }
 
     // ===== মাদার শীট (Registry Apps Script)-এও সিঙ্ক =====
+    let savedToSheet = false;
     try {
       const registryUrl = getRegistryUrl();
       if (registryUrl) {
-        await fetch(registryUrl, {
+        const sheetRes = await fetch(registryUrl, {
           method: "POST",
           headers: { "Content-Type": "text/plain" },
           body: JSON.stringify({ action: "update_config", code, config }),
         });
+        if (sheetRes.ok) savedToSheet = true;
       }
     } catch { /* Mother Sheet sync failed — not critical */ }
 
-    return savedToMysql;
+    return savedToMysql || savedToSheet;
   } catch {
     return false;
   }
