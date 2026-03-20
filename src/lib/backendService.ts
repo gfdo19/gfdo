@@ -187,7 +187,7 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
           const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
           const res = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+            headers: { "Content-Type": "application/json", "X-Api-Token": motherMysqlToken },
             body: JSON.stringify({ action: "getRegistryConfig", code }),
           });
           if (res.ok) {
