@@ -238,12 +238,15 @@ export async function updateLicense(licenseId: string, newType: LicenseType): Pr
   license.activatedAt = new Date().toISOString();
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Sync to registry (MySQL)
+  // Sync to registry (MySQL) — also updates licenses table
   await registryApiCall("saveLicenseToRegistry", {
     code: license.samitiCode,
     license_key: license.licenseKey,
     license_type: license.type,
     license_expires_at: license.expiresAt,
+    samiti_name: license.samitiName,
+    activated_at: license.activatedAt,
+    status: license.status,
   }).catch(() => {});
 
   // Mother Sheet sync
