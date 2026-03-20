@@ -127,7 +127,10 @@ const PromotionBanner = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
+  const [slideSpeed, setSlideSpeed] = useState<number>(() => {
+    const saved = localStorage.getItem("bannerSlideSpeed");
+    return saved ? Number(saved) : 5;
+  });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
