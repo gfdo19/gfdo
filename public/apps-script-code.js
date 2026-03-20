@@ -2716,6 +2716,57 @@ function handleSyncBankTransactions(transactions) {
   return syncReplaceSheet("bank_transactions", transactions);
 }
 
+// ===== ব্যানার CRUD =====
+function handleGetBanners() {
+  var banners = sheetToArray("banners");
+  banners.forEach(function(b) {
+    b.order = Number(b.order) || 0;
+    b.active = b.active === true || b.active === "true" || b.active === 1 || b.active === "1";
+  });
+  banners.sort(function(a, b) { return a.order - b.order; });
+  return banners;
+}
+
+function handleAddBanner(banner) {
+  var sheet = getSpreadsheet().getSheetByName("banners");
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var id = generateId();
+  var row = headers.map(function(h) {
+    if (h === "id") return id;
+    if (h === "createdAt") return new Date().toISOString();
+    if (h === "active") return banner.active !== undefined ? banner.active : true;
+    return banner[h] !== undefined ? banner[h] : "";
+  });
+  sheet.appendRow(row);
+  banner.id = id;
+  return banner;
+}
+
+function handleUpdateBanner(id, updates) {
+  var sheet = getSpreadsheet().getSheetByName("banners");
+  if (!sheet || sheet.getLastRow() <= 1) return { success: false };
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  var idCol = headers.indexOf("id");
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][idCol]) === String(id)) {
+      for (var key in updates) {
+        var col = headers.indexOf(key);
+        if (col !== -1) {
+          sheet.getRange(i + 2, col + 1).setValue(updates[key]);
+        }
+      }
+      return { success: true };
+    }
+  }
+  return { success: false };
+}
+
+// 13. Banners সিঙ্ক
+function handleSyncBanners(banners) {
+  return syncReplaceSheet("banners", banners);
+}
+
 // ===== মাইগ্রেশন ফাংশন =====
 // এই ফাংশনটি ম্যানুয়ালি রান করুন নতুন ডিপ্লয়মেন্টের পর
 function migrate() {
