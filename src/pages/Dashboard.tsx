@@ -1,11 +1,11 @@
 import { useMemo, useCallback } from "react";
 import type { Member } from "@/lib/types";
 import { sortMembers } from "@/lib/memberSort";
-import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send } from "lucide-react";
+import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send, Image as ImageIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getAuth, isAdmin, isAdministrator as checkAdministrator, clearAuth } from "@/lib/auth";
-import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals, getExpenses, getInvestments, getBankTransactions } from "@/lib/googleSheets";
+import { getScriptUrl, getMembers, getFinanceSummary, getMemberSummary, getMonthlyDues, getAnnualDues, getSpecialDues, getNotifications, isConfigured, getDashboardSummary, getGroups, getSpecialDueDefinitions, getPaymentRecords, getSettings, getWithdrawals, getExpenses, getInvestments, getBankTransactions, getBanners } from "@/lib/googleSheets";
 import { formatBDShortDate } from "@/lib/dateUtils";
 import InvoiceDownload from "@/components/InvoiceDownload";
 import AllInvoicesDownload from "@/components/AllInvoicesDownload";
@@ -22,6 +22,7 @@ import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from "recharts";
+import BannerCarousel from "@/components/BannerCarousel";
 
 const banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
@@ -330,6 +331,12 @@ const Dashboard = () => {
     };
   }, [isAdministratorUser, allMonthlyDues, allAnnualDues, allSpecialDues, allInvestments, allExpenses, allWithdrawals, members, finance, dashSummary]);
 
+  const { data: banners = [] } = useQuery({
+    queryKey: ["banners"],
+    queryFn: getBanners,
+    enabled: configured,
+  });
+
 
   // Calculate unread notification count for current user
   const unreadNotificationCount = useMemo(() => notifications.filter(n => {
@@ -396,6 +403,9 @@ const Dashboard = () => {
         />
 
         <div className="mx-auto max-w-lg px-4 -mt-3">
+          {/* Promotion Banners */}
+          {banners.length > 0 && <BannerCarousel banners={banners} />}
+
           {/* Profile Card */}
           <div className="rounded-2xl bg-card p-5 shadow-lg border border-border/50 animate-fade-in mb-4">
             <div className="flex items-center gap-4">
@@ -672,6 +682,7 @@ const Dashboard = () => {
               { path: "/special-dues-management", icon: Banknote, iconColor: "text-accent", bgColor: "bg-accent/10", label: "বিশেষ চাঁদা", desc: "বিশেষ এককালীন চাঁদা" },
               { path: "/settings", icon: Settings, iconColor: "text-accent", bgColor: "bg-accent/10", label: "সেটিংস", desc: "সিস্টেম কনফিগারেশন" },
               { path: "/sms-settings", icon: Mail, iconColor: "text-info", bgColor: "bg-info/10", label: "এসএমএস সেটিংস", desc: "SMS API ও রুলস" },
+              { path: "/promotion-banner", icon: ImageIcon, iconColor: "text-pink-500", bgColor: "bg-pink-500/10", label: "প্রমোশন ব্যানার", desc: "ড্যাশবোর্ড ব্যানার" },
             );
           }
           const gridCols = adminTools.length <= 4 ? "grid-cols-2" : "grid-cols-3";
