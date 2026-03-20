@@ -224,6 +224,7 @@ $ACTION_TABLE_MAP = [
     'addBankTransaction' => 'bank_transactions', 'deleteBankTransaction' => 'bank_transactions', 'approveBankTransaction' => 'bank_transactions',
     'addPaymentRequest' => 'payment_requests', 'approvePaymentRequest' => 'payment_requests', 'rejectPaymentRequest' => 'payment_requests',
     'addWithdrawal' => 'withdrawals',
+    'addBanner' => 'banners', 'updateBanner' => 'banners', 'deleteBanner' => 'banners',
 ];
 
 // অটো-সিঙ্ক কিউ সেট (যদি write action হয়)
