@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Image as ImageIcon, GripVertical, Loader2, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Image as ImageIcon, GripVertical, Loader2, Link as LinkIcon, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBanners, addBanner, updateBanner, deleteBanner, type BannerData } from "@/lib/googleSheets";
 import { isAdministrator } from "@/lib/auth";
@@ -126,7 +127,10 @@ const PromotionBanner = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
+  const [slideSpeed, setSlideSpeed] = useState<number>(() => {
+    const saved = localStorage.getItem("bannerSlideSpeed");
+    return saved ? Number(saved) : 5;
+  });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
@@ -208,7 +212,29 @@ const PromotionBanner = () => {
         {sortedBanners.length > 0 && (
           <div className="mb-5">
             <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">প্রিভিউ</p>
-            <BannerCarousel banners={sortedBanners} />
+            <BannerCarousel banners={sortedBanners} slideInterval={slideSpeed * 1000} />
+            <div className="mt-3 rounded-xl bg-card border border-border/50 p-3 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Timer className="h-3.5 w-3.5 text-primary" />
+                <span className="text-xs font-semibold text-foreground">অটো-স্লাইড স্পিড</span>
+                <span className="ml-auto text-xs font-bold text-primary tabular-nums">{slideSpeed} সেকেন্ড</span>
+              </div>
+              <Slider
+                value={[slideSpeed]}
+                onValueChange={([v]) => {
+                  setSlideSpeed(v);
+                  localStorage.setItem("bannerSlideSpeed", String(v));
+                }}
+                min={2}
+                max={15}
+                step={1}
+                className="w-full"
+              />
+              <div className="flex justify-between mt-1">
+                <span className="text-[10px] text-muted-foreground">দ্রুত (২স)</span>
+                <span className="text-[10px] text-muted-foreground">ধীর (১৫স)</span>
+              </div>
+            </div>
           </div>
         )}
 

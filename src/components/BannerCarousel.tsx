@@ -12,9 +12,10 @@ interface Banner {
 
 interface BannerCarouselProps {
   banners: Banner[];
+  slideInterval?: number;
 }
 
-const BannerCarousel = ({ banners }: BannerCarouselProps) => {
+const BannerCarousel = ({ banners, slideInterval = 5000 }: BannerCarouselProps) => {
   const activeBanners = banners.filter(b => b.active !== false);
   const [current, setCurrent] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -37,9 +38,9 @@ const BannerCarousel = ({ banners }: BannerCarouselProps) => {
   // Auto-slide every 5 seconds
   useEffect(() => {
     if (activeBanners.length <= 1) return;
-    const timer = setInterval(next, 5000);
+    const timer = setInterval(next, slideInterval);
     return () => clearInterval(timer);
-  }, [next, activeBanners.length]);
+  }, [next, activeBanners.length, slideInterval]);
 
   if (activeBanners.length === 0) return null;
 
