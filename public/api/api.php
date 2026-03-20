@@ -1145,9 +1145,33 @@ try {
             $licKey = $input['license_key'] ?? '';
             $licType = $input['license_type'] ?? '';
             $licExpires = $input['license_expires_at'] ?? '';
+            $samitiName = $input['samiti_name'] ?? '';
+            $activatedAt = $input['activated_at'] ?? date('Y-m-d H:i:s');
+            $status = $input['status'] ?? 'active';
+
+            // 1. Update samiti_registry
             $stmt = $pdo->prepare("UPDATE samiti_registry SET license_key=?, license_type=?, license_expires_at=? WHERE code=?");
             $stmt->execute([$licKey, $licType, $licExpires, $code]);
-            jsonResponse(['result' => ['success' => $stmt->rowCount() > 0]]);
+
+            // 2. Also upsert into licenses table
+            if ($licKey) {
+                // Check if license already exists for this code
+                $chk = $pdo->prepare("SELECT id FROM licenses WHERE samiti_code = ?");
+                $chk->execute([$code]);
+                $existing = $chk->fetch();
+                if ($existing) {
+                    $upd = $pdo->prepare("UPDATE licenses SET license_key=?, samiti_name=?, type=?, status=?, activated_at=?, expires_at=? WHERE samiti_code=?");
+                    $upd->execute([$licKey, $samitiName, $licType, $status, $activatedAt, $licExpires, $code]);
+                } else {
+                    $ins = $pdo->prepare("INSERT INTO licenses (id, license_key, samiti_code, samiti_name, type, status, activated_at, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                    $ins->execute([bin2hex(random_bytes(16)), $licKey, $code, $samitiName, $licType, $status, $activatedAt, $licExpires]);
+                }
+            } else {
+                // Revoke: clear license from licenses table
+                $pdo->prepare("UPDATE licenses SET status='revoked', license_key='' WHERE samiti_code=?")->execute([$code]);
+            }
+
+            jsonResponse(['result' => ['success' => true]]);
             break;
 
         case 'getAllRegistry':

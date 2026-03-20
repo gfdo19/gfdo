@@ -123,12 +123,15 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to central registry via MySQL API
+  // Save to central registry via MySQL API (also upserts licenses table)
   await registryApiCall("saveLicenseToRegistry", {
     code: license.samitiCode,
     license_key: license.licenseKey,
     license_type: license.type,
     license_expires_at: license.expiresAt,
+    samiti_name: license.samitiName,
+    activated_at: license.activatedAt,
+    status: license.status,
   }).catch(() => {});
 
   // Mother Sheet-এও সিঙ্ক
@@ -235,12 +238,15 @@ export async function updateLicense(licenseId: string, newType: LicenseType): Pr
   license.activatedAt = new Date().toISOString();
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Sync to registry (MySQL)
+  // Sync to registry (MySQL) — also updates licenses table
   await registryApiCall("saveLicenseToRegistry", {
     code: license.samitiCode,
     license_key: license.licenseKey,
     license_type: license.type,
     license_expires_at: license.expiresAt,
+    samiti_name: license.samitiName,
+    activated_at: license.activatedAt,
+    status: license.status,
   }).catch(() => {});
 
   // Mother Sheet sync
@@ -258,12 +264,13 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
     license.status = "revoked";
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-    // Clear from registry (MySQL)
+    // Clear from registry (MySQL) — also revokes in licenses table
     await registryApiCall("saveLicenseToRegistry", {
       code: license.samitiCode,
       license_key: "",
       license_type: "",
       license_expires_at: "",
+      status: "revoked",
     }).catch(() => {});
 
     // Mother Sheet থেকেও ক্লিয়ার
