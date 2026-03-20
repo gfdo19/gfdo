@@ -81,6 +81,29 @@ async function registryApiCall(action: string, params: Record<string, unknown>):
   return null;
 }
 
+// Helper: Mother Sheet-এ লাইসেন্স সিঙ্ক করে (update_config অ্যাকশন ব্যবহার করে)
+async function syncLicenseToMotherSheet(code: string, licenseKey: string, licenseType: string, expiresAt: string): Promise<void> {
+  try {
+    const registryUrl = getRegistryUrl();
+    if (!registryUrl) return;
+    await fetch(registryUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({
+        action: "update_config",
+        code: code.toUpperCase(),
+        config: {
+          license_key: licenseKey,
+          license_type: licenseType,
+          license_expires_at: expiresAt,
+        },
+      }),
+    });
+  } catch {
+    console.warn("[License] Mother Sheet sync failed");
+  }
+}
+
 // Create a new license (saves to localStorage + registry)
 export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
   const license: License = {
