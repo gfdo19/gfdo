@@ -168,7 +168,7 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
       try {
         const res = await fetch(mysqlEndpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
           body: JSON.stringify({ action: "getRegistryConfig", code }),
         });
         if (res.ok) {
@@ -187,7 +187,7 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
           const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
           const res = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+            headers: { "Content-Type": "application/json", "X-Api-Token": motherMysqlToken },
             body: JSON.stringify({ action: "getRegistryConfig", code }),
           });
           if (res.ok) {
@@ -270,7 +270,7 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       try {
         const res = await fetch(mysqlEndpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
           body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
         });
         if (res.ok) {
@@ -290,7 +290,7 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
           const endpoint = /\/api\.php$/i.test(motherMysqlUrl) ? motherMysqlUrl : `${motherMysqlUrl}/api.php`;
           const res = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherMysqlToken}` },
+            headers: { "Content-Type": "application/json", "X-Api-Token": motherMysqlToken },
             body: JSON.stringify({ action: "saveRegistryConfig", code, config }),
           });
           if (res.ok) {
@@ -308,7 +308,7 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       if (registryUrl) {
         await fetch(registryUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "text/plain" },
           body: JSON.stringify({ action: "update_config", code, config }),
         });
       }

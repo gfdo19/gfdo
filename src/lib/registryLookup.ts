@@ -76,7 +76,7 @@ export async function lookupFullConfig(samitiCode: string): Promise<RegistryConf
       const endpoint = /\/api\.php$/i.test(motherUrl) ? motherUrl : `${motherUrl}/api.php`;
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${motherToken}` },
+        headers: { "Content-Type": "application/json", "X-Api-Token": motherToken },
         body: JSON.stringify({ action: "getRegistryConfig", code }),
       });
       if (res.ok) {
