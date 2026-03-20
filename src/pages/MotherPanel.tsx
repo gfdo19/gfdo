@@ -43,6 +43,8 @@ const MotherPanel = () => {
   const [licType, setLicType] = useState<LicenseType>("1year");
   const [licenses, setLicenses] = useState<License[]>([]);
   const [generatedKey, setGeneratedKey] = useState("");
+  const [editingLicenseId, setEditingLicenseId] = useState<string | null>(null);
+  const [editLicType, setEditLicType] = useState<LicenseType>("1year");
 
   // Domain state
   const [domSamitiCode, setDomSamitiCode] = useState("");
