@@ -105,7 +105,7 @@ async function syncLicenseToMotherSheet(code: string, licenseKey: string, licens
 }
 
 // Create a new license (saves to localStorage + registry)
-export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
+export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<{ license: License; savedToServer: boolean }> {
   const license: License = {
     id: crypto.randomUUID?.() || Math.random().toString(36).slice(2),
     licenseKey: generateLicenseKey(samitiCode),
@@ -123,21 +123,25 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to central registry via MySQL API (also upserts licenses table)
-  await registryApiCall("saveLicenseToRegistry", {
-    code: license.samitiCode,
-    license_key: license.licenseKey,
-    license_type: license.type,
-    license_expires_at: license.expiresAt,
-    samiti_name: license.samitiName,
-    activated_at: license.activatedAt,
-    status: license.status,
-  }).catch(() => {});
+  // Save to central registry via MySQL API
+  let savedToServer = false;
+  try {
+    const result = await registryApiCall("saveLicenseToRegistry", {
+      code: license.samitiCode,
+      license_key: license.licenseKey,
+      license_type: license.type,
+      license_expires_at: license.expiresAt,
+      samiti_name: license.samitiName,
+      activated_at: license.activatedAt,
+      status: license.status,
+    });
+    if (result) savedToServer = true;
+  } catch { /* will auto-sync later */ }
 
   // Mother Sheet-এও সিঙ্ক
   await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
-  return license;
+  return { license, savedToServer };
 }
 
 // Get all licenses
