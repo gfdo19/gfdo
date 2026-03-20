@@ -116,6 +116,17 @@ const MotherPanel = () => {
     toast.success("লাইসেন্স বাতিল হয়েছে");
   };
 
+  const handleUpdateLicense = async (id: string) => {
+    const updated = await updateLicense(id, editLicType);
+    if (updated) {
+      setLicenses(getAllLicenses());
+      setEditingLicenseId(null);
+      toast.success(`লাইসেন্স আপডেট হয়েছে — ${getLicenseTypeLabel(editLicType)}`);
+    } else {
+      toast.error("লাইসেন্স আপডেট করতে সমস্যা হয়েছে");
+    }
+  };
+
   const handleCopyLicense = async (key: string) => {
     await navigator.clipboard.writeText(key);
     toast.success("লাইসেন্স কী কপি হয়েছে!");
