@@ -123,13 +123,16 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to central registry via API
+  // Save to central registry via MySQL API
   await registryApiCall("saveLicenseToRegistry", {
     code: license.samitiCode,
     license_key: license.licenseKey,
     license_type: license.type,
     license_expires_at: license.expiresAt,
   }).catch(() => {});
+
+  // Mother Sheet-এও সিঙ্ক
+  await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
   return license;
 }
