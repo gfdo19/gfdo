@@ -389,6 +389,20 @@ $tables = [
         UNIQUE KEY `uk_serial` (`serial`),
         INDEX `idx_license_key` (`license_key`),
         INDEX `idx_samiti_code` (`samiti_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+    // Banners
+    "CREATE TABLE IF NOT EXISTS `banners` (
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
+        `imageUrl` TEXT NOT NULL,
+        `title` VARCHAR(300) DEFAULT '',
+        `link` TEXT DEFAULT '',
+        `order_num` INT DEFAULT 0,
+        `active` TINYINT(1) DEFAULT 1,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
 ];
 
