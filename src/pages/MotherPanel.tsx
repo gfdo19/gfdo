@@ -437,9 +437,9 @@ const MotherPanel = () => {
                         <span className="text-[10px] text-muted-foreground">{getLicenseTypeLabel(lic.type)} | মেয়াদ: {lic.expiresAt === "9999-12-31" ? "আজীবন" : lic.expiresAt}</span>
                         <div className="flex gap-1">
                           <button onClick={() => handleCopyLicense(lic.licenseKey)} className="text-[10px] text-primary underline">কপি</button>
-                          {lic.status !== "revoked" && (
-                            <button onClick={() => { setEditingLicenseId(lic.id); setEditLicType(lic.type); }} className="text-[10px] text-accent underline">আপডেট</button>
-                          )}
+                          <button onClick={() => { setEditingLicenseId(lic.id); setEditLicType(lic.type); }} className={`text-[10px] underline ${lic.status === "active" ? "text-accent" : "text-primary font-semibold"}`}>
+                            {lic.status === "active" ? "আপডেট" : "রিনিউ"}
+                          </button>
                           {lic.status === "active" && <button onClick={() => handleRevokeLicense(lic.id)} className="text-[10px] text-destructive underline">বাতিল</button>}
                         </div>
                       </div>
