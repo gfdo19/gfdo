@@ -212,7 +212,29 @@ const PromotionBanner = () => {
         {sortedBanners.length > 0 && (
           <div className="mb-5">
             <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">প্রিভিউ</p>
-            <BannerCarousel banners={sortedBanners} />
+            <BannerCarousel banners={sortedBanners} slideInterval={slideSpeed * 1000} />
+            <div className="mt-3 rounded-xl bg-card border border-border/50 p-3 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Timer className="h-3.5 w-3.5 text-primary" />
+                <span className="text-xs font-semibold text-foreground">অটো-স্লাইড স্পিড</span>
+                <span className="ml-auto text-xs font-bold text-primary tabular-nums">{slideSpeed} সেকেন্ড</span>
+              </div>
+              <Slider
+                value={[slideSpeed]}
+                onValueChange={([v]) => {
+                  setSlideSpeed(v);
+                  localStorage.setItem("bannerSlideSpeed", String(v));
+                }}
+                min={2}
+                max={15}
+                step={1}
+                className="w-full"
+              />
+              <div className="flex justify-between mt-1">
+                <span className="text-[10px] text-muted-foreground">দ্রুত (২স)</span>
+                <span className="text-[10px] text-muted-foreground">ধীর (১৫স)</span>
+              </div>
+            </div>
           </div>
         )}
 
