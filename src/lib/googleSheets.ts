@@ -810,3 +810,25 @@ export const getWithdrawals = (memberId?: string): Promise<import("./types").Wit
 export const addWithdrawal = (withdrawal: Omit<import("./types").WithdrawalRecord, "id" | "createdAt">): Promise<import("./types").WithdrawalRecord> =>
   apiCall<import("./types").WithdrawalRecord>("addWithdrawal", { withdrawal });
 
+// ===== Promotion Banners =====
+export interface BannerData {
+  id: string;
+  imageUrl: string;
+  title: string;
+  link: string;
+  order: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export const getBanners = (): Promise<BannerData[]> =>
+  apiCall<BannerData[]>("getBanners").then(res => res || []);
+
+export const addBanner = (banner: Omit<BannerData, "id" | "createdAt">): Promise<BannerData> =>
+  apiCall<BannerData>("addBanner", { banner });
+
+export const updateBanner = (id: string, banner: Partial<BannerData>): Promise<BannerData> =>
+  apiCall<BannerData>("updateBanner", { id, banner });
+
+export const deleteBanner = (id: string): Promise<{ success: boolean }> =>
+  apiCall<{ success: boolean }>("deleteBanner", { id });
