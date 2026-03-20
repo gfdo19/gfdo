@@ -437,9 +437,35 @@ const MotherPanel = () => {
                         <span className="text-[10px] text-muted-foreground">{getLicenseTypeLabel(lic.type)} | মেয়াদ: {lic.expiresAt === "9999-12-31" ? "আজীবন" : lic.expiresAt}</span>
                         <div className="flex gap-1">
                           <button onClick={() => handleCopyLicense(lic.licenseKey)} className="text-[10px] text-primary underline">কপি</button>
+                          {lic.status !== "revoked" && (
+                            <button onClick={() => { setEditingLicenseId(lic.id); setEditLicType(lic.type); }} className="text-[10px] text-accent underline">আপডেট</button>
+                          )}
                           {lic.status === "active" && <button onClick={() => handleRevokeLicense(lic.id)} className="text-[10px] text-destructive underline">বাতিল</button>}
                         </div>
                       </div>
+
+                      {/* Inline Edit Panel */}
+                      {editingLicenseId === lic.id && (
+                        <div className="mt-2 p-2.5 rounded-lg border border-accent/30 bg-accent/5 space-y-2">
+                          <p className="text-[10px] font-semibold text-foreground">লাইসেন্স আপডেট করুন</p>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(["30days", "1year", "lifetime"] as LicenseType[]).map((type) => (
+                              <button key={type} onClick={() => setEditLicType(type)}
+                                className={`rounded-md p-1.5 text-center transition-all border ${editLicType === type ? "border-accent bg-accent/10 font-bold" : "border-border/50"}`}>
+                                <p className="text-[10px] text-foreground">{getLicenseTypeLabel(type)}</p>
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex gap-1.5">
+                            <Button size="sm" className="h-7 text-[10px] flex-1" onClick={() => handleUpdateLicense(lic.id)}>
+                              <RefreshCw className="h-3 w-3 mr-1" /> আপডেট
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setEditingLicenseId(null)}>
+                              বাতিল
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
