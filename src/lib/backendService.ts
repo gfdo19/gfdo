@@ -308,7 +308,7 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<boo
       if (registryUrl) {
         await fetch(registryUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "text/plain" },
           body: JSON.stringify({ action: "update_config", code, config }),
         });
       }
