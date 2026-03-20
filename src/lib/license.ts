@@ -2,6 +2,7 @@
 // No Supabase dependency — uses MySQL/Sheets API for registry
 
 import { getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
+import { getRegistryUrl } from "./googleSheets";
 
 export type LicenseType = "30days" | "1year" | "lifetime";
 
