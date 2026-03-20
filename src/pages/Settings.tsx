@@ -190,8 +190,7 @@ const Settings = () => {
     setBackendType(type);
     setBackendTypeState(type);
     toast.success(type === "mysql" ? "✅ হোস্টিং সার্ভারে সুইচ হয়েছে!" : "✅ Google Sheets এ সুইচ হয়েছে!");
-    // রেজিস্ট্রিতে ব্যাকএন্ড টাইপ আপডেট করো
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode) {
       await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
     }
