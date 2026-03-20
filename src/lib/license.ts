@@ -147,9 +147,10 @@ export function getAllLicenses(): License[] {
 }
 
 // Validate a license key — checks localStorage first, then registry API
-export async function validateLicenseKey(key: string): Promise<{ valid: boolean; license?: License; reason?: string }> {
+// samitiCode parameter ensures license belongs to the correct samiti
+export async function validateLicenseKey(key: string, samitiCode?: string): Promise<{ valid: boolean; license?: License; reason?: string }> {
   // 1. Check localStorage
-  const localResult = validateLicenseKeyLocal(key);
+  const localResult = validateLicenseKeyLocal(key, samitiCode);
   if (localResult.valid) return localResult;
 
   // 2. Check via MySQL API (validateLicense action)
@@ -176,6 +177,11 @@ export async function validateLicenseKey(key: string): Promise<{ valid: boolean;
         createdAt: String(lic.created_at || ""),
       };
 
+      // সমিতি কোড ম্যাচিং চেক
+      if (samitiCode && license.samitiCode && license.samitiCode.toUpperCase() !== samitiCode.toUpperCase()) {
+        return { valid: false, reason: `এই লাইসেন্সটি "${license.samitiCode}" সমিতির জন্য তৈরি হয়েছে, আপনার সমিতি "${samitiCode}" এর জন্য নয়।` };
+      }
+
       // Cache locally
       const licenses = getAllLicenses();
       if (!licenses.find(l => l.licenseKey === key)) {
@@ -193,11 +199,16 @@ export async function validateLicenseKey(key: string): Promise<{ valid: boolean;
 }
 
 // Local-only validation (sync, for backward compat)
-function validateLicenseKeyLocal(key: string): { valid: boolean; license?: License; reason?: string } {
+function validateLicenseKeyLocal(key: string, samitiCode?: string): { valid: boolean; license?: License; reason?: string } {
   const licenses = getAllLicenses();
   const license = licenses.find((l) => l.licenseKey === key && l.status === "active");
 
   if (!license) return { valid: false, reason: "লাইসেন্স পাওয়া যায়নি বা নিষ্ক্রিয়" };
+
+  // সমিতি কোড ম্যাচিং চেক
+  if (samitiCode && license.samitiCode && license.samitiCode.toUpperCase() !== samitiCode.toUpperCase()) {
+    return { valid: false, reason: `এই লাইসেন্সটি "${license.samitiCode}" সমিতির জন্য তৈরি হয়েছে, আপনার সমিতি "${samitiCode}" এর জন্য নয়।` };
+  }
 
   if (license.type !== "lifetime") {
     const expiry = new Date(license.expiresAt);
