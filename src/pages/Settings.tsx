@@ -41,6 +41,34 @@ const Settings = () => {
 
   const [copiedRegistry, setCopiedRegistry] = useState(false);
 
+  const resolveActiveSamitiCode = async (): Promise<string> => {
+    const currentCode = (localStorage.getItem("samiti_code") || "").trim().toUpperCase();
+    const currentScriptUrl = (url.trim() || getScriptUrl() || "").trim();
+    const activeRegistryUrl = registryUrl.trim() || getRegistryUrl() || "";
+
+    if (!activeRegistryUrl || !currentScriptUrl) return currentCode;
+
+    try {
+      const allRows = await sheetsCall<any[]>("get_all", {}, activeRegistryUrl);
+      const matchedRow = (allRows || []).find((row: any) => {
+        const rowScriptUrl = String(row.script_url || row.scriptUrl || row["Script URL"] || "").trim();
+        return rowScriptUrl && rowScriptUrl === currentScriptUrl;
+      });
+
+      const resolvedCode = String(matchedRow?.code || matchedRow?.Code || "").trim().toUpperCase();
+      if (resolvedCode) {
+        if (resolvedCode !== currentCode) {
+          localStorage.setItem("samiti_code", resolvedCode);
+        }
+        return resolvedCode;
+      }
+    } catch (error) {
+      console.warn("[Settings] Active samiti code resolve failed:", error);
+    }
+
+    return currentCode;
+  };
+
   const handleCopyCode = async () => {
     try {
       const res = await fetch("/apps-script-code.js?v=" + Date.now());
@@ -75,7 +103,7 @@ const Settings = () => {
     setScriptUrl(url.trim());
     setRegistryUrl(registryUrl.trim());
     
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode && registryUrl.trim()) {
       try {
         await registerSamiti({ code: samitiCode, name: "GFDO Samiti", script_url: url.trim() });
@@ -93,8 +121,7 @@ const Settings = () => {
     setMysqlApiUrl(mysqlUrl.trim());
     setMysqlApiToken(mysqlToken.trim());
     toast.success("MySQL সেটিংস সেভ হয়েছে!");
-    // সেন্ট্রাল রেজিস্ট্রিতে সেভ করো যাতে অন্য ডিভাইসেও কাজ করে
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode) {
       const result = await saveMysqlConfigToRegistry(samitiCode);
       if (result.mysql && result.sheet) {
@@ -163,8 +190,7 @@ const Settings = () => {
     setBackendType(type);
     setBackendTypeState(type);
     toast.success(type === "mysql" ? "✅ হোস্টিং সার্ভারে সুইচ হয়েছে!" : "✅ Google Sheets এ সুইচ হয়েছে!");
-    // রেজিস্ট্রিতে ব্যাকএন্ড টাইপ আপডেট করো
-    const samitiCode = localStorage.getItem("samiti_code");
+    const samitiCode = await resolveActiveSamitiCode();
     if (samitiCode) {
       await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
     }
@@ -637,7 +663,7 @@ const Settings = () => {
                 </div>
               </div>
               <button
-                onClick={() => {
+                onClick={async () => {
                   const bothConfigured = getScriptUrl() && isMysqlConfigured();
                   if (!bothConfigured) {
                     toast.error("দ্বিমুখী সিঙ্কের জন্য Google Sheets ও সার্ভার দুটোই কনফিগার থাকতে হবে");
@@ -647,9 +673,8 @@ const Settings = () => {
                   setDualSync(newVal);
                   setDualSyncOn(newVal);
                   toast.success(newVal ? "✅ দ্বিমুখী সিঙ্ক চালু হয়েছে" : "দ্বিমুখী সিঙ্ক বন্ধ হয়েছে");
-                  // রেজিস্ট্রিতে সেভ
-                  const sc = localStorage.getItem("samiti_code");
-                  if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
+                  const samitiCode = await resolveActiveSamitiCode();
+                  if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {});
                 }}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${dualSyncOn ? "bg-primary" : "bg-muted-foreground/30"}`}
               >
@@ -684,7 +709,7 @@ const Settings = () => {
 
           <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); const sc = localStorage.getItem("samiti_code"); if (sc) saveMysqlConfigToRegistry(sc).catch(() => {}); }}
+              onClick={async () => { setFileStorage("google_drive"); setFileStorageState("google_drive"); toast.success("✅ ফাইল Google Drive-এ সেভ হবে"); const samitiCode = await resolveActiveSamitiCode(); if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {}); }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "google_drive" ? "border-primary bg-primary/5" : "border-border/50 bg-muted/20"}`}
             >
               <Link className={`h-6 w-6 mx-auto mb-1.5 ${fileStorage === "google_drive" ? "text-primary" : "text-muted-foreground"}`} />
@@ -692,7 +717,7 @@ const Settings = () => {
               <p className="text-[9px] text-muted-foreground mt-0.5">ফ্রি ও আজীবন</p>
             </button>
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (!isMysqlConfigured()) {
                   toast.error("আগে হোস্টিং সার্ভার কনফিগার করুন");
                   return;
@@ -700,8 +725,8 @@ const Settings = () => {
                 setFileStorage("server");
                 setFileStorageState("server");
                 toast.success("✅ ফাইল সার্ভারে সেভ হবে");
-                const sc = localStorage.getItem("samiti_code");
-                if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
+                const samitiCode = await resolveActiveSamitiCode();
+                if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {});
               }}
               className={`rounded-xl p-3 text-center transition-all border-2 ${fileStorage === "server" ? "border-blue-500 bg-blue-500/5" : "border-border/50 bg-muted/20"}`}
             >
