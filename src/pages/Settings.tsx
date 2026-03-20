@@ -663,7 +663,7 @@ const Settings = () => {
                 </div>
               </div>
               <button
-                onClick={() => {
+                onClick={async () => {
                   const bothConfigured = getScriptUrl() && isMysqlConfigured();
                   if (!bothConfigured) {
                     toast.error("দ্বিমুখী সিঙ্কের জন্য Google Sheets ও সার্ভার দুটোই কনফিগার থাকতে হবে");
@@ -673,9 +673,8 @@ const Settings = () => {
                   setDualSync(newVal);
                   setDualSyncOn(newVal);
                   toast.success(newVal ? "✅ দ্বিমুখী সিঙ্ক চালু হয়েছে" : "দ্বিমুখী সিঙ্ক বন্ধ হয়েছে");
-                  // রেজিস্ট্রিতে সেভ
-                  const sc = localStorage.getItem("samiti_code");
-                  if (sc) saveMysqlConfigToRegistry(sc).catch(() => {});
+                  const samitiCode = await resolveActiveSamitiCode();
+                  if (samitiCode) saveMysqlConfigToRegistry(samitiCode).catch(() => {});
                 }}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${dualSyncOn ? "bg-primary" : "bg-muted-foreground/30"}`}
               >
