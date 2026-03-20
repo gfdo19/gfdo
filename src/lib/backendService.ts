@@ -168,7 +168,7 @@ export async function loadMysqlConfigFromRegistry(samitiCode: string): Promise<b
       try {
         const res = await fetch(mysqlEndpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${mysqlToken}` },
+          headers: { "Content-Type": "application/json", "X-Api-Token": mysqlToken },
           body: JSON.stringify({ action: "getRegistryConfig", code }),
         });
         if (res.ok) {
