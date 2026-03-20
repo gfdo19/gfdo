@@ -4,7 +4,7 @@ import { ArrowLeft, KeyRound, Copy, Shield, Users, MessageSquare, BarChart3, Eye
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { createLicense, getAllLicenses, revokeLicense, updateLicense, getLicenseTypeLabel, type LicenseType, type License } from "@/lib/license";
+import { createLicense, getAllLicenses, revokeLicense, updateLicense, getLicenseTypeLabel, syncAllLicensesToServer, type LicenseType, type License } from "@/lib/license";
 import { toast } from "sonner";
 
 const MOTHER_PASSWORD_KEY = "mother_panel_password";
@@ -64,6 +64,16 @@ const MotherPanel = () => {
       setLicenses(getAllLicenses());
       setSmsCredits(getSmsCredits());
       setDomains(getDomains());
+
+      // অটো-সিঙ্ক: লোকাল লাইসেন্সগুলো সার্ভারে পুশ করো
+      syncAllLicensesToServer().then(({ synced, failed }) => {
+        if (synced > 0) {
+          toast.success(`✅ ${synced}টি লাইসেন্স সার্ভারে সিঙ্ক হয়েছে`);
+        }
+        if (failed > 0) {
+          toast.warning(`⚠️ ${failed}টি লাইসেন্স সার্ভারে সেভ হয়নি`);
+        }
+      });
     }
   }, [authenticated]);
 
@@ -104,10 +114,14 @@ const MotherPanel = () => {
       toast.error("সমিতি কোড এবং নাম দিন");
       return;
     }
-    const license = await createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
+    const { license, savedToServer } = await createLicense(licSamitiCode.trim(), licSamitiName.trim(), licType);
     setGeneratedKey(license.licenseKey);
     setLicenses(getAllLicenses());
-    toast.success("লাইসেন্স তৈরি হয়েছে!");
+    if (savedToServer) {
+      toast.success("✅ লাইসেন্স তৈরি ও সার্ভারে সেভ হয়েছে!");
+    } else {
+      toast.warning("লাইসেন্স তৈরি হয়েছে, কিন্তু সার্ভারে সেভ হয়নি। পরে অটো-সিঙ্ক হবে।");
+    }
   };
 
   const handleRevokeLicense = async (id: string) => {
@@ -117,11 +131,15 @@ const MotherPanel = () => {
   };
 
   const handleUpdateLicense = async (id: string) => {
-    const updated = await updateLicense(id, editLicType);
-    if (updated) {
+    const { license, savedToServer } = await updateLicense(id, editLicType);
+    if (license) {
       setLicenses(getAllLicenses());
       setEditingLicenseId(null);
-      toast.success(`লাইসেন্স আপডেট হয়েছে — ${getLicenseTypeLabel(editLicType)}`);
+      if (savedToServer) {
+        toast.success(`✅ লাইসেন্স আপডেট ও সার্ভারে সেভ হয়েছে — ${getLicenseTypeLabel(editLicType)}`);
+      } else {
+        toast.warning(`লাইসেন্স আপডেট হয়েছে, কিন্তু সার্ভারে সেভ হয়নি। পরে অটো-সিঙ্ক হবে।`);
+      }
     } else {
       toast.error("লাইসেন্স আপডেট করতে সমস্যা হয়েছে");
     }

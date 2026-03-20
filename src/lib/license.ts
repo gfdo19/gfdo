@@ -105,7 +105,7 @@ async function syncLicenseToMotherSheet(code: string, licenseKey: string, licens
 }
 
 // Create a new license (saves to localStorage + registry)
-export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
+export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<{ license: License; savedToServer: boolean }> {
   const license: License = {
     id: crypto.randomUUID?.() || Math.random().toString(36).slice(2),
     licenseKey: generateLicenseKey(samitiCode),
@@ -123,21 +123,25 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to central registry via MySQL API (also upserts licenses table)
-  await registryApiCall("saveLicenseToRegistry", {
-    code: license.samitiCode,
-    license_key: license.licenseKey,
-    license_type: license.type,
-    license_expires_at: license.expiresAt,
-    samiti_name: license.samitiName,
-    activated_at: license.activatedAt,
-    status: license.status,
-  }).catch(() => {});
+  // Save to central registry via MySQL API
+  let savedToServer = false;
+  try {
+    const result = await registryApiCall("saveLicenseToRegistry", {
+      code: license.samitiCode,
+      license_key: license.licenseKey,
+      license_type: license.type,
+      license_expires_at: license.expiresAt,
+      samiti_name: license.samitiName,
+      activated_at: license.activatedAt,
+      status: license.status,
+    });
+    if (result) savedToServer = true;
+  } catch { /* will auto-sync later */ }
 
   // Mother Sheet-এও সিঙ্ক
   await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
-  return license;
+  return { license, savedToServer };
 }
 
 // Get all licenses
@@ -226,10 +230,10 @@ function validateLicenseKeyLocal(key: string, samitiCode?: string): { valid: boo
 }
 
 // Update a license (change type / renew)
-export async function updateLicense(licenseId: string, newType: LicenseType): Promise<License | null> {
+export async function updateLicense(licenseId: string, newType: LicenseType): Promise<{ license: License | null; savedToServer: boolean }> {
   const licenses = getAllLicenses();
   const idx = licenses.findIndex((l) => l.id === licenseId);
-  if (idx < 0) return null;
+  if (idx < 0) return { license: null, savedToServer: false };
 
   const license = licenses[idx];
   license.type = newType;
@@ -238,21 +242,25 @@ export async function updateLicense(licenseId: string, newType: LicenseType): Pr
   license.activatedAt = new Date().toISOString();
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Sync to registry (MySQL) — also updates licenses table
-  await registryApiCall("saveLicenseToRegistry", {
-    code: license.samitiCode,
-    license_key: license.licenseKey,
-    license_type: license.type,
-    license_expires_at: license.expiresAt,
-    samiti_name: license.samitiName,
-    activated_at: license.activatedAt,
-    status: license.status,
-  }).catch(() => {});
+  // Sync to registry (MySQL)
+  let savedToServer = false;
+  try {
+    const result = await registryApiCall("saveLicenseToRegistry", {
+      code: license.samitiCode,
+      license_key: license.licenseKey,
+      license_type: license.type,
+      license_expires_at: license.expiresAt,
+      samiti_name: license.samitiName,
+      activated_at: license.activatedAt,
+      status: license.status,
+    });
+    if (result) savedToServer = true;
+  } catch { /* will auto-sync later */ }
 
   // Mother Sheet sync
   await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
-  return license;
+  return { license, savedToServer };
 }
 
 // Revoke a license
@@ -348,4 +356,35 @@ export function getLicenseTypeLabel(type: LicenseType): string {
     case "1year": return "১ বছর";
     case "lifetime": return "আজীবন";
   }
+}
+
+/**
+ * সার্ভারে সেভ না হওয়া লাইসেন্সগুলো অটো-সিঙ্ক করে।
+ * Mother Panel লোড হলে কল হবে।
+ */
+export async function syncAllLicensesToServer(): Promise<{ synced: number; failed: number }> {
+  const licenses = getAllLicenses();
+  let synced = 0;
+  let failed = 0;
+
+  for (const license of licenses) {
+    if (!license.samitiCode || !license.licenseKey) continue;
+    try {
+      const result = await registryApiCall("saveLicenseToRegistry", {
+        code: license.samitiCode,
+        license_key: license.licenseKey,
+        license_type: license.type,
+        license_expires_at: license.expiresAt,
+        samiti_name: license.samitiName,
+        activated_at: license.activatedAt || "",
+        status: license.status,
+      });
+      if (result) synced++;
+      else failed++;
+    } catch {
+      failed++;
+    }
+  }
+
+  return { synced, failed };
 }
