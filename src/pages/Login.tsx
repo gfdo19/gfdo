@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2, CheckCircle2, XCircle, Wifi } from "lucide-react";
 import { login, isConfigured, setScriptUrl, getScriptUrl, lookupSamiti, getRegistryUrl } from "@/lib/googleSheets";
 import { saveAuth, createDefaultMember } from "@/lib/auth";
-import { loadMysqlConfigFromRegistry, isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
-import { loadLicenseFromRegistry } from "@/lib/license";
+import { isMysqlConfigured, saveMysqlConfigToRegistry } from "@/lib/backendService";
+import { lookupFullConfig, applyRegistryConfig } from "@/lib/registryLookup";
 import { useToast } from "@/hooks/use-toast";
 import { detectSubdomainCode } from "@/lib/subdomainDetect";
 
