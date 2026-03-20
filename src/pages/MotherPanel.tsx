@@ -4,7 +4,7 @@ import { ArrowLeft, KeyRound, Copy, Shield, Users, MessageSquare, BarChart3, Eye
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { createLicense, getAllLicenses, revokeLicense, updateLicense, getLicenseTypeLabel, type LicenseType, type License } from "@/lib/license";
+import { createLicense, getAllLicenses, revokeLicense, updateLicense, getLicenseTypeLabel, syncAllLicensesToServer, type LicenseType, type License } from "@/lib/license";
 import { toast } from "sonner";
 
 const MOTHER_PASSWORD_KEY = "mother_panel_password";
