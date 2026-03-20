@@ -331,6 +331,12 @@ const Dashboard = () => {
     };
   }, [isAdministratorUser, allMonthlyDues, allAnnualDues, allSpecialDues, allInvestments, allExpenses, allWithdrawals, members, finance, dashSummary]);
 
+  const { data: banners = [] } = useQuery({
+    queryKey: ["banners"],
+    queryFn: getBanners,
+    enabled: configured,
+  });
+
 
   // Calculate unread notification count for current user
   const unreadNotificationCount = useMemo(() => notifications.filter(n => {
