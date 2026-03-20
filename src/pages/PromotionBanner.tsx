@@ -63,7 +63,7 @@ const PromotionBanner = () => {
     }
   };
 
-  const handleToggleActive = async (banner: BannerItem) => {
+  const handleToggleActive = async (banner: BannerData) => {
     try {
       await updateBanner(banner.id, { active: !banner.active });
       await queryClient.invalidateQueries({ queryKey: ["banners"] });
@@ -86,7 +86,7 @@ const PromotionBanner = () => {
     }
   };
 
-  const sortedBanners = [...banners].sort((a: BannerItem, b: BannerItem) => (a.order || 0) - (b.order || 0));
+  const sortedBanners = [...banners].sort((a: BannerData, b: BannerData) => (a.order || 0) - (b.order || 0));
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -179,7 +179,7 @@ const PromotionBanner = () => {
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               ব্যানার তালিকা ({sortedBanners.length})
             </p>
-            {sortedBanners.map((banner: BannerItem, idx: number) => (
+            {sortedBanners.map((banner: BannerData, idx: number) => (
               <div
                 key={banner.id}
                 className={`rounded-xl bg-card border shadow-sm overflow-hidden transition-all ${
