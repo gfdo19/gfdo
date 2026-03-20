@@ -2,6 +2,7 @@
 // No Supabase dependency — uses MySQL/Sheets API for registry
 
 import { getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
+import { getRegistryUrl } from "./googleSheets";
 
 export type LicenseType = "30days" | "1year" | "lifetime";
 
@@ -80,6 +81,29 @@ async function registryApiCall(action: string, params: Record<string, unknown>):
   return null;
 }
 
+// Helper: Mother Sheet-এ লাইসেন্স সিঙ্ক করে (update_config অ্যাকশন ব্যবহার করে)
+async function syncLicenseToMotherSheet(code: string, licenseKey: string, licenseType: string, expiresAt: string): Promise<void> {
+  try {
+    const registryUrl = getRegistryUrl();
+    if (!registryUrl) return;
+    await fetch(registryUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({
+        action: "update_config",
+        code: code.toUpperCase(),
+        config: {
+          license_key: licenseKey,
+          license_type: licenseType,
+          license_expires_at: expiresAt,
+        },
+      }),
+    });
+  } catch {
+    console.warn("[License] Mother Sheet sync failed");
+  }
+}
+
 // Create a new license (saves to localStorage + registry)
 export async function createLicense(samitiCode: string, samitiName: string, type: LicenseType): Promise<License> {
   const license: License = {
@@ -99,13 +123,16 @@ export async function createLicense(samitiCode: string, samitiName: string, type
   licenses.push(license);
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-  // Save to central registry via API
+  // Save to central registry via MySQL API
   await registryApiCall("saveLicenseToRegistry", {
     code: license.samitiCode,
     license_key: license.licenseKey,
     license_type: license.type,
     license_expires_at: license.expiresAt,
   }).catch(() => {});
+
+  // Mother Sheet-এও সিঙ্ক
+  await syncLicenseToMotherSheet(license.samitiCode, license.licenseKey, license.type, license.expiresAt);
 
   return license;
 }
@@ -193,13 +220,16 @@ export async function revokeLicense(licenseId: string): Promise<boolean> {
     license.status = "revoked";
     localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenses));
 
-    // Clear from registry
+    // Clear from registry (MySQL)
     await registryApiCall("saveLicenseToRegistry", {
       code: license.samitiCode,
       license_key: "",
       license_type: "",
       license_expires_at: "",
     }).catch(() => {});
+
+    // Mother Sheet থেকেও ক্লিয়ার
+    await syncLicenseToMotherSheet(license.samitiCode, "", "", "");
 
     return true;
   }
