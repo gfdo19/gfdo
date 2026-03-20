@@ -13,16 +13,6 @@ import BannerCarousel from "@/components/BannerCarousel";
 import { toast } from "sonner";
 import PageHeader from "@/components/PageHeader";
 
-interface BannerItem {
-  id: string;
-  imageUrl: string;
-  title: string;
-  link: string;
-  order: number;
-  active: boolean;
-  createdAt: string;
-}
-
 const PromotionBanner = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
