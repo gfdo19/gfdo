@@ -128,7 +128,9 @@ const Settings = () => {
       toast.error("লাইসেন্স কী দিন");
       return;
     }
-    const result = await validateLicenseKey(licenseKey.trim());
+    // বর্তমান সমিতি কোড নিয়ে ম্যাচিং চেক করো
+    const currentSamitiCode = localStorage.getItem("samiti_code") || "";
+    const result = await validateLicenseKey(licenseKey.trim(), currentSamitiCode);
     if (result.valid) {
       setLicenseStatus("valid");
       setActiveLicense(licenseKey.trim());
