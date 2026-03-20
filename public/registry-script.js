@@ -7,7 +7,7 @@ function doPost(e) {
     
     // Create headers if empty or migrate old headers
     var headers = sheet.getLastRow() > 0 ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0] : [];
-    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage"];
+    var expectedHeaders = ["Code", "Name", "Script URL", "Created At", "Auto ID", "Backend Type", "MySQL API URL", "MySQL API Token", "Dual Sync", "File Storage", "License Key", "License Type", "License Expires At"];
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(expectedHeaders);
       headers = expectedHeaders;
@@ -97,7 +97,10 @@ function doPost(e) {
             mysql_api_url: rows[i][colIdx("MySQL API URL")] || '',
             mysql_api_token: rows[i][colIdx("MySQL API Token")] || '',
             dual_sync: rows[i][colIdx("Dual Sync")] === true || rows[i][colIdx("Dual Sync")] === 'true',
-            file_storage: rows[i][colIdx("File Storage")] || 'google_drive'
+            file_storage: rows[i][colIdx("File Storage")] || 'google_drive',
+            license_key: rows[i][colIdx("License Key")] || '',
+            license_type: rows[i][colIdx("License Type")] || '',
+            license_expires_at: rows[i][colIdx("License Expires At")] || ''
           });
         }
       }
@@ -123,6 +126,12 @@ function doPost(e) {
             sheet.getRange(rowNum, colIdx("Dual Sync") + 1).setValue(config.dual_sync ? 'true' : 'false');
           if (config.file_storage !== undefined && colIdx("File Storage") >= 0)
             sheet.getRange(rowNum, colIdx("File Storage") + 1).setValue(config.file_storage);
+          if (config.license_key !== undefined && colIdx("License Key") >= 0)
+            sheet.getRange(rowNum, colIdx("License Key") + 1).setValue(config.license_key);
+          if (config.license_type !== undefined && colIdx("License Type") >= 0)
+            sheet.getRange(rowNum, colIdx("License Type") + 1).setValue(config.license_type);
+          if (config.license_expires_at !== undefined && colIdx("License Expires At") >= 0)
+            sheet.getRange(rowNum, colIdx("License Expires At") + 1).setValue(config.license_expires_at);
           return createResponse({ success: true });
         }
       }
@@ -143,7 +152,10 @@ function doPost(e) {
           mysql_api_url: rows[i][colIdx("MySQL API URL")] || '',
           mysql_api_token: rows[i][colIdx("MySQL API Token")] || '',
           dual_sync: rows[i][colIdx("Dual Sync")] === true || rows[i][colIdx("Dual Sync")] === 'true',
-          file_storage: rows[i][colIdx("File Storage")] || 'google_drive'
+          file_storage: rows[i][colIdx("File Storage")] || 'google_drive',
+          license_key: rows[i][colIdx("License Key")] || '',
+          license_type: rows[i][colIdx("License Type")] || '',
+          license_expires_at: rows[i][colIdx("License Expires At")] || ''
         });
       }
       return createResponse(result);
