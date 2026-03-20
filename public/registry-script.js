@@ -152,7 +152,10 @@ function doPost(e) {
           mysql_api_url: rows[i][colIdx("MySQL API URL")] || '',
           mysql_api_token: rows[i][colIdx("MySQL API Token")] || '',
           dual_sync: rows[i][colIdx("Dual Sync")] === true || rows[i][colIdx("Dual Sync")] === 'true',
-          file_storage: rows[i][colIdx("File Storage")] || 'google_drive'
+          file_storage: rows[i][colIdx("File Storage")] || 'google_drive',
+          license_key: rows[i][colIdx("License Key")] || '',
+          license_type: rows[i][colIdx("License Type")] || '',
+          license_expires_at: rows[i][colIdx("License Expires At")] || ''
         });
       }
       return createResponse(result);
