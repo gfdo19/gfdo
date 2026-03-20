@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBanners, addBanner, updateBanner, deleteBanner, type BannerData } from "@/lib/googleSheets";
 import { isAdministrator } from "@/lib/auth";
