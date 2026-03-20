@@ -12,6 +12,7 @@ interface Banner {
 
 interface BannerCarouselProps {
   banners: Banner[];
+  slideInterval?: number;
 }
 
 const BannerCarousel = ({ banners }: BannerCarouselProps) => {
