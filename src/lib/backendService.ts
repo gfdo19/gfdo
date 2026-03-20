@@ -260,6 +260,8 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<{ m
       file_storage: localStorage.getItem("samiti_file_storage") || "google_drive",
     };
 
+    console.log("[SaveRegistry] Saving config for", code, "dual_sync=", config.dual_sync, "config=", JSON.stringify(config));
+
     let savedToMysql = false;
 
     // Try MySQL API
@@ -275,10 +277,15 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<{ m
         });
         if (res.ok) {
           const json = await res.json();
+          console.log("[SaveRegistry] MySQL response:", JSON.stringify(json));
           const result = json.data ?? json.result;
           if (result?.success) savedToMysql = true;
+        } else {
+          console.warn("[SaveRegistry] MySQL HTTP error:", res.status);
         }
-      } catch { /* fallback below */ }
+      } catch (e) {
+        console.warn("[SaveRegistry] MySQL fetch error:", e);
+      }
     }
 
     // Fallback: mother MySQL API
@@ -295,10 +302,15 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<{ m
           });
           if (res.ok) {
             const json = await res.json();
+            console.log("[SaveRegistry] Mother MySQL response:", JSON.stringify(json));
             const result = json.data ?? json.result;
             if (result?.success) savedToMysql = true;
+          } else {
+            console.warn("[SaveRegistry] Mother MySQL HTTP error:", res.status);
           }
-        } catch { /* ignore */ }
+        } catch (e) {
+          console.warn("[SaveRegistry] Mother MySQL error:", e);
+        }
       }
     }
 
@@ -306,18 +318,38 @@ export async function saveMysqlConfigToRegistry(samitiCode: string): Promise<{ m
     let savedToSheet = false;
     try {
       const registryUrl = getRegistryUrl();
+      console.log("[SaveRegistry] Registry URL:", registryUrl);
       if (registryUrl) {
+        const payload = JSON.stringify({ action: "update_config", code, config });
+        console.log("[SaveRegistry] Sending to Mother Sheet:", payload);
         const sheetRes = await fetch(registryUrl, {
           method: "POST",
           headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "update_config", code, config }),
+          body: payload,
         });
-        if (sheetRes.ok) savedToSheet = true;
+        console.log("[SaveRegistry] Mother Sheet HTTP status:", sheetRes.status, "ok:", sheetRes.ok);
+        if (sheetRes.ok) {
+          try {
+            const sheetJson = await sheetRes.json();
+            console.log("[SaveRegistry] Mother Sheet response:", JSON.stringify(sheetJson));
+            if (sheetJson.result?.success || !sheetJson.error) savedToSheet = true;
+          } catch {
+            // Response might not be JSON (redirect page)
+            console.warn("[SaveRegistry] Mother Sheet response not JSON");
+            savedToSheet = true; // assume ok if HTTP 200
+          }
+        }
+      } else {
+        console.warn("[SaveRegistry] No registry URL configured!");
       }
-    } catch { /* Mother Sheet sync failed — not critical */ }
+    } catch (e) {
+      console.warn("[SaveRegistry] Mother Sheet sync error:", e);
+    }
 
+    console.log("[SaveRegistry] Result: mysql=", savedToMysql, "sheet=", savedToSheet);
     return { mysql: savedToMysql, sheet: savedToSheet };
-  } catch {
+  } catch (e) {
+    console.error("[SaveRegistry] Fatal error:", e);
     return { mysql: false, sheet: false };
   }
 }
