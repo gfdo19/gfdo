@@ -934,7 +934,7 @@ const Settings = () => {
                         size="sm"
                         className="w-full h-9 text-xs"
                         onClick={() => {
-                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess", "/api/composer.json", "/sw.js"].forEach((path, i) => {
+                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess", "/api/composer.json", "/api/cron.php", "/sw.js"].forEach((path, i) => {
                             setTimeout(() => {
                               const a = document.createElement("a");
                               a.href = path;
