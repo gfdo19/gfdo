@@ -2772,6 +2772,89 @@ function handleSyncBanners(banners) {
   return syncReplaceSheet("banners", banners);
 }
 
+// ===== Push Subscriptions =====
+function handleSubscribePush(data) {
+  var sheet = getOrCreateSheet("push_subscriptions", ["id", "samiti_code", "member_id", "endpoint", "p256dh", "auth", "created_at"]);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues() : [];
+  
+  var samitiIdx = headers.indexOf("samiti_code");
+  var memberIdx = headers.indexOf("member_id");
+  var endpointIdx = headers.indexOf("endpoint");
+  
+  // Upsert: check existing
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i][samitiIdx] === data.samiti_code && rows[i][memberIdx] === data.member_id && rows[i][endpointIdx] === data.endpoint) {
+      // Update p256dh and auth
+      var p256dhIdx = headers.indexOf("p256dh");
+      var authIdx = headers.indexOf("auth");
+      sheet.getRange(i + 2, p256dhIdx + 1).setValue(data.p256dh);
+      sheet.getRange(i + 2, authIdx + 1).setValue(data.auth);
+      return { success: true };
+    }
+  }
+  
+  // Insert new
+  var id = Utilities.getUuid();
+  var newRow = headers.map(function(h) {
+    if (h === "id") return id;
+    if (h === "created_at") return new Date().toISOString();
+    return data[h] || "";
+  });
+  sheet.appendRow(newRow);
+  return { success: true };
+}
+
+function handleUnsubscribePush(data) {
+  var sheet = getSpreadsheet().getSheetByName("push_subscriptions");
+  if (!sheet || sheet.getLastRow() <= 1) return { success: true };
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var samitiIdx = headers.indexOf("samiti_code");
+  var memberIdx = headers.indexOf("member_id");
+  
+  var toDelete = [];
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (rows[i][samitiIdx] === data.samiti_code && rows[i][memberIdx] === data.member_id) {
+      toDelete.push(i + 2);
+    }
+  }
+  for (var j = 0; j < toDelete.length; j++) {
+    sheet.deleteRow(toDelete[j]);
+  }
+  return { success: true };
+}
+
+function handleGetPushSubscriptions(data) {
+  var sheet = getSpreadsheet().getSheetByName("push_subscriptions");
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var samitiIdx = headers.indexOf("samiti_code");
+  var memberIdx = headers.indexOf("member_id");
+  var targetIds = data.target_member_ids || [];
+  
+  var result = [];
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i][samitiIdx] !== data.samiti_code) continue;
+    if (targetIds.length > 0 && targetIds.indexOf(rows[i][memberIdx]) === -1) continue;
+    var obj = {};
+    for (var j = 0; j < headers.length; j++) {
+      obj[headers[j]] = rows[i][j];
+    }
+    result.push(obj);
+  }
+  return result;
+}
+
+function handleSendPushNotifications(data) {
+  // Google Apps Script থেকে সরাসরি Web Push পাঠানো সম্ভব নয় (VAPID signing নেই)
+  // তাই এখানে শুধু সাবস্ক্রিপশন লিস্ট রিটার্ন করা হবে,
+  // আসল পুশ পাঠানো MySQL PHP ব্যাকএন্ড থেকে হবে
+  var subs = handleGetPushSubscriptions(data);
+  return { sent: 0, failed: 0, subscriptions: subs.length, message: "Google Sheets ব্যাকএন্ড থেকে সরাসরি পুশ পাঠানো সম্ভব নয়। MySQL ব্যাকএন্ড ব্যবহার করুন।" };
+}
+
 // ===== মাইগ্রেশন ফাংশন =====
 // এই ফাংশনটি ম্যানুয়ালি রান করুন নতুন ডিপ্লয়মেন্টের পর
 function migrate() {
