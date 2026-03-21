@@ -910,6 +910,7 @@ const Settings = () => {
                           { name: "setup.php", desc: "টেবিল অটো তৈরি (একবার চালান)", path: "/api/setup.php" },
                           { name: ".htaccess", desc: "CORS ও রাউটিং কনফিগ", path: "/api/.htaccess" },
                           { name: "composer.json", desc: "Push লাইব্রেরি ডিপেন্ডেন্সি", path: "/api/composer.json" },
+                          { name: "cron.php", desc: "অটো রিমাইন্ডার ক্রন জব", path: "/api/cron.php" },
                           { name: "sw.js", desc: "সার্ভিস ওয়ার্কার (পুশ নোটিফিকেশন)", path: "/sw.js" },
                         ].map((file) => (
                           <button
