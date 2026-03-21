@@ -52,6 +52,7 @@ function initSheets() {
   getOrCreateSheet("investments", ["id", "description", "amount", "date", "type", "status", "recipientName", "recipientPhone", "recipientAddress", "recipientNidUrl", "agreementUrl", "totalInstallments", "installmentAmount", "returnAmount", "returnDate", "profitAmount", "lossAmount", "totalPaid", "payments", "approvedBy", "adminId"]);
   getOrCreateSheet("settings", ["key", "value"]);
   getOrCreateSheet("notifications", ["id", "title", "message", "target", "createdBy", "createdByName", "createdAt", "readBy", "dismissedBy"]);
+  getOrCreateSheet("push_subscriptions", ["id", "samiti_code", "member_id", "endpoint", "p256dh", "auth", "created_at"]);
   getOrCreateSheet("payment_records", ["id", "memberId", "memberName", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "specialAmounts", "grandTotal", "receiptNumber", "receiptUrl", "receiver", "paidDate", "createdAt"]);
    getOrCreateSheet("bank_transactions", ["id", "type", "amount", "date", "description", "receiptUrl", "bankName", "accountInfo", "recordedBy", "adminId", "status", "createdAt"]);
   getOrCreateSheet("payment_requests", ["id", "memberId", "memberName", "assignedAdmin", "monthFrom", "monthTo", "monthCount", "monthlyAmount", "perMonthAmount", "annualAmount", "grandTotal", "paymentMethod", "paymentProofUrl", "status", "adminNote", "createdAt", "reviewedAt", "reviewedBy"]);
