@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp, ImageIcon } from "lucide-react";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp, ImageIcon, Bell, Clock, Send } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
