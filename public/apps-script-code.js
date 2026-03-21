@@ -792,6 +792,10 @@ function doPost(e) {
       case "markNotificationRead": result = handleMarkNotificationRead(body.notificationId, body.memberId); break;
       case "dismissNotification": result = handleDismissNotification(body.notificationId, body.memberId); break;
       case "deleteNotification": result = handleDeleteRow("notifications", body.notificationId); break;
+      case "subscribePush": result = handleSubscribePush(body); break;
+      case "unsubscribePush": result = handleUnsubscribePush(body); break;
+      case "getPushSubscriptions": result = handleGetPushSubscriptions(body); break;
+      case "sendPush": result = handleSendPushNotifications(body); break;
       case "getPaymentRecords": result = handleGetPaymentRecords(body.memberId); break;
       case "addPaymentRecord": result = handleAddPaymentRecord(body.record); break;
       case "deletePaymentRecord": result = handleDeletePaymentRecord(body.id); break;
