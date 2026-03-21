@@ -187,16 +187,19 @@ const Login = () => {
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
-        // প্রথমবার লগইনে নোটিফিকেশন পারমিশন চাওয়া ও সাবস্ক্রাইব
+        // লগইনে নোটিফিকেশন পারমিশন চাওয়া ও সাবস্ক্রাইব
         try {
-          const { requestPushPermission, wasPushPermissionAsked, subscribeToPush, isPushPermissionGranted } = await import("@/lib/pushNotification");
-          if (!wasPushPermissionAsked()) {
+          const { requestPushPermission, subscribeToPush, isPushPermissionGranted, isPushSupported } = await import("@/lib/pushNotification");
+          if (isPushSupported() && !isPushPermissionGranted()) {
             await requestPushPermission();
           }
           // পারমিশন থাকলে সাবস্ক্রিপশন সেভ করো
           if (isPushPermissionGranted()) {
             const samitiCode = localStorage.getItem("samiti_code") || "";
             await subscribeToPush(samitiCode, result.member.id);
+            console.log("✅ Push subscribed for", result.member.id);
+          } else {
+            console.warn("⚠️ Push permission not granted:", typeof Notification !== "undefined" ? Notification.permission : "N/A");
           }
         } catch (err) {
           console.warn("Push subscription error:", err);
