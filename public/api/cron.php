@@ -1,0 +1,214 @@
+<?php
+/**
+ * Cron Job: মাসিক অটো রিমাইন্ডার
+ * ==================================
+ * Hostinger Cron Job এ সেট করুন:
+ * php /home/u123456789/public_html/api/cron.php
+ * 
+ * প্রতিদিন একবার চালান, স্ক্রিপ্ট নিজে চেক করবে আজ reminder দিনে কিনা
+ */
+require_once __DIR__ . '/config.php';
+
+if (file_exists(__DIR__ . '/vendor/autoload.php')) {
+    require_once __DIR__ . '/vendor/autoload.php';
+}
+
+try {
+    $pdo = getDB();
+
+    // reminder_config টেবিল চেক
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `reminder_config` (
+        `id` INT PRIMARY KEY DEFAULT 1,
+        `enabled` TINYINT(1) DEFAULT 0,
+        `day_of_month` INT DEFAULT 1,
+        `custom_message` TEXT DEFAULT '',
+        `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // কনফিগ পড়ো
+    $stmt = $pdo->query("SELECT * FROM reminder_config WHERE id = 1");
+    $config = $stmt->fetch();
+
+    if (!$config || !$config['enabled']) {
+        echo "Reminder disabled.\n";
+        exit;
+    }
+
+    $today = (int)date('j'); // আজকের তারিখ (1-31)
+    $reminderDay = (int)$config['day_of_month'];
+
+    // মাসের শেষ দিন চেক (যদি reminderDay > মাসের শেষ দিন হয়)
+    $lastDayOfMonth = (int)date('t');
+    $effectiveDay = min($reminderDay, $lastDayOfMonth);
+
+    if ($today !== $effectiveDay) {
+        echo "Not reminder day. Today: $today, Reminder: $effectiveDay\n";
+        exit;
+    }
+
+    echo "=== মাসিক রিমাইন্ডার শুরু ===\n";
+
+    // সকল সদস্য নিয়ে আসো
+    $members = $pdo->query("SELECT id, memberId, name, group_name, shares FROM members WHERE active = 1 AND role = 'member'")->fetchAll();
+
+    if (empty($members)) {
+        echo "কোনো সক্রিয় সদস্য নেই।\n";
+        exit;
+    }
+
+    // গ্রুপ ডাটা
+    $groups = $pdo->query("SELECT * FROM groups_table")->fetchAll();
+    $groupMap = [];
+    foreach ($groups as $g) {
+        $groupMap[$g['name']] = $g;
+    }
+
+    // বাংলা মাসের নাম
+    $banglaMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+    $currentMonth = $banglaMonths[(int)date('n') - 1] . ' ' . date('Y');
+
+    // মাসিক চাঁদা ডাটা
+    $monthlyDues = $pdo->query("SELECT memberId, month, amount FROM monthly_dues")->fetchAll();
+    $memberDuesMap = [];
+    foreach ($monthlyDues as $d) {
+        if (!isset($memberDuesMap[$d['memberId']])) $memberDuesMap[$d['memberId']] = [];
+        $memberDuesMap[$d['memberId']][] = $d;
+    }
+
+    // Push সাবস্ক্রিপশন
+    $subs = $pdo->query("SELECT * FROM push_subscriptions")->fetchAll();
+    $subsByMember = [];
+    foreach ($subs as $s) {
+        if (!isset($subsByMember[$s['member_id']])) $subsByMember[$s['member_id']] = [];
+        $subsByMember[$s['member_id']][] = $s;
+    }
+
+    // Web Push সেটআপ
+    $useWebPush = class_exists('Minishlink\\WebPush\\WebPush');
+    $webPush = null;
+    if ($useWebPush) {
+        $vapidAuth = [
+            'VAPID' => [
+                'subject' => defined('VAPID_SUBJECT') ? VAPID_SUBJECT : 'mailto:admin@example.com',
+                'publicKey' => defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '',
+                'privateKey' => defined('VAPID_PRIVATE_KEY') ? VAPID_PRIVATE_KEY : '',
+            ],
+        ];
+        $webPush = new \Minishlink\WebPush\WebPush($vapidAuth);
+        $webPush->setReuseVAPIDHeaders(true);
+        $webPush->setAutomaticPadding(false);
+    }
+
+    $sent = 0;
+    $failed = 0;
+    $customMsg = trim($config['custom_message'] ?? '');
+
+    foreach ($members as $member) {
+        $memberId = $member['memberId'] ?: $member['id'];
+        $memberSubs = $subsByMember[$memberId] ?? $subsByMember[$member['id']] ?? [];
+
+        if (empty($memberSubs)) continue;
+
+        // হিসাব করো
+        $dues = $memberDuesMap[$memberId] ?? $memberDuesMap[$member['id']] ?? [];
+        $totalPaid = 0;
+        $currentMonthPaid = false;
+        foreach ($dues as $d) {
+            $totalPaid += (float)$d['amount'];
+            if ($d['month'] === $currentMonth) $currentMonthPaid = true;
+        }
+
+        // গ্রুপের মাসিক হার
+        $groupName = $member['group_name'] ?? '';
+        $group = $groupMap[$groupName] ?? null;
+        $monthlyRate = 0;
+        if ($group) {
+            $rates = json_decode($group['monthlyRates'] ?? '[]', true) ?: [];
+            if (!empty($rates)) {
+                $monthlyRate = (float)($rates[count($rates) - 1]['amount'] ?? 0);
+            }
+        }
+        $shares = max(1, (int)($member['shares'] ?? 1));
+        $perMonth = $monthlyRate * $shares;
+
+        // মোট প্রত্যাশিত মাস গণনা
+        $startDate = $group['startDate'] ?? '';
+        $totalExpectedMonths = 0;
+        if ($startDate) {
+            $start = new \DateTime($startDate);
+            $now = new \DateTime();
+            $diff = $start->diff($now);
+            $totalExpectedMonths = ($diff->y * 12) + $diff->m + 1;
+        }
+        $totalExpected = $totalExpectedMonths * $perMonth;
+        $arrears = max(0, $totalExpected - $totalPaid);
+
+        // মেসেজ তৈরি
+        $title = "📊 মাসিক চাঁদা রিমাইন্ডার";
+        $bodyParts = [];
+        $bodyParts[] = "👤 {$member['name']}";
+        $bodyParts[] = "💰 মোট জমা: ৳" . number_format($totalPaid);
+
+        if ($arrears > 0) {
+            $bodyParts[] = "⚠️ বকেয়া: ৳" . number_format($arrears);
+        } else {
+            $bodyParts[] = "✅ কোনো বকেয়া নেই!";
+        }
+
+        if ($currentMonthPaid) {
+            $bodyParts[] = "✅ $currentMonth — পরিশোধিত";
+        } else {
+            $bodyParts[] = "❌ $currentMonth — এখনো জমা হয়নি";
+        }
+
+        if ($customMsg) {
+            $bodyParts[] = "💬 $customMsg";
+        } elseif ($arrears > 0) {
+            $bodyParts[] = "🙏 অনুগ্রহ করে যত তাড়াতাড়ি সম্ভব বকেয়া পরিশোধ করুন।";
+        }
+
+        $body = implode("\n", $bodyParts);
+
+        $payloadJson = json_encode([
+            'title' => $title,
+            'body' => $body,
+            'url' => '/notifications',
+            'tag' => 'monthly-reminder-' . date('Y-m'),
+        ]);
+
+        // পুশ পাঠাও
+        foreach ($memberSubs as $sub) {
+            if ($useWebPush && $webPush) {
+                $subscription = \Minishlink\WebPush\Subscription::create([
+                    'endpoint' => $sub['endpoint'],
+                    'publicKey' => $sub['p256dh'],
+                    'authToken' => $sub['auth'],
+                ]);
+                $webPush->queueNotification($subscription, $payloadJson);
+            }
+        }
+    }
+
+    // Flush (web-push-php)
+    if ($useWebPush && $webPush) {
+        foreach ($webPush->flush() as $report) {
+            if ($report->isSuccess()) {
+                $sent++;
+            } else {
+                $failed++;
+                // Stale cleanup
+                $statusCode = $report->getResponse() ? $report->getResponse()->getStatusCode() : 0;
+                if ($statusCode == 404 || $statusCode == 410) {
+                    $endpoint = $report->getEndpoint();
+                    $pdo->prepare("DELETE FROM push_subscriptions WHERE endpoint = ?")->execute([$endpoint]);
+                }
+            }
+        }
+    }
+
+    echo "=== রিমাইন্ডার সম্পন্ন: পাঠানো $sent, ব্যর্থ $failed ===\n";
+
+} catch (Exception $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+    exit(1);
+}
