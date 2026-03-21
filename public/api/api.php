@@ -1667,9 +1667,6 @@ try {
             break;
 
         case 'sendPush':
-            // VAPID কী config.php থেকে পড়ুন (define করা থাকবে)
-            $vapidPublic = defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : ($input['vapid_public'] ?? '');
-            $vapidPrivate = defined('VAPID_PRIVATE_KEY') ? VAPID_PRIVATE_KEY : ($input['vapid_private'] ?? '');
             $samitiCode = $input['samiti_code'] ?? '';
             $title = $input['title'] ?? '';
             $body = $input['body'] ?? '';
@@ -1709,7 +1706,7 @@ try {
                 jsonResponse(['result' => ['sent' => 0, 'failed' => 0, 'message' => 'কোনো সাবস্ক্রিপশন নেই']]);
             }
 
-            $payload = json_encode([
+            $payloadJson = json_encode([
                 'title' => "📢 $title",
                 'body' => $body,
                 'url' => $url,
@@ -1720,30 +1717,74 @@ try {
             $failed = 0;
             $staleIds = [];
 
-            foreach ($subs as $sub) {
-                $ch = curl_init($sub['endpoint']);
-                curl_setopt_array($ch, [
-                    CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => $payload,
-                    CURLOPT_HTTPHEADER => [
-                        'Content-Type: application/json',
-                        'TTL: 86400',
+            // ===== web-push-php লাইব্রেরি ব্যবহার (সঠিক VAPID সাইনিং + এনক্রিপশন) =====
+            if (class_exists('Minishlink\\WebPush\\WebPush')) {
+                $vapidAuth = [
+                    'VAPID' => [
+                        'subject' => defined('VAPID_SUBJECT') ? VAPID_SUBJECT : 'mailto:admin@example.com',
+                        'publicKey' => defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '',
+                        'privateKey' => defined('VAPID_PRIVATE_KEY') ? VAPID_PRIVATE_KEY : '',
                     ],
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_TIMEOUT => 10,
-                    CURLOPT_SSL_VERIFYPEER => false,
-                ]);
-                curl_exec($ch);
-                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
+                ];
+                $webPush = new \Minishlink\WebPush\WebPush($vapidAuth);
+                $webPush->setReuseVAPIDHeaders(true);
+                $webPush->setAutomaticPadding(false);
 
-                if ($httpCode >= 200 && $httpCode < 300) {
-                    $sent++;
-                } elseif ($httpCode == 404 || $httpCode == 410) {
-                    $staleIds[] = $sub['id'];
-                    $failed++;
-                } else {
-                    $failed++;
+                foreach ($subs as $sub) {
+                    $subscription = \Minishlink\WebPush\Subscription::create([
+                        'endpoint' => $sub['endpoint'],
+                        'publicKey' => $sub['p256dh'],
+                        'authToken' => $sub['auth'],
+                    ]);
+                    $webPush->queueNotification($subscription, $payloadJson);
+                }
+
+                foreach ($webPush->flush() as $report) {
+                    if ($report->isSuccess()) {
+                        $sent++;
+                    } else {
+                        $failed++;
+                        $endpoint = $report->getEndpoint();
+                        $statusCode = $report->getResponse() ? $report->getResponse()->getStatusCode() : 0;
+                        if ($statusCode == 404 || $statusCode == 410) {
+                            // ম্যাচিং সাবস্ক্রিপশন ID খুঁজে stale হিসেবে মার্ক করো
+                            foreach ($subs as $s) {
+                                if ($s['endpoint'] === $endpoint) {
+                                    $staleIds[] = $s['id'];
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // ===== ফলব্যাক: লাইব্রেরি ছাড়া সিম্পল POST (সীমিত সাপোর্ট) =====
+                // দ্রষ্টব্য: এটি শুধু কিছু push service-এ কাজ করতে পারে
+                foreach ($subs as $sub) {
+                    $ch = curl_init($sub['endpoint']);
+                    curl_setopt_array($ch, [
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $payloadJson,
+                        CURLOPT_HTTPHEADER => [
+                            'Content-Type: application/json',
+                            'TTL: 86400',
+                        ],
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_TIMEOUT => 10,
+                        CURLOPT_SSL_VERIFYPEER => false,
+                    ]);
+                    curl_exec($ch);
+                    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    curl_close($ch);
+
+                    if ($httpCode >= 200 && $httpCode < 300) {
+                        $sent++;
+                    } elseif ($httpCode == 404 || $httpCode == 410) {
+                        $staleIds[] = $sub['id'];
+                        $failed++;
+                    } else {
+                        $failed++;
+                    }
                 }
             }
 
@@ -1753,7 +1794,8 @@ try {
                 $pdo->prepare("DELETE FROM push_subscriptions WHERE id IN ($placeholders)")->execute($staleIds);
             }
 
-            jsonResponse(['result' => ['sent' => $sent, 'failed' => $failed, 'cleaned' => count($staleIds)]]);
+            $libUsed = class_exists('Minishlink\\WebPush\\WebPush') ? 'web-push-php' : 'fallback-curl';
+            jsonResponse(['result' => ['sent' => $sent, 'failed' => $failed, 'cleaned' => count($staleIds), 'method' => $libUsed]]);
             break;
 
         default:
