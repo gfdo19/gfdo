@@ -614,6 +614,9 @@ const Dashboard = () => {
       />
 
       <div className="mx-auto max-w-lg px-4 -mt-3">
+        {/* Promotion Banners */}
+        {banners.length > 0 && <BannerCarousel banners={banners} slideInterval={(Number(localStorage.getItem("bannerSlideSpeed")) || 5) * 1000} />}
+
         {/* Google Sheets Setup Guide (Administrator Only) */}
         {isAdministratorUser && (
         <div className={`mb-5 rounded-xl p-4 shadow-sm border animate-fade-in ${
