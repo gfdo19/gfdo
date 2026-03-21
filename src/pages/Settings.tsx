@@ -988,7 +988,7 @@ const Settings = () => {
                         <FolderDown className="h-4 w-4 text-primary" /> ধাপ ১: প্রয়োজনীয় ফাইল ডাউনলোড করুন
                       </h4>
                       <p className="text-[11px] text-muted-foreground">
-                        নিচের ৬টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
+                        নিচের ৭টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         {[
