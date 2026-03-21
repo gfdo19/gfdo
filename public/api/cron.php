@@ -161,8 +161,22 @@ try {
             $bodyParts[] = "❌ $currentMonth — এখনো জমা হয়নি";
         }
 
+        // কাস্টম মেসেজে কিওয়ার্ড রিপ্লেস
         if ($customMsg) {
-            $bodyParts[] = "💬 $customMsg";
+            $replacedMsg = str_replace(
+                ['{name}', '{total_paid}', '{arrears}', '{month}', '{status}', '{group}', '{shares}'],
+                [
+                    $member['name'],
+                    '৳' . number_format($totalPaid),
+                    '৳' . number_format($arrears),
+                    $currentMonth,
+                    $currentMonthPaid ? 'পরিশোধিত ✅' : 'বকেয়া ❌',
+                    $groupName,
+                    $shares
+                ],
+                $customMsg
+            );
+            $bodyParts[] = "💬 $replacedMsg";
         } elseif ($arrears > 0) {
             $bodyParts[] = "🙏 অনুগ্রহ করে যত তাড়াতাড়ি সম্ভব বকেয়া পরিশোধ করুন।";
         }
