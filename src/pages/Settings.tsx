@@ -37,6 +37,14 @@ const Settings = () => {
   const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
   const [dualSyncOn, setDualSyncOn] = useState(isDualSyncEnabled());
 
+  // Auto reminder state
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderDay, setReminderDay] = useState(1);
+  const [reminderMessage, setReminderMessage] = useState("");
+  const [reminderLoading, setReminderLoading] = useState(false);
+  const [reminderSaving, setReminderSaving] = useState(false);
+  const [testingSend, setTestingSend] = useState(false);
+
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
 
