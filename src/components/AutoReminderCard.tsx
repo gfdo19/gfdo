@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { isMysqlConfigured, getMysqlApiUrl, getMysqlApiToken, resolveMysqlApiEndpoint } from "@/lib/backendService";
+import { getAuth } from "@/lib/auth";
 
 const AutoReminderCard = () => {
   const [enabled, setEnabled] = useState(false);
@@ -71,7 +72,8 @@ const AutoReminderCard = () => {
       const endpoint = resolveMysqlApiEndpoint(getMysqlApiUrl());
       const token = getMysqlApiToken();
       const samitiCode = localStorage.getItem("samiti_code") || "";
-      const memberId = localStorage.getItem("member_id") || localStorage.getItem("memberId") || "";
+      const auth = getAuth();
+      const memberId = auth?.id || "";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Api-Token": token },
