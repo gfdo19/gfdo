@@ -975,14 +975,22 @@ const Settings = () => {
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>hPanel → <strong>Files → File Manager</strong> ক্লিক করুন</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><code className="bg-muted px-1 rounded text-foreground">public_html</code> ফোল্ডারে যান</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>"New Folder"</strong> ক্লিক করে <code className="bg-muted px-1 rounded text-foreground">api</code> নামে ফোল্ডার তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে ডাউনলোড করা ৫টি ফাইল <strong>আপলোড</strong> করুন (<code className="bg-muted px-1 rounded text-foreground">sw.js</code> ফাইলটি <code className="bg-muted px-1 rounded text-foreground">public_html</code> রুটে আপলোড করুন)</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span><code className="bg-muted px-1 rounded text-foreground">config.php</code> ফাইলে ক্লিক করে <strong>Edit</strong> করুন এবং নিচের তথ্য পরিবর্তন করুন:</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে <strong>config.php, api.php, setup.php, .htaccess, composer.json</strong> — এই ৫টি ফাইল <strong>আপলোড</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span><code className="bg-muted px-1 rounded text-foreground">sw.js</code> ফাইলটি <code className="bg-muted px-1 rounded text-foreground">public_html</code> <strong>রুটে</strong> আপলোড করুন (api ফোল্ডারে নয়)</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>SSH বা Terminal দিয়ে <code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে গিয়ে <code className="bg-muted px-1 rounded text-foreground font-semibold">composer install --no-dev</code> চালান (পুশ নোটিফিকেশন লাইব্রেরি ইনস্টল)</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span><span><code className="bg-muted px-1 rounded text-foreground">config.php</code> ফাইলে ক্লিক করে <strong>Edit</strong> করুন এবং নিচের তথ্য পরিবর্তন করুন:</span></li>
                       </ol>
                       <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
                         <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_NAME: 'your_database_name'</p>
                         <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_USER: 'your_database_user'</p>
                         <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> DB_PASS: 'your_database_password'</p>
                         <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> API_SECRET_TOKEN: 'যেকোনো গোপন শব্দ'</p>
+                        <p className="text-[10px] font-mono text-foreground"><span className="text-destructive">পরিবর্তন করুন →</span> VAPID_SUBJECT: 'mailto:your@email.com'</p>
+                      </div>
+                      <div className="rounded-lg bg-accent/30 border border-accent/50 p-2.5">
+                        <p className="text-[10px] text-foreground">
+                          💡 <strong>SSH নেই?</strong> hPanel → <strong>Advanced → SSH Access</strong> থেকে Enable করুন। অথবা Terminal-এ: <code className="bg-muted px-1 rounded">cd public_html/api && composer install --no-dev</code>
+                        </p>
                       </div>
                     </div>
 
