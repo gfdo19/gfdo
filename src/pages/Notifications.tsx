@@ -5,6 +5,7 @@ import {
   Plus, Users, Shield, ShieldCheck, User, Clock, AlertCircle
 } from "lucide-react";
 import { formatBDShortDate } from "@/lib/dateUtils";
+import AutoReminderCard from "@/components/AutoReminderCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
