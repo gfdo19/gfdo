@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { isMysqlConfigured, getMysqlApiUrl, getMysqlApiToken, resolveMysqlApiEndpoint } from "@/lib/backendService";
+import { getAuth } from "@/lib/auth";
 
 const AutoReminderCard = () => {
   const [enabled, setEnabled] = useState(false);
