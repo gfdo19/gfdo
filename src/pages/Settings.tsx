@@ -900,7 +900,7 @@ const Settings = () => {
                         <FolderDown className="h-4 w-4 text-primary" /> ধাপ ১: প্রয়োজনীয় ফাইল ডাউনলোড করুন
                       </h4>
                       <p className="text-[11px] text-muted-foreground">
-                        নিচের ৪টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
+                        নিচের ৬টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         {[
@@ -908,6 +908,8 @@ const Settings = () => {
                           { name: "api.php", desc: "মূল API এন্ডপয়েন্ট", path: "/api/api.php" },
                           { name: "setup.php", desc: "টেবিল অটো তৈরি (একবার চালান)", path: "/api/setup.php" },
                           { name: ".htaccess", desc: "CORS ও রাউটিং কনফিগ", path: "/api/.htaccess" },
+                          { name: "composer.json", desc: "Push লাইব্রেরি ডিপেন্ডেন্সি", path: "/api/composer.json" },
+                          { name: "sw.js", desc: "সার্ভিস ওয়ার্কার (পুশ নোটিফিকেশন)", path: "/sw.js" },
                         ].map((file) => (
                           <button
                             key={file.name}
@@ -930,7 +932,7 @@ const Settings = () => {
                         size="sm"
                         className="w-full h-9 text-xs"
                         onClick={() => {
-                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess"].forEach((path, i) => {
+                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess", "/api/composer.json", "/sw.js"].forEach((path, i) => {
                             setTimeout(() => {
                               const a = document.createElement("a");
                               a.href = path;
@@ -973,7 +975,7 @@ const Settings = () => {
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>hPanel → <strong>Files → File Manager</strong> ক্লিক করুন</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><code className="bg-muted px-1 rounded text-foreground">public_html</code> ফোল্ডারে যান</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>"New Folder"</strong> ক্লিক করে <code className="bg-muted px-1 rounded text-foreground">api</code> নামে ফোল্ডার তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে ডাউনলোড করা ৪টি ফাইল <strong>আপলোড</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে ডাউনলোড করা ৫টি ফাইল <strong>আপলোড</strong> করুন (<code className="bg-muted px-1 rounded text-foreground">sw.js</code> ফাইলটি <code className="bg-muted px-1 rounded text-foreground">public_html</code> রুটে আপলোড করুন)</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span><code className="bg-muted px-1 rounded text-foreground">config.php</code> ফাইলে ক্লিক করে <strong>Edit</strong> করুন এবং নিচের তথ্য পরিবর্তন করুন:</span></li>
                       </ol>
                       <div className="rounded-lg bg-card p-3 border border-border/50 space-y-1">
