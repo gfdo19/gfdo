@@ -58,11 +58,14 @@ const Notifications = () => {
   });
 
   // Filter notifications relevant to current user
+  // Administrators see ALL notifications for management; others see only their targeted ones
   const notifications = allNotifications.filter(n => {
     if (!currentUser) return false;
-    // Check if dismissed by this user
+    // Check if dismissed by this user (only for non-administrators)
     const dismissedList = (n.dismissedBy || "").split(",").map(s => s.trim()).filter(Boolean);
-    if (dismissedList.includes(currentUser.id)) return false;
+    if (!isAdministratorUser && dismissedList.includes(currentUser.id)) return false;
+    // Administrators see everything for management
+    if (isAdministratorUser) return true;
     // Check target audience
     if (n.target === "all") return true;
     if (n.target === "administrators" && currentUser.role === "administrator") return true;
