@@ -1,5 +1,6 @@
 import type { Notification } from "./types";
-import { supabase } from "@/integrations/supabase/client";
+import { getBackendType, getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
+import { getScriptUrl } from "./googleSheets";
 
 const LAST_NOTIFIED_KEY = "push_last_notified_ids";
 const PERMISSION_ASKED_KEY = "push_permission_asked";
@@ -32,7 +33,42 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 /**
- * প্রথমবার লগইনে পারমিশন চাওয়া + ব্রাউজার সাবস্ক্রাইব
+ * ব্যাকএন্ড API কল হেল্পার (MySQL বা Google Sheets)
+ */
+async function pushApiCall<T>(action: string, params: Record<string, unknown>): Promise<T> {
+  const backend = getBackendType();
+  
+  if (backend === "mysql") {
+    const endpoint = getMysqlApiEndpoint();
+    const token = getMysqlApiToken();
+    if (!endpoint || !token) throw new Error("MySQL API কনফিগার করা হয়নি");
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Api-Token": token },
+      body: JSON.stringify({ action, ...params }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data.result as T;
+  }
+
+  // Google Sheets fallback
+  const scriptUrl = getScriptUrl();
+  if (!scriptUrl) throw new Error("Google Apps Script URL সেট করা হয়নি");
+
+  const res = await fetch(scriptUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ action, ...params }),
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.result as T;
+}
+
+/**
+ * প্রথমবার লগইনে পারমিশন চাওয়া
  */
 export const requestPushPermission = async (): Promise<boolean> => {
   if (!isPushSupported()) return false;
@@ -46,7 +82,7 @@ export const requestPushPermission = async (): Promise<boolean> => {
 };
 
 /**
- * ব্রাউজার সাবস্ক্রিপশন তৈরি এবং DB-তে সেভ
+ * ব্রাউজার সাবস্ক্রিপশন তৈরি এবং নিজের ব্যাকএন্ডে সেভ
  */
 export const subscribeToPush = async (
   samitiCode: string,
@@ -57,7 +93,6 @@ export const subscribeToPush = async (
 
     const registration = await navigator.serviceWorker.ready;
 
-    // Check existing subscription
     let subscription = await registration.pushManager.getSubscription();
 
     if (!subscription) {
@@ -73,24 +108,15 @@ export const subscribeToPush = async (
       return false;
     }
 
-    // Save to DB (upsert by unique constraint)
-    const { error } = await supabase.from("push_subscriptions").upsert(
-      {
-        samiti_code: samitiCode,
-        member_id: memberId,
-        endpoint: subJson.endpoint,
-        p256dh: subJson.keys.p256dh,
-        auth: subJson.keys.auth,
-      },
-      { onConflict: "samiti_code,member_id,endpoint" }
-    );
+    await pushApiCall("subscribePush", {
+      samiti_code: samitiCode,
+      member_id: memberId,
+      endpoint: subJson.endpoint,
+      p256dh: subJson.keys.p256dh,
+      auth: subJson.keys.auth,
+    });
 
-    if (error) {
-      console.error("Push subscription save error:", error);
-      return false;
-    }
-
-    console.log("✅ Push subscription saved");
+    console.log("✅ Push subscription saved to backend");
     return true;
   } catch (err) {
     console.error("subscribeToPush error:", err);
@@ -99,7 +125,7 @@ export const subscribeToPush = async (
 };
 
 /**
- * Edge Function দিয়ে পুশ নোটিফিকেশন পাঠানো (অ্যাডমিন থেকে)
+ * ব্যাকএন্ড API দিয়ে পুশ নোটিফিকেশন পাঠানো (অ্যাডমিন থেকে)
  */
 export const sendPushToMembers = async (
   samitiCode: string,
@@ -108,18 +134,15 @@ export const sendPushToMembers = async (
   targetMemberIds?: string[]
 ): Promise<{ sent: number; failed: number }> => {
   try {
-    const { data, error } = await supabase.functions.invoke("send-push", {
-      body: {
-        samiti_code: samitiCode,
-        title,
-        body,
-        url: "/notifications",
-        target_member_ids: targetMemberIds,
-      },
+    const result = await pushApiCall<{ sent: number; failed: number }>("sendPush", {
+      samiti_code: samitiCode,
+      title,
+      body,
+      url: "/notifications",
+      target_member_ids: targetMemberIds,
     });
 
-    if (error) throw error;
-    return data || { sent: 0, failed: 0 };
+    return result || { sent: 0, failed: 0 };
   } catch (err) {
     console.error("sendPushToMembers error:", err);
     return { sent: 0, failed: 0 };
