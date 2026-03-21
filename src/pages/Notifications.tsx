@@ -163,6 +163,13 @@ const Notifications = () => {
           </Button>
         )}
 
+        {/* অটো মাসিক রিমাইন্ডার - শুধু অ্যাডমিনিস্ট্রেটর */}
+        {isAdministratorUser && (
+          <div className="mb-4">
+            <AutoReminderCard />
+          </div>
+        )}
+
         {/* Notification List */}
         {isLoading && (
           <div className="flex items-center justify-center py-12">
