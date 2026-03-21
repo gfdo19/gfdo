@@ -27,6 +27,12 @@ define('DB_CHARSET', 'utf8mb4');
 // ========= সিকিউরিটি =========
 define('API_SECRET_TOKEN', 'CHANGE_THIS_TO_A_RANDOM_STRING'); // পরিবর্তন করুন
 
+// ========= পুশ নোটিফিকেশন VAPID কী =========
+// এই কীগুলো অ্যাপের সাথে মিলতে হবে (pushNotification.ts এ একই PUBLIC KEY আছে)
+define('VAPID_PUBLIC_KEY', 'BOpeIsLFNyUkjTZ-rXnmz6hAuQMefqhxPSSVl5JEVPU4zxj6ss2fKJjA9HMCIbRo3sLWT0Ma1kaXw5ZMxBpe1Us');
+define('VAPID_PRIVATE_KEY', 'mXMV7z8sMecLDDGqXAFjKd_aqzvrvOu2tzMbndWTIaI');
+define('VAPID_SUBJECT', 'mailto:admin@yoursite.com'); // আপনার ইমেইল দিন
+
 // ========= ডাটাবেস কানেকশন =========
 function getDB() {
     static $pdo = null;
@@ -73,14 +79,12 @@ function jsonResponse($data, $code = 200) {
     
     // রেসপন্স ফ্লাশ করে অটো-সিঙ্ক ব্যাকগ্রাউন্ডে চালাও
     if (!empty($GLOBALS['_auto_sync_tables']) && function_exists('triggerAutoSync')) {
-        // Output বাফার ফ্লাশ করে ক্লায়েন্টকে রেসপন্স পাঠাও
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         } else {
             if (ob_get_level()) ob_end_flush();
             flush();
         }
-        // এখন ব্যাকগ্রাউন্ডে সিঙ্ক চালাও
         $pdo = getDB();
         foreach ($GLOBALS['_auto_sync_tables'] as $table) {
             triggerAutoSync($pdo, $table);

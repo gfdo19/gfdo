@@ -1,0 +1,10 @@
+{
+    "name": "samiti/api",
+    "description": "সমিতি ম্যানেজমেন্ট API - Push Notification সহ",
+    "require": {
+        "minishlink/web-push": "^8.0"
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}
