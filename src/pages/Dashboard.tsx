@@ -191,6 +191,17 @@ const Dashboard = () => {
     refetchInterval: 60000, // প্রতি ১ মিনিটে নতুন নোটিফিকেশন চেক
   });
 
+  // পুশ সাবস্ক্রিপশন রি-সাবস্ক্রাইব (আগে পারমিশন দিয়ে থাকলে)
+  useEffect(() => {
+    if (!user?.id) return;
+    import("@/lib/pushNotification").then(({ isPushPermissionGranted, subscribeToPush }) => {
+      if (isPushPermissionGranted()) {
+        const samitiCode = localStorage.getItem("samiti_code") || "";
+        subscribeToPush(samitiCode, user.id);
+      }
+    }).catch(() => {});
+  }, [user?.id]);
+
   // নেটিভ পুশ নোটিফিকেশন দেখানো
   const lastPushRef = useRef<string>("");
   useEffect(() => {
