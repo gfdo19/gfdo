@@ -403,6 +403,21 @@ $tables = [
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (`id`),
         UNIQUE KEY `uk_serial` (`serial`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+    // Push Subscriptions
+    "CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
+        `samiti_code` VARCHAR(50) NOT NULL,
+        `member_id` VARCHAR(50) NOT NULL,
+        `endpoint` TEXT NOT NULL,
+        `p256dh` TEXT NOT NULL,
+        `auth` TEXT NOT NULL,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`),
+        UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
 ];
 

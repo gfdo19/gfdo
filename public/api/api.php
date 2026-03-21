@@ -1571,6 +1571,186 @@ try {
             jsonResponse(['result' => ['success' => true]]);
             break;
 
+        // ===== PUSH SUBSCRIPTIONS =====
+        case 'subscribePush':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `samiti_code` VARCHAR(50) NOT NULL,
+                `member_id` VARCHAR(50) NOT NULL,
+                `endpoint` TEXT NOT NULL,
+                `p256dh` TEXT NOT NULL,
+                `auth` TEXT NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`),
+                UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            $sub = $input;
+            $samitiCode = $sub['samiti_code'] ?? '';
+            $memberId = $sub['member_id'] ?? '';
+            $endpoint = $sub['endpoint'] ?? '';
+            $p256dh = $sub['p256dh'] ?? '';
+            $authKey = $sub['auth'] ?? '';
+
+            if (!$samitiCode || !$memberId || !$endpoint || !$p256dh || !$authKey) {
+                jsonResponse(['error' => 'সব ফিল্ড আবশ্যক'], 400);
+            }
+
+            // Upsert
+            $stmt = $pdo->prepare("SELECT id FROM push_subscriptions WHERE samiti_code = ? AND member_id = ? AND endpoint = ? LIMIT 1");
+            $stmt->execute([$samitiCode, $memberId, $endpoint]);
+            $existingId = $stmt->fetchColumn();
+
+            if ($existingId) {
+                $pdo->prepare("UPDATE push_subscriptions SET p256dh = ?, auth = ? WHERE id = ?")->execute([$p256dh, $authKey, $existingId]);
+            } else {
+                $id = generateId();
+                $pdo->prepare("INSERT INTO push_subscriptions (id, samiti_code, member_id, endpoint, p256dh, auth) VALUES (?,?,?,?,?,?)")
+                    ->execute([$id, $samitiCode, $memberId, $endpoint, $p256dh, $authKey]);
+            }
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'unsubscribePush':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `samiti_code` VARCHAR(50) NOT NULL,
+                `member_id` VARCHAR(50) NOT NULL,
+                `endpoint` TEXT NOT NULL,
+                `p256dh` TEXT NOT NULL,
+                `auth` TEXT NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`),
+                UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $pdo->prepare("DELETE FROM push_subscriptions WHERE samiti_code = ? AND member_id = ?")
+                ->execute([$input['samiti_code'] ?? '', $input['member_id'] ?? '']);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'getPushSubscriptions':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `samiti_code` VARCHAR(50) NOT NULL,
+                `member_id` VARCHAR(50) NOT NULL,
+                `endpoint` TEXT NOT NULL,
+                `p256dh` TEXT NOT NULL,
+                `auth` TEXT NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`),
+                UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            $samitiCode = $input['samiti_code'] ?? '';
+            $targetIds = $input['target_member_ids'] ?? [];
+
+            if (!empty($targetIds)) {
+                $placeholders = implode(',', array_fill(0, count($targetIds), '?'));
+                $stmt = $pdo->prepare("SELECT * FROM push_subscriptions WHERE samiti_code = ? AND member_id IN ($placeholders)");
+                $stmt->execute(array_merge([$samitiCode], $targetIds));
+            } else {
+                $stmt = $pdo->prepare("SELECT * FROM push_subscriptions WHERE samiti_code = ?");
+                $stmt->execute([$samitiCode]);
+            }
+            jsonResponse(['result' => $stmt->fetchAll()]);
+            break;
+
+        case 'sendPush':
+            // VAPID কী config.php থেকে পড়ুন (define করা থাকবে)
+            $vapidPublic = defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : ($input['vapid_public'] ?? '');
+            $vapidPrivate = defined('VAPID_PRIVATE_KEY') ? VAPID_PRIVATE_KEY : ($input['vapid_private'] ?? '');
+            $samitiCode = $input['samiti_code'] ?? '';
+            $title = $input['title'] ?? '';
+            $body = $input['body'] ?? '';
+            $url = $input['url'] ?? '/notifications';
+            $targetIds = $input['target_member_ids'] ?? [];
+
+            if (!$samitiCode || !$title) {
+                jsonResponse(['error' => 'samiti_code ও title আবশ্যক'], 400);
+            }
+
+            // Self-heal table
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `samiti_code` VARCHAR(50) NOT NULL,
+                `member_id` VARCHAR(50) NOT NULL,
+                `endpoint` TEXT NOT NULL,
+                `p256dh` TEXT NOT NULL,
+                `auth` TEXT NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`),
+                UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            if (!empty($targetIds)) {
+                $placeholders = implode(',', array_fill(0, count($targetIds), '?'));
+                $stmt = $pdo->prepare("SELECT * FROM push_subscriptions WHERE samiti_code = ? AND member_id IN ($placeholders)");
+                $stmt->execute(array_merge([$samitiCode], $targetIds));
+            } else {
+                $stmt = $pdo->prepare("SELECT * FROM push_subscriptions WHERE samiti_code = ?");
+                $stmt->execute([$samitiCode]);
+            }
+            $subs = $stmt->fetchAll();
+
+            if (empty($subs)) {
+                jsonResponse(['result' => ['sent' => 0, 'failed' => 0, 'message' => 'কোনো সাবস্ক্রিপশন নেই']]);
+            }
+
+            $payload = json_encode([
+                'title' => "📢 $title",
+                'body' => $body,
+                'url' => $url,
+                'tag' => 'samiti-' . time(),
+            ]);
+
+            $sent = 0;
+            $failed = 0;
+            $staleIds = [];
+
+            foreach ($subs as $sub) {
+                $ch = curl_init($sub['endpoint']);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => $payload,
+                    CURLOPT_HTTPHEADER => [
+                        'Content-Type: application/json',
+                        'TTL: 86400',
+                    ],
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 10,
+                    CURLOPT_SSL_VERIFYPEER => false,
+                ]);
+                curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+
+                if ($httpCode >= 200 && $httpCode < 300) {
+                    $sent++;
+                } elseif ($httpCode == 404 || $httpCode == 410) {
+                    $staleIds[] = $sub['id'];
+                    $failed++;
+                } else {
+                    $failed++;
+                }
+            }
+
+            // Stale সাবস্ক্রিপশন ক্লিন
+            if (!empty($staleIds)) {
+                $placeholders = implode(',', array_fill(0, count($staleIds), '?'));
+                $pdo->prepare("DELETE FROM push_subscriptions WHERE id IN ($placeholders)")->execute($staleIds);
+            }
+
+            jsonResponse(['result' => ['sent' => $sent, 'failed' => $failed, 'cleaned' => count($staleIds)]]);
+            break;
+
         default:
             jsonResponse(['error' => "অজানা action: $action"], 400);
     }
