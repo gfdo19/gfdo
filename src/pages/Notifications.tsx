@@ -153,19 +153,31 @@ const Notifications = () => {
       </div>
 
       <div className="mx-auto max-w-lg px-4 -mt-8">
-        {/* Send Notification Button (Administrator or Admin) */}
+        {/* Send Notification & Auto Reminder Buttons */}
         {(isAdministratorUser || isAdminOnly) && (
-          <Button
-            className="w-full mb-4 h-11 font-semibold animate-fade-in"
-            onClick={() => setShowSend(true)}
-          >
-            <Send className="h-4 w-4 mr-2" />
-            {isAdminOnly ? "আমার সদস্যদের নোটিফিকেশন পাঠান" : "নতুন নোটিফিকেশন পাঠান"}
-          </Button>
+          <div className="flex gap-2 mb-4 animate-fade-in">
+            <Button
+              className="flex-1 h-11 font-semibold"
+              onClick={() => setShowSend(true)}
+            >
+              <Send className="h-4 w-4 mr-2" />
+              {isAdminOnly ? "নোটিফিকেশন পাঠান" : "নতুন নোটিফিকেশন পাঠান"}
+            </Button>
+            {isAdministratorUser && (
+              <Button
+                variant="outline"
+                className="h-11 font-semibold"
+                onClick={() => setShowReminder(!showReminder)}
+              >
+                <Bell className="h-4 w-4 mr-1.5" />
+                অটো রিমাইন্ডার
+              </Button>
+            )}
+          </div>
         )}
 
-        {/* অটো মাসিক রিমাইন্ডার - শুধু অ্যাডমিনিস্ট্রেটর */}
-        {isAdministratorUser && (
+        {/* অটো মাসিক রিমাইন্ডার - টগল */}
+        {isAdministratorUser && showReminder && (
           <div className="mb-4">
             <AutoReminderCard />
           </div>
