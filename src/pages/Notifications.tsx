@@ -5,6 +5,7 @@ import {
   Plus, Users, Shield, ShieldCheck, User, Clock, AlertCircle
 } from "lucide-react";
 import { formatBDShortDate } from "@/lib/dateUtils";
+import AutoReminderCard from "@/components/AutoReminderCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -160,6 +161,13 @@ const Notifications = () => {
             <Send className="h-4 w-4 mr-2" />
             {isAdminOnly ? "আমার সদস্যদের নোটিফিকেশন পাঠান" : "নতুন নোটিফিকেশন পাঠান"}
           </Button>
+        )}
+
+        {/* অটো মাসিক রিমাইন্ডার - শুধু অ্যাডমিনিস্ট্রেটর */}
+        {isAdministratorUser && (
+          <div className="mb-4">
+            <AutoReminderCard />
+          </div>
         )}
 
         {/* Notification List */}
