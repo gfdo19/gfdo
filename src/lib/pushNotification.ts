@@ -72,12 +72,11 @@ export const showNativeNotifications = async (
   const registration = await navigator.serviceWorker?.ready;
 
   for (const n of newNotifications) {
-    const options: NotificationOptions = {
+    const options: NotificationOptions & Record<string, unknown> = {
       body: n.message,
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",
       tag: `samiti-${n.id}`,
-      renotify: true,
       vibrate: [200, 100, 200],
       data: { url: "/notifications", id: n.id },
     };
