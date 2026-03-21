@@ -131,10 +131,35 @@ const AutoReminderCard = () => {
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="যেমন: অনুগ্রহ করে এই মাসের চাঁদা জমা দিন..."
-          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground min-h-[60px] resize-none"
+          placeholder="যেমন: প্রিয় {name}, আপনার মোট জমা {total_paid}, বকেয়া {arrears}। অনুগ্রহ করে {month} মাসের চাঁদা জমা দিন।"
+          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground min-h-[70px] resize-none"
         />
-        <p className="text-[9px] text-muted-foreground">ফাঁকা রাখলে ডিফল্ট অনুপ্রেরণামূলক বার্তা পাঠানো হবে।</p>
+        <p className="text-[9px] text-muted-foreground">ফাঁকা রাখলে ডিফল্ট বার্তা পাঠানো হবে।</p>
+        <div className="rounded-lg bg-muted/40 border border-border/50 p-2.5 space-y-1.5">
+          <p className="text-[10px] font-bold text-foreground">🏷️ ব্যবহারযোগ্য কিওয়ার্ড:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { key: "{name}", label: "সদস্যের নাম" },
+              { key: "{total_paid}", label: "মোট জমা" },
+              { key: "{arrears}", label: "বকেয়া" },
+              { key: "{month}", label: "চলতি মাস" },
+              { key: "{status}", label: "পেমেন্ট স্ট্যাটাস" },
+              { key: "{group}", label: "গ্রুপ নাম" },
+              { key: "{shares}", label: "শেয়ার সংখ্যা" },
+            ].map((kw) => (
+              <button
+                key={kw.key}
+                type="button"
+                onClick={() => setMessage((prev) => prev + kw.key)}
+                className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                title={kw.label}
+              >
+                {kw.key} <span className="font-sans text-muted-foreground">({kw.label})</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] text-muted-foreground mt-1">👆 ক্লিক করলে বার্তায় যুক্ত হবে</p>
+        </div>
       </div>
 
       <div className="flex gap-2">
