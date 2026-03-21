@@ -1798,6 +1798,98 @@ try {
             jsonResponse(['result' => ['sent' => $sent, 'failed' => $failed, 'cleaned' => count($staleIds), 'method' => $libUsed]]);
             break;
 
+        // ===== AUTO REMINDER CONFIG =====
+        case 'getAutoReminderConfig':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `reminder_config` (
+                `id` INT PRIMARY KEY DEFAULT 1,
+                `enabled` TINYINT(1) DEFAULT 0,
+                `day_of_month` INT DEFAULT 1,
+                `custom_message` TEXT DEFAULT '',
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $stmt = $pdo->query("SELECT * FROM reminder_config WHERE id = 1");
+            $config = $stmt->fetch();
+            if (!$config) {
+                $pdo->exec("INSERT INTO reminder_config (id, enabled, day_of_month, custom_message) VALUES (1, 0, 1, '')");
+                $config = ['id' => 1, 'enabled' => 0, 'day_of_month' => 1, 'custom_message' => ''];
+            }
+            $config['enabled'] = (bool)$config['enabled'];
+            $config['day_of_month'] = (int)$config['day_of_month'];
+            jsonResponse(['result' => $config]);
+            break;
+
+        case 'setAutoReminderConfig':
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `reminder_config` (
+                `id` INT PRIMARY KEY DEFAULT 1,
+                `enabled` TINYINT(1) DEFAULT 0,
+                `day_of_month` INT DEFAULT 1,
+                `custom_message` TEXT DEFAULT '',
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $enabled = $input['enabled'] ?? false;
+            $dayOfMonth = max(1, min(28, (int)($input['day_of_month'] ?? 1)));
+            $customMessage = $input['custom_message'] ?? '';
+            $pdo->prepare("REPLACE INTO reminder_config (id, enabled, day_of_month, custom_message) VALUES (1, ?, ?, ?)")
+                ->execute([$enabled ? 1 : 0, $dayOfMonth, $customMessage]);
+            jsonResponse(['result' => ['success' => true]]);
+            break;
+
+        case 'sendTestReminder':
+            // টেস্ট রিমাইন্ডার — লগইনকৃত ইউজারকে একটি টেস্ট পুশ পাঠায়
+            $samitiCode = $input['samiti_code'] ?? '';
+            $memberId = $input['member_id'] ?? '';
+            if (!$samitiCode || !$memberId) {
+                jsonResponse(['error' => 'samiti_code ও member_id আবশ্যক'], 400);
+            }
+            $testPayload = json_encode([
+                'title' => '🔔 টেস্ট রিমাইন্ডার',
+                'body' => "এটি একটি টেস্ট মেসেজ।\nমাসিক অটো রিমাইন্ডার সিস্টেম সক্রিয় আছে ✅",
+                'url' => '/notifications',
+                'tag' => 'test-reminder-' . time(),
+            ]);
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `serial` INT AUTO_INCREMENT,
+                `id` VARCHAR(50) NOT NULL,
+                `samiti_code` VARCHAR(50) NOT NULL,
+                `member_id` VARCHAR(50) NOT NULL,
+                `endpoint` TEXT NOT NULL,
+                `p256dh` TEXT NOT NULL,
+                `auth` TEXT NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_serial` (`serial`),
+                UNIQUE KEY `uk_sub` (`samiti_code`, `member_id`, `endpoint`(500))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $stmt = $pdo->prepare("SELECT * FROM push_subscriptions WHERE samiti_code = ? AND member_id = ?");
+            $stmt->execute([$samitiCode, $memberId]);
+            $testSubs = $stmt->fetchAll();
+            $testSent = 0;
+            if (!empty($testSubs) && class_exists('Minishlink\\WebPush\\WebPush')) {
+                $vapidAuth = [
+                    'VAPID' => [
+                        'subject' => defined('VAPID_SUBJECT') ? VAPID_SUBJECT : 'mailto:admin@example.com',
+                        'publicKey' => defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '',
+                        'privateKey' => defined('VAPID_PRIVATE_KEY') ? VAPID_PRIVATE_KEY : '',
+                    ],
+                ];
+                $wp = new \Minishlink\WebPush\WebPush($vapidAuth);
+                $wp->setReuseVAPIDHeaders(true);
+                $wp->setAutomaticPadding(false);
+                foreach ($testSubs as $sub) {
+                    $subscription = \Minishlink\WebPush\Subscription::create([
+                        'endpoint' => $sub['endpoint'],
+                        'publicKey' => $sub['p256dh'],
+                        'authToken' => $sub['auth'],
+                    ]);
+                    $wp->queueNotification($subscription, $testPayload);
+                }
+                foreach ($wp->flush() as $report) {
+                    if ($report->isSuccess()) $testSent++;
+                }
+            }
+            jsonResponse(['result' => ['sent' => $testSent, 'total_subs' => count($testSubs)]]);
+            break;
+
         default:
             jsonResponse(['error' => "অজানা action: $action"], 400);
     }

@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp, ImageIcon } from "lucide-react";
+import { Settings as SettingsIcon, Save, CheckCircle2, Link, ArrowLeft, Copy, Check, Lock, Eye, EyeOff, ShieldCheck, Globe, Database, RefreshCw, ArrowRightLeft, Server, Wifi, XCircle, Download, Upload, KeyRound, Crown, ExternalLink, BookOpen, HardDrive, FileCode, Rocket, FolderDown, FileText, AlertTriangle, Info, ChevronDown, ChevronUp, ImageIcon, Bell, Clock, Send } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getScriptUrl, setScriptUrl, getRegistryUrl, setRegistryUrl, registerSamiti, getMembers, getMonthlyDues, getAnnualDues, getSpecialDues, getExpenses, getInvestments, getGroups, getNotifications, getPaymentRecords, getBankTransactions, getWithdrawals, getSpecialDueDefinitions, sheetsCall, isDualSyncEnabled, setDualSync } from "@/lib/googleSheets";
-import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, getFileStorage, setFileStorage, type BackendType, type FileStorageType } from "@/lib/backendService";
+import { getBackendType, setBackendType, getMysqlApiUrl, setMysqlApiUrl, getMysqlApiToken, setMysqlApiToken, testMysqlConnection, isMysqlConfigured, importToMysql, exportFromMysql, syncToSheets, setAutoSync, getAutoSync, saveMysqlConfigToRegistry, getFileStorage, setFileStorage, resolveMysqlApiEndpoint, type BackendType, type FileStorageType } from "@/lib/backendService";
 import { validateLicenseKey, setActiveLicense, getActiveLicense } from "@/lib/license";
 import { toast } from "sonner";
 import AutoSyncToggle from "@/components/AutoSyncToggle";
@@ -35,6 +36,14 @@ const Settings = () => {
   const [migrationProgress, setMigrationProgress] = useState("");
   const [fileStorage, setFileStorageState] = useState<FileStorageType>(getFileStorage());
   const [dualSyncOn, setDualSyncOn] = useState(isDualSyncEnabled());
+
+  // Auto reminder state
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderDay, setReminderDay] = useState(1);
+  const [reminderMessage, setReminderMessage] = useState("");
+  const [reminderLoading, setReminderLoading] = useState(false);
+  const [reminderSaving, setReminderSaving] = useState(false);
+  const [testingSend, setTestingSend] = useState(false);
 
   // Secret page tab
   const [secretTab, setSecretTab] = useState<"registry" | "hosting" | "domain">("registry");
@@ -195,6 +204,85 @@ const Settings = () => {
       await saveMysqlConfigToRegistry(samitiCode).catch(() => {});
     }
   };
+
+  // === অটো রিমাইন্ডার ফাংশন ===
+  const loadReminderConfig = async () => {
+    if (!isMysqlConfigured()) return;
+    setReminderLoading(true);
+    try {
+      const endpoint = resolveMysqlApiEndpoint(getMysqlApiUrl());
+      const token = getMysqlApiToken();
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Api-Token": token },
+        body: JSON.stringify({ action: "getAutoReminderConfig" }),
+      });
+      const data = await res.json();
+      if (data.result) {
+        setReminderEnabled(!!data.result.enabled);
+        setReminderDay(data.result.day_of_month || 1);
+        setReminderMessage(data.result.custom_message || "");
+      }
+    } catch (err) {
+      console.error("Reminder config load failed:", err);
+    }
+    setReminderLoading(false);
+  };
+
+  const saveReminderConfig = async () => {
+    if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
+    setReminderSaving(true);
+    try {
+      const endpoint = resolveMysqlApiEndpoint(getMysqlApiUrl());
+      const token = getMysqlApiToken();
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Api-Token": token },
+        body: JSON.stringify({ action: "setAutoReminderConfig", enabled: reminderEnabled, day_of_month: reminderDay, custom_message: reminderMessage }),
+      });
+      const data = await res.json();
+      if (data.result?.success) {
+        toast.success("✅ অটো রিমাইন্ডার সেটিংস সেভ হয়েছে!");
+      } else {
+        toast.error("সেভ করতে সমস্যা হয়েছে");
+      }
+    } catch (err) {
+      toast.error("সেভ করতে ব্যর্থ");
+    }
+    setReminderSaving(false);
+  };
+
+  const sendTestReminder = async () => {
+    if (!isMysqlConfigured()) { toast.error("MySQL কনফিগার করুন আগে"); return; }
+    setTestingSend(true);
+    try {
+      const endpoint = resolveMysqlApiEndpoint(getMysqlApiUrl());
+      const token = getMysqlApiToken();
+      const samitiCode = localStorage.getItem("samiti_code") || "";
+      const memberId = localStorage.getItem("member_id") || localStorage.getItem("memberId") || "";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Api-Token": token },
+        body: JSON.stringify({ action: "sendTestReminder", samiti_code: samitiCode, member_id: memberId }),
+      });
+      const data = await res.json();
+      if (data.result?.sent > 0) {
+        toast.success(`✅ টেস্ট রিমাইন্ডার পাঠানো হয়েছে!`);
+      } else {
+        toast.warning("⚠️ পুশ সাবস্ক্রিপশন পাওয়া যায়নি। আগে নোটিফিকেশন পারমিশন দিন।");
+      }
+    } catch (err) {
+      toast.error("টেস্ট পাঠাতে ব্যর্থ");
+    }
+    setTestingSend(false);
+  };
+
+  // রিমাইন্ডার কনফিগ লোড (hosting ট্যাব ওপেন হলে)
+  useEffect(() => {
+    if (secretTab === "hosting" && registryUnlocked && isMysqlConfigured()) {
+      loadReminderConfig();
+    }
+  }, [secretTab, registryUnlocked]);
 
   // MySQL টেবিলের কলাম অনুযায়ী শুধু প্রয়োজনীয় ফিল্ড রাখে, বাকি বাদ দেয়
   const filterFields = (row: any, allowedFields: string[]): any => {
@@ -900,7 +988,7 @@ const Settings = () => {
                         <FolderDown className="h-4 w-4 text-primary" /> ধাপ ১: প্রয়োজনীয় ফাইল ডাউনলোড করুন
                       </h4>
                       <p className="text-[11px] text-muted-foreground">
-                        নিচের ৬টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
+                        নিচের ৭টি ফাইল আপনার Hostinger সার্ভারে আপলোড করতে হবে। প্রতিটি বাটনে ক্লিক করে ফাইল ডাউনলোড করুন:
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         {[
@@ -909,6 +997,7 @@ const Settings = () => {
                           { name: "setup.php", desc: "টেবিল অটো তৈরি (একবার চালান)", path: "/api/setup.php" },
                           { name: ".htaccess", desc: "CORS ও রাউটিং কনফিগ", path: "/api/.htaccess" },
                           { name: "composer.json", desc: "Push লাইব্রেরি ডিপেন্ডেন্সি", path: "/api/composer.json" },
+                          { name: "cron.php", desc: "অটো রিমাইন্ডার ক্রন জব", path: "/api/cron.php" },
                           { name: "sw.js", desc: "সার্ভিস ওয়ার্কার (পুশ নোটিফিকেশন)", path: "/sw.js" },
                         ].map((file) => (
                           <button
@@ -932,7 +1021,7 @@ const Settings = () => {
                         size="sm"
                         className="w-full h-9 text-xs"
                         onClick={() => {
-                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess", "/api/composer.json", "/sw.js"].forEach((path, i) => {
+                          ["/api/config.php", "/api/api.php", "/api/setup.php", "/api/.htaccess", "/api/composer.json", "/api/cron.php", "/sw.js"].forEach((path, i) => {
                             setTimeout(() => {
                               const a = document.createElement("a");
                               a.href = path;
@@ -975,7 +1064,7 @@ const Settings = () => {
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">১</span><span>hPanel → <strong>Files → File Manager</strong> ক্লিক করুন</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">২</span><span><code className="bg-muted px-1 rounded text-foreground">public_html</code> ফোল্ডারে যান</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৩</span><span><strong>"New Folder"</strong> ক্লিক করে <code className="bg-muted px-1 rounded text-foreground">api</code> নামে ফোল্ডার তৈরি করুন</span></li>
-                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে <strong>config.php, api.php, setup.php, .htaccess, composer.json</strong> — এই ৫টি ফাইল <strong>আপলোড</strong> করুন</span></li>
+                        <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৪</span><span><code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে ঢুকে <strong>config.php, api.php, setup.php, .htaccess, composer.json, cron.php</strong> — এই ৬টি ফাইল <strong>আপলোড</strong> করুন</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৫</span><span><code className="bg-muted px-1 rounded text-foreground">sw.js</code> ফাইলটি <code className="bg-muted px-1 rounded text-foreground">public_html</code> <strong>রুটে</strong> আপলোড করুন (api ফোল্ডারে নয়)</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৬</span><span>SSH বা Terminal দিয়ে <code className="bg-muted px-1 rounded text-foreground">api</code> ফোল্ডারে গিয়ে <code className="bg-muted px-1 rounded text-foreground font-semibold">composer install --no-dev</code> চালান (পুশ নোটিফিকেশন লাইব্রেরি ইনস্টল)</span></li>
                         <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">৭</span><span><code className="bg-muted px-1 rounded text-foreground">config.php</code> ফাইলে ক্লিক করে <strong>Edit</strong> করুন এবং নিচের তথ্য পরিবর্তন করুন:</span></li>
@@ -1026,6 +1115,92 @@ const Settings = () => {
                       <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-2.5">
                         <p className="text-[10px] text-blue-700 dark:text-blue-300 flex items-center gap-1">
                           <Info className="h-3 w-3" /> Google Sheets এ আগের ডাটা থাকলে <strong>"Sheets → সার্ভার"</strong> মাইগ্রেশন বাটন ব্যবহার করুন।
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* ===== অটো রিমাইন্ডার সেকশন ===== */}
+                    <div className="rounded-lg bg-gradient-to-br from-primary/5 to-accent/5 p-4 border-2 border-primary/20 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-primary" /> ধাপ ৬: অটো মাসিক রিমাইন্ডার
+                        </h4>
+                        {reminderLoading && <span className="text-[10px] text-muted-foreground animate-pulse">লোড হচ্ছে...</span>}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">
+                        প্রতি মাসে নির্দিষ্ট তারিখে সকল সদস্যকে তাদের মোট জমা, বকেয়া এবং চলতি মাসের স্ট্যাটাস সহ অটো পুশ নোটিফিকেশন পাঠান।
+                      </p>
+
+                      <div className="flex items-center justify-between rounded-lg bg-card p-3 border border-border/50">
+                        <div className="flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-primary" />
+                          <span className="text-xs font-semibold text-foreground">অটো রিমাইন্ডার সক্রিয়</span>
+                        </div>
+                        <Switch checked={reminderEnabled} onCheckedChange={setReminderEnabled} />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs font-semibold flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-primary" /> প্রতি মাসের কত তারিখে?
+                        </Label>
+                        <select
+                          value={reminderDay}
+                          onChange={(e) => setReminderDay(parseInt(e.target.value))}
+                          className="w-full h-10 rounded-lg border border-border bg-card px-3 text-xs text-foreground"
+                        >
+                          {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                            <option key={d} value={d}>{d} তারিখ</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs font-semibold">কাস্টম বার্তা (ঐচ্ছিক)</Label>
+                        <textarea
+                          value={reminderMessage}
+                          onChange={(e) => setReminderMessage(e.target.value)}
+                          placeholder="যেমন: অনুগ্রহ করে এই মাসের চাঁদা জমা দিন..."
+                          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground min-h-[60px] resize-none"
+                        />
+                        <p className="text-[9px] text-muted-foreground">ফাঁকা রাখলে ডিফল্ট অনুপ্রেরণামূলক বার্তা পাঠানো হবে।</p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <Button onClick={saveReminderConfig} size="sm" className="flex-1 h-9 text-xs" disabled={reminderSaving}>
+                          <Save className="h-3.5 w-3.5 mr-1" /> {reminderSaving ? "সেভ হচ্ছে..." : "সেটিংস সেভ করুন"}
+                        </Button>
+                        <Button onClick={sendTestReminder} variant="outline" size="sm" className="h-9 text-xs" disabled={testingSend}>
+                          <Send className="h-3.5 w-3.5 mr-1" /> {testingSend ? "পাঠাচ্ছে..." : "টেস্ট"}
+                        </Button>
+                      </div>
+
+                      <div className="rounded-lg bg-muted/30 border border-border/50 p-3 space-y-2">
+                        <p className="text-[10px] font-bold text-foreground">⚙️ Hostinger Cron Job সেটআপ:</p>
+                        <ol className="text-[10px] text-muted-foreground space-y-1.5 list-none">
+                          <li className="flex gap-1.5">
+                            <span className="text-primary font-bold">১.</span>
+                            <span>hPanel → <strong>Advanced → Cron Jobs</strong></span>
+                          </li>
+                          <li className="flex gap-1.5">
+                            <span className="text-primary font-bold">২.</span>
+                            <span>কমান্ড লিখুন:</span>
+                          </li>
+                        </ol>
+                        <div className="rounded bg-card p-2 border border-border/50">
+                          <code className="text-[9px] font-mono text-foreground break-all">php /home/u123456789/public_html/api/cron.php</code>
+                        </div>
+                        <ol start={3} className="text-[10px] text-muted-foreground space-y-1.5 list-none">
+                          <li className="flex gap-1.5">
+                            <span className="text-primary font-bold">৩.</span>
+                            <span>Schedule: <strong>Once a day</strong> (প্রতিদিন একবার)</span>
+                          </li>
+                        </ol>
+                        <p className="text-[9px] text-muted-foreground">💡 স্ক্রিপ্ট নিজে চেক করবে আজ নির্ধারিত তারিখ কিনা। তাই প্রতিদিন চালালেও শুধু নির্দিষ্ট দিনেই নোটিফিকেশন যাবে।</p>
+                      </div>
+
+                      <div className="rounded-lg bg-accent/10 border border-accent/20 p-2.5">
+                        <p className="text-[10px] text-foreground">
+                          📋 <strong>নোটিফিকেশনে থাকবে:</strong> সদস্যের নাম, মোট জমা (৳), বকেয়া (৳), চলতি মাসের পেমেন্ট স্ট্যাটাস এবং অনুপ্রেরণামূলক বার্তা।
                         </p>
                       </div>
                     </div>
