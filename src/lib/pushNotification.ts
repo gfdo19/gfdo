@@ -1,7 +1,9 @@
 import type { Notification } from "./types";
+import { supabase } from "@/integrations/supabase/client";
 
 const LAST_NOTIFIED_KEY = "push_last_notified_ids";
 const PERMISSION_ASKED_KEY = "push_permission_asked";
+const VAPID_PUBLIC_KEY = "BOpeIsLFNyUkjTZ-rXnmz6hAuQMefqhxPSSVl5JEVPU4zxj6ss2fKJjA9HMCIbRo3sLWT0Ma1kaXw5ZMxBpe1Us";
 
 /**
  * নোটিফিকেশন পারমিশন চেক
@@ -16,7 +18,21 @@ export const wasPushPermissionAsked = (): boolean =>
   localStorage.getItem(PERMISSION_ASKED_KEY) === "true";
 
 /**
- * প্রথমবার লগইনে পারমিশন চাওয়া
+ * URL-safe base64 কে Uint8Array-এ রূপান্তর
+ */
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+/**
+ * প্রথমবার লগইনে পারমিশন চাওয়া + ব্রাউজার সাবস্ক্রাইব
  */
 export const requestPushPermission = async (): Promise<boolean> => {
   if (!isPushSupported()) return false;
@@ -27,6 +43,87 @@ export const requestPushPermission = async (): Promise<boolean> => {
 
   const result = await Notification.requestPermission();
   return result === "granted";
+};
+
+/**
+ * ব্রাউজার সাবস্ক্রিপশন তৈরি এবং DB-তে সেভ
+ */
+export const subscribeToPush = async (
+  samitiCode: string,
+  memberId: string
+): Promise<boolean> => {
+  try {
+    if (!isPushPermissionGranted()) return false;
+
+    const registration = await navigator.serviceWorker.ready;
+
+    // Check existing subscription
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer as ArrayBuffer,
+      });
+    }
+
+    const subJson = subscription.toJSON();
+    if (!subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
+      console.warn("Invalid subscription keys");
+      return false;
+    }
+
+    // Save to DB (upsert by unique constraint)
+    const { error } = await supabase.from("push_subscriptions").upsert(
+      {
+        samiti_code: samitiCode,
+        member_id: memberId,
+        endpoint: subJson.endpoint,
+        p256dh: subJson.keys.p256dh,
+        auth: subJson.keys.auth,
+      },
+      { onConflict: "samiti_code,member_id,endpoint" }
+    );
+
+    if (error) {
+      console.error("Push subscription save error:", error);
+      return false;
+    }
+
+    console.log("✅ Push subscription saved");
+    return true;
+  } catch (err) {
+    console.error("subscribeToPush error:", err);
+    return false;
+  }
+};
+
+/**
+ * Edge Function দিয়ে পুশ নোটিফিকেশন পাঠানো (অ্যাডমিন থেকে)
+ */
+export const sendPushToMembers = async (
+  samitiCode: string,
+  title: string,
+  body: string,
+  targetMemberIds?: string[]
+): Promise<{ sent: number; failed: number }> => {
+  try {
+    const { data, error } = await supabase.functions.invoke("send-push", {
+      body: {
+        samiti_code: samitiCode,
+        title,
+        body,
+        url: "/notifications",
+        target_member_ids: targetMemberIds,
+      },
+    });
+
+    if (error) throw error;
+    return data || { sent: 0, failed: 0 };
+  } catch (err) {
+    console.error("sendPushToMembers error:", err);
+    return { sent: 0, failed: 0 };
+  }
 };
 
 /**
@@ -42,13 +139,12 @@ const getNotifiedIds = (): Set<string> => {
 };
 
 const saveNotifiedIds = (ids: Set<string>) => {
-  // সর্বোচ্চ ৫০টি আইডি রাখা হবে
   const arr = Array.from(ids).slice(-50);
   localStorage.setItem(LAST_NOTIFIED_KEY, JSON.stringify(arr));
 };
 
 /**
- * নতুন আনরিড নোটিফিকেশনগুলো নেটিভ পুশ হিসেবে দেখানো
+ * নতুন আনরিড নোটিফিকেশনগুলো নেটিভ পুশ হিসেবে দেখানো (ফলব্যাক)
  */
 export const showNativeNotifications = async (
   notifications: Notification[],
@@ -59,7 +155,6 @@ export const showNativeNotifications = async (
 
   const notifiedIds = getNotifiedIds();
 
-  // ফিল্টার: আনরিড + আগে দেখানো হয়নি
   const newNotifications = notifications.filter((n) => {
     if (notifiedIds.has(n.id)) return false;
     const readList = (n.readBy || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -68,7 +163,6 @@ export const showNativeNotifications = async (
 
   if (!newNotifications.length) return;
 
-  // Service Worker Registration দিয়ে দেখানো (ব্যাকগ্রাউন্ডেও কাজ করবে)
   const registration = await navigator.serviceWorker?.ready;
 
   for (const n of newNotifications) {
