@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from "react";
+import { useMemo, useCallback, useEffect, useRef } from "react";
 import type { Member } from "@/lib/types";
 import { sortMembers } from "@/lib/memberSort";
 import { Users, Wallet, TrendingUp, TrendingDown, Clock, CheckCircle2, AlertCircle, Settings, BookOpen, Download, Plus, FileText, Loader2, Shield, Phone, Mail, User, CreditCard, Edit2, LogOut, FolderOpen, Banknote, Landmark, HandCoins, Send, Image as ImageIcon } from "lucide-react";
@@ -188,7 +188,22 @@ const Dashboard = () => {
     queryKey: ["notifications"],
     queryFn: getNotifications,
     enabled: configured,
+    refetchInterval: 60000, // প্রতি ১ মিনিটে নতুন নোটিফিকেশন চেক
   });
+
+  // নেটিভ পুশ নোটিফিকেশন দেখানো
+  const lastPushRef = useRef<string>("");
+  useEffect(() => {
+    if (!notifications.length || !user?.id) return;
+    const key = notifications.map(n => n.id).join(",");
+    if (key === lastPushRef.current) return;
+    lastPushRef.current = key;
+
+    import("@/lib/pushNotification").then(({ showNativeNotifications, setupNotificationClickHandler }) => {
+      setupNotificationClickHandler();
+      showNativeNotifications(notifications, user.id);
+    }).catch(() => {});
+  }, [notifications, user?.id]);
 
   // Use correct groups/specialDefs based on role
   const groups2 = isAdminUser ? allGroups : memberGroups;

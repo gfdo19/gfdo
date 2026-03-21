@@ -187,6 +187,13 @@ const Login = () => {
       const result = await login(username, password);
       if (result.success && result.member) {
         saveAuth(result.member);
+        // প্রথমবার লগইনে নোটিফিকেশন পারমিশন চাওয়া
+        try {
+          const { requestPushPermission, wasPushPermissionAsked } = await import("@/lib/pushNotification");
+          if (!wasPushPermissionAsked()) {
+            await requestPushPermission();
+          }
+        } catch {}
         toast({ title: "সফল!", description: `স্বাগতম, ${result.member.name}` });
         navigate("/dashboard");
       } else {
