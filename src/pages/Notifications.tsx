@@ -47,6 +47,7 @@ const Notifications = () => {
   const isAdministratorUser = isAdministrator();
   const isAdminOnly = isAdminUser && !isAdministratorUser;
   const [showSend, setShowSend] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
   const [form, setForm] = useState({ title: "", message: "", target: "all" as NotificationTarget });
   const [sending, setSending] = useState(false);
 
