@@ -187,12 +187,14 @@ export const showNativeNotifications = async (
   if (!newNotifications.length) return;
 
   const registration = await navigator.serviceWorker?.ready;
+  const customLogo = localStorage.getItem("samiti_logo");
+  const iconUrl = customLogo ? getDriveImageUrl(customLogo) : "/pwa-192x192.png";
 
   for (const n of newNotifications) {
     const options: NotificationOptions & Record<string, unknown> = {
       body: n.message,
-      icon: "/pwa-192x192.png",
-      badge: "/pwa-192x192.png",
+      icon: iconUrl,
+      badge: iconUrl,
       tag: `samiti-${n.id}`,
       vibrate: [200, 100, 200],
       data: { url: "/notifications", id: n.id },

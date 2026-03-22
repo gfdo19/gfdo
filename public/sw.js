@@ -13,8 +13,8 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body,
-    icon: "/pwa-192x192.png",
-    badge: "/pwa-192x192.png",
+    icon: data.icon || "/pwa-192x192.png",
+    badge: data.icon || "/pwa-192x192.png",
     tag: data.tag || "samiti-push",
     vibrate: [200, 100, 200],
     data: { url: data.url || "/notifications" },
