@@ -1,4 +1,5 @@
 import type { Notification } from "./types";
+import { getDriveImageUrl } from "./driveImage";
 import { getBackendType, getMysqlApiEndpoint, getMysqlApiToken } from "./backendService";
 import { getScriptUrl } from "./googleSheets";
 
