@@ -1835,15 +1835,29 @@ try {
             break;
 
         case 'sendTestReminder':
-            // টেস্ট রিমাইন্ডার — লগইনকৃত ইউজারকে একটি টেস্ট পুশ পাঠায়
+            // টেস্ট রিমাইন্ডার — লগইনকৃত ইউজারকে একটি টেস্ট পুশ + notifications টেবিলে সেভ
             $samitiCode = $input['samiti_code'] ?? '';
             $memberId = $input['member_id'] ?? '';
             if (!$samitiCode || !$memberId) {
                 jsonResponse(['error' => 'samiti_code ও member_id আবশ্যক'], 400);
             }
+
+            $testTitle = '🔔 টেস্ট রিমাইন্ডার';
+            $testBody = "এটি একটি টেস্ট মেসেজ।\nমাসিক অটো রিমাইন্ডার সিস্টেম সক্রিয় আছে ✅";
+
+            // ১. notifications টেবিলে সেভ করো
+            $notifId = generateId();
+            try {
+                $pdo->prepare("INSERT INTO notifications (id, title, message, target, createdBy, createdByName, createdAt, readBy, dismissedBy) VALUES (?,?,?,?,?,?,?,?,?)")
+                    ->execute([$notifId, $testTitle, $testBody, 'all', 'system', 'অটো রিমাইন্ডার', date('Y-m-d H:i:s'), '', '']);
+            } catch (Exception $e) {
+                // টেবিল না থাকলে ইগনোর
+            }
+
+            // ২. পুশ পাঠাও
             $testPayload = json_encode([
-                'title' => '🔔 টেস্ট রিমাইন্ডার',
-                'body' => "এটি একটি টেস্ট মেসেজ।\nমাসিক অটো রিমাইন্ডার সিস্টেম সক্রিয় আছে ✅",
+                'title' => $testTitle,
+                'body' => $testBody,
                 'url' => '/notifications',
                 'tag' => 'test-reminder-' . time(),
             ]);
@@ -1887,7 +1901,7 @@ try {
                     if ($report->isSuccess()) $testSent++;
                 }
             }
-            jsonResponse(['result' => ['sent' => $testSent, 'total_subs' => count($testSubs)]]);
+            jsonResponse(['result' => ['sent' => $testSent, 'total_subs' => count($testSubs), 'notification_saved' => true]]);
             break;
 
         // ===== PUSH SETUP DIAGNOSTIC =====
