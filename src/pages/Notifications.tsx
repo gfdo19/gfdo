@@ -5,6 +5,8 @@ import {
   Plus, Users, Shield, ShieldCheck, User, Clock, AlertCircle
 } from "lucide-react";
 import { formatBDShortDate } from "@/lib/dateUtils";
+import { sendPushToMembers } from "@/lib/pushNotification";
+import { getMembers } from "@/lib/googleSheets";
 import AutoReminderCard from "@/components/AutoReminderCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,6 +118,30 @@ const Notifications = () => {
         createdBy: currentUser!.id,
         createdByName: currentUser!.name,
       });
+
+      // ব্যাকগ্রাউন্ড পুশ নোটিফিকেশন পাঠাও
+      const samitiCode = localStorage.getItem("samiti_code") || "";
+      if (samitiCode) {
+        try {
+          // টার্গেট অনুযায়ী সদস্য আইডি বের করো
+          let targetIds: string[] | undefined;
+          if (form.target !== "all") {
+            const allMembers = await getMembers();
+            targetIds = allMembers
+              .filter(m => {
+                if (form.target === "members") return m.role === "member";
+                if (form.target === "admins") return m.role === "admin" || m.role === "administrator";
+                if (form.target === "administrators") return m.role === "administrator";
+                return true;
+              })
+              .map(m => m.id);
+          }
+          await sendPushToMembers(samitiCode, form.title, form.message, targetIds);
+        } catch (pushErr) {
+          console.warn("Push notification failed (non-critical):", pushErr);
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       toast({ title: "সফল!", description: "নোটিফিকেশন পাঠানো হয়েছে" });
       setShowSend(false);
