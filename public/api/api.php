@@ -1890,6 +1890,64 @@ try {
             jsonResponse(['result' => ['sent' => $testSent, 'total_subs' => count($testSubs)]]);
             break;
 
+        // ===== PUSH SETUP DIAGNOSTIC =====
+        case 'checkPushSetup':
+            $checks = [];
+
+            // 1. VAPID keys configured?
+            $checks['vapid_public_key'] = defined('VAPID_PUBLIC_KEY') && !empty(VAPID_PUBLIC_KEY);
+            $checks['vapid_private_key'] = defined('VAPID_PRIVATE_KEY') && !empty(VAPID_PRIVATE_KEY);
+            $checks['vapid_subject'] = defined('VAPID_SUBJECT') && !empty(VAPID_SUBJECT);
+            $checks['vapid_public_key_preview'] = defined('VAPID_PUBLIC_KEY') ? substr(VAPID_PUBLIC_KEY, 0, 20) . '...' : 'NOT SET';
+
+            // 2. Keys match frontend?
+            $frontendKey = 'BOpeIsLFNyUkjTZ-rXnmz6hAuQMefqhxPSSVl5JEVPU4zxj6ss2fKJjA9HMCIbRo3sLWT0Ma1kaXw5ZMxBpe1Us';
+            $checks['vapid_keys_match_frontend'] = defined('VAPID_PUBLIC_KEY') && VAPID_PUBLIC_KEY === $frontendKey;
+
+            // 3. Composer autoload exists?
+            $checks['composer_autoload_exists'] = file_exists(__DIR__ . '/vendor/autoload.php');
+
+            // 4. web-push library loaded?
+            $checks['webpush_class_exists'] = class_exists('Minishlink\\WebPush\\WebPush');
+
+            // 5. push_subscriptions table & count
+            $subCount = 0;
+            try {
+                $samitiCode = $input['samiti_code'] ?? '';
+                if ($samitiCode) {
+                    $stmt = $pdo->prepare("SELECT COUNT(*) FROM push_subscriptions WHERE samiti_code = ?");
+                    $stmt->execute([$samitiCode]);
+                } else {
+                    $stmt = $pdo->query("SELECT COUNT(*) FROM push_subscriptions");
+                }
+                $subCount = (int)$stmt->fetchColumn();
+                $checks['push_table_exists'] = true;
+            } catch (Exception $e) {
+                $checks['push_table_exists'] = false;
+            }
+            $checks['total_subscriptions'] = $subCount;
+
+            // 6. PHP version
+            $checks['php_version'] = PHP_VERSION;
+
+            // 7. curl extension
+            $checks['curl_enabled'] = function_exists('curl_init');
+
+            // 8. gmp/bcmath for web-push
+            $checks['gmp_extension'] = extension_loaded('gmp');
+            $checks['mbstring_extension'] = extension_loaded('mbstring');
+            $checks['openssl_extension'] = extension_loaded('openssl');
+
+            // Overall status
+            $allOk = $checks['vapid_public_key'] && $checks['vapid_private_key'] && $checks['vapid_subject']
+                && $checks['vapid_keys_match_frontend'] && $checks['composer_autoload_exists']
+                && $checks['webpush_class_exists'] && $checks['push_table_exists'] && $checks['curl_enabled'];
+
+            $checks['overall_status'] = $allOk ? '✅ সব ঠিক আছে' : '❌ সমস্যা পাওয়া গেছে';
+
+            jsonResponse(['result' => $checks]);
+            break;
+
         default:
             jsonResponse(['error' => "অজানা action: $action"], 400);
     }
