@@ -225,7 +225,7 @@ const Notifications = () => {
                     <p className={`text-xs leading-relaxed ${isRead ? "text-muted-foreground/70" : "text-muted-foreground"}`}>
                       {n.message}
                     </p>
-                    <div className="flex items-center gap-3 mt-2">
+                    <div className="flex items-center gap-3 mt-2 flex-wrap">
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" /> {formatBDShortDate(n.createdAt)}
                       </span>
@@ -236,6 +236,12 @@ const Notifications = () => {
                         <TargetIcon className="h-2 w-2" />
                         {targetLabels[n.target]}
                       </Badge>
+                      {isAdministratorUser && (
+                        <Badge variant="secondary" className="text-[8px] px-1.5 py-0 flex items-center gap-0.5">
+                          <CheckCheck className="h-2.5 w-2.5" />
+                          {readList.length} জন পড়েছেন
+                        </Badge>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 mt-2">
                       {isRead ? (
