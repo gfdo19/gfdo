@@ -48,6 +48,22 @@ try {
 
     echo "=== মাসিক রিমাইন্ডার শুরু ===\n";
 
+    // notifications টেবিল নিশ্চিত করো
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `notifications` (
+        `serial` INT AUTO_INCREMENT,
+        `id` VARCHAR(50) NOT NULL,
+        `title` VARCHAR(500) DEFAULT '',
+        `message` TEXT DEFAULT '',
+        `target` VARCHAR(50) DEFAULT 'all',
+        `createdBy` VARCHAR(50) DEFAULT '',
+        `createdByName` VARCHAR(200) DEFAULT '',
+        `createdAt` VARCHAR(30) DEFAULT '',
+        `readBy` TEXT DEFAULT '',
+        `dismissedBy` TEXT DEFAULT '',
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_serial` (`serial`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
     // সকল সদস্য নিয়ে আসো
     $members = $pdo->query("SELECT id, memberId, name, group_name, shares FROM members WHERE active = 1 AND role = 'member'")->fetchAll();
 
