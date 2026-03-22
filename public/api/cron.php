@@ -236,6 +236,27 @@ try {
         }
     }
 
+    // notifications টেবিলে সেভ করো (সদস্যরা অ্যাপে দেখতে পাবে)
+    if ($sent > 0) {
+        $notifId = bin2hex(random_bytes(8));
+        $summaryTitle = "📊 মাসিক চাঁদা রিমাইন্ডার — $currentMonth";
+        $summaryBody = "প্রিয় সদস্য, আপনার মাসিক চাঁদার হিসাব পুশ নোটিফিকেশনে পাঠানো হয়েছে। অনুগ্রহ করে আপনার প্রোফাইল চেক করুন।";
+        if ($customMsg) {
+            $summaryBody = str_replace(
+                ['{name}', '{total_paid}', '{arrears}', '{month}', '{status}', '{group}', '{shares}'],
+                ['সদস্য', '', '', $currentMonth, '', '', ''],
+                $customMsg
+            );
+        }
+        try {
+            $pdo->prepare("INSERT INTO notifications (id, title, message, target, createdBy, createdByName, createdAt, readBy, dismissedBy) VALUES (?,?,?,?,?,?,?,?,?)")
+                ->execute([$notifId, $summaryTitle, $summaryBody, 'all', 'system', 'অটো রিমাইন্ডার', date('Y-m-d H:i:s'), '', '']);
+            echo "Notification saved to DB.\n";
+        } catch (Exception $e) {
+            echo "Notification save failed: " . $e->getMessage() . "\n";
+        }
+    }
+
     echo "=== রিমাইন্ডার সম্পন্ন: পাঠানো $sent, ব্যর্থ $failed ===\n";
 
 } catch (Exception $e) {
