@@ -301,7 +301,7 @@ const PaymentRequests = () => {
          reviewedBy: user?.name || "",
        });
 
-       // নোটিফিকেশন পাঠান সদস্যকে
+       // নোটিফিকেশন ও পুশ পাঠান সদস্যকে
        try {
          await sendNotification({
            title: "পেমেন্ট রিকোয়েস্ট প্রত্যাখ্যাত",
@@ -312,6 +312,21 @@ const PaymentRequests = () => {
          });
        } catch (notifErr) {
          console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
+       }
+
+       // ব্যাকগ্রাউন্ড পুশ নোটিফিকেশন
+       try {
+         const samitiCode = localStorage.getItem("samiti_code") || "";
+         if (samitiCode) {
+           await sendPushToMembers(
+             samitiCode,
+             "পেমেন্ট রিকোয়েস্ট প্রত্যাখ্যাত ❌",
+             `আপনার পেমেন্ট রিকোয়েস্ট প্রত্যাখ্যান করা হয়েছে।${adminNote ? ` কারণ: ${adminNote}` : ""}`,
+             [rejectConfirm.memberId]
+           );
+         }
+       } catch (pushErr) {
+         console.warn("Push notification failed (non-critical):", pushErr);
        }
 
        queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
