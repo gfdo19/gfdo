@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Group, PaymentMethod } from "@/lib/types";
 import FileUpload from "@/components/FileUpload";
 import { BANGLA_MONTHS_FULL, getMonthlyRateForMonth } from "@/lib/duesCalculation";
+import { sendPushToMembers } from "@/lib/pushNotification";
 
 const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "bkash", label: "বিকাশ" },
@@ -155,7 +156,7 @@ const PaymentRequestForm = () => {
          paymentProofUrl: proofUrl,
        });
 
-       // নোটিফিকেশন পাঠান অ্যাডমিনকে
+       // নোটিফিকেশন ও পুশ পাঠান অ্যাডমিনকে
        try {
          await sendNotification({
            title: "নতুন পেমেন্ট রিকোয়েস্ট",
@@ -166,6 +167,21 @@ const PaymentRequestForm = () => {
          });
        } catch (notifErr) {
          console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", notifErr);
+       }
+
+       // ব্যাকগ্রাউন্ড পুশ নোটিফিকেশন
+       try {
+         const samitiCode = localStorage.getItem("samiti_code") || "";
+         if (samitiCode && assignedAdminId) {
+           await sendPushToMembers(
+             samitiCode,
+             "নতুন পেমেন্ট রিকোয়েস্ট",
+             `${user.name} পেমেন্ট রিকোয়েস্ট পাঠিয়েছেন (৳${totalAmount.toLocaleString("bn-BD")})`,
+             [assignedAdminId]
+           );
+         }
+       } catch (pushErr) {
+         console.warn("Push notification failed (non-critical):", pushErr);
        }
 
        queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
