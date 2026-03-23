@@ -261,6 +261,22 @@ const PaymentRequests = () => {
           createdBy: user?.id || "",
           createdByName: user?.name || "অ্যাডমিন",
         }).catch(err => console.error("নোটিফিকেশন পাঠাতে ব্যর্থ:", err)),
+        // ব্যাকগ্রাউন্ড পুশ নোটিফিকেশন
+        (async () => {
+          try {
+            const samitiCode = localStorage.getItem("samiti_code") || "";
+            if (samitiCode) {
+              await sendPushToMembers(
+                samitiCode,
+                "পেমেন্ট রিকোয়েস্ট অনুমোদিত ✅",
+                `আপনার পেমেন্ট রিকোয়েস্ট অনুমোদন করা হয়েছে। মোট: ৳${finalGrandTotal.toLocaleString("bn-BD")}`,
+                [reviewRequest.memberId]
+              );
+            }
+          } catch (pushErr) {
+            console.warn("Push notification failed (non-critical):", pushErr);
+          }
+        })(),
       ]);
 
        queryClient.invalidateQueries({ queryKey: ["paymentRequests"] });
