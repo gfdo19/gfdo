@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797832877938,
+      "tag": "0000_restrict_unused_public_registry_and_push_tables",
+      "breakpoints": true
+    }
+  ]
+}
